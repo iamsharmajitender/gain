@@ -1,0 +1,443 @@
+---
+slug: amazon-bedrock-agentcore
+title: "Amazon Bedrock AgentCore: Where the Agent Loop Runs"
+description: "AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop."
+image: ./amazon-bedrock-agentcore.png
+tags:
+  - ai-intelligence
+  - arch
+  - deep-dive
+  - agents
+  - policy
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-28
+---
+
+import Details from '@theme/Details';
+
+<br/>
+
+![AgentCore harness and runtime loops with gateway, policy, identity, and memory around them](./amazon-bedrock-agentcore.png)
+
+# Amazon Bedrock AgentCore: Where the Agent Loop Runs
+
+AgentCore is a set of modules for running an agent. Harness is the loop you declare. Runtime is the loop you deploy. Memory stores events and records. Gateway is the front door for tools, other agents, and model traffic. Policy evaluates a Cedar statement on each gateway tool call. Identity issues a workload token. Browser and Code Interpreter are tools AWS hosts. Observability is the trace those calls already emit.
+
+You can adopt one module. A Bedrock `Converse` call can sit inside either loop. The model call does not create the session. Amazon Bedrock and AgentCore: What Each Does and When to Use It (coming soon) is the placement guide. This page is the call behind each module.
+
+This is a **deep dive**: what each part is, what happens behind the scenes, and the call that matters.
+
+:::tip[THE CLAIM]
+**AgentCore is a set of modules you adopt independently. Harness is the loop you declare. Runtime is the loop you deploy. Gateway is how a tool is reached, Policy is whether that tool call may run, and Identity is which principal the call uses. A Bedrock `Converse` call can sit inside either loop. It does not create the loop.**
+:::
+
+<!-- truncate -->
+
+## How to read this
+
+| Section | What it settles |
+| --- | --- |
+| **Harness** | When you declare the loop and AWS runs it |
+| **Runtime** | When you deploy the loop, and what a session isolates |
+| **Memory** | What a turn records, and what a later turn can search |
+| **Gateway** | What a tool call hits before your API |
+| **Policy** | What is decided on that tool call |
+| **Identity** | Which token a workload presents |
+| **Browser and Code Interpreter** | Which tools AWS hosts in a session |
+| **Observability** | What is emitted without a separate trace API |
+
+---
+
+## Harness
+
+Harness is the managed agent loop. You declare the model, the system prompt, and the tools. AgentCore runs the loop: it calls the model, executes tools, and returns the result. Each session is a microVM with its own filesystem and shell. The session is stateful. Short-term and long-term memory, and files, can persist after that microVM is replaced. The model can be Bedrock, OpenAI, Gemini, or another OpenAI-compatible provider, and the invocation can override the model configured on the harness.
+
+`InvokeHarness` is the call. `harnessArn` and `runtimeSessionId` are required. The session id is 33 to 100 characters. The same id continues the conversation. `messages` is required. `model`, `systemPrompt`, `tools`, `allowedTools`, `skills`, `maxIterations`, `maxTokens`, and `timeoutSeconds` override the harness defaults for this call. `actorId` overrides the actor used for memory. Reuse the session id to keep the conversation. Change the model on a later call in the same session when you want a different provider for the next turn.
+
+```mermaid
+flowchart LR
+    App["Application"] --> Invoke["InvokeHarness"]
+    Invoke --> Vm["Session microVM"]
+    Vm --> Model["Model provider"]
+    Vm --> Tools["Tools"]
+    Vm --> Memory["Memory"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class Invoke,Vm,Model process
+    class Tools,Memory store
+```
+
+<br/>
+
+<Details summary="InvokeHarness">
+
+One call runs the loop. The same `runtimeSessionId` continues it.
+
+```text
+POST /harnesses/invoke?harnessArn={harnessArn}&qualifier=DEFAULT
+X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: {runtimeSessionId}
+
+{
+  "messages": [
+    { "role": "user", "content": [{ "text": "What is the daily transfer limit?" }] }
+  ],
+  "maxIterations": 8
+}
+```
+
+</Details>
+
+Use Harness when the loop is configuration: model, prompt, tools, and a bound on iterations. Use Runtime when the loop is a program you shipped. Harness is not Agents Classic, and it is not a Bedrock Flow.
+
+---
+
+## Runtime
+
+Runtime hosts an agent or a tool you built. The frameworks the docs name include Strands, LangGraph, CrewAI, LlamaIndex, Google ADK, and the OpenAI Agents SDK. The model can be on Bedrock or elsewhere. Each user session runs in its own microVM, with isolated CPU, memory, and filesystem. When the session ends, that microVM is terminated and its memory is sanitized.
+
+`InvokeAgentRuntime` sends a payload of up to 100 MB and returns a stream. You pass the runtime ARN, or an agent id plus `accountId`. `qualifier` selects an endpoint. The default endpoint is used when you omit it. `X-Amzn-Bedrock-AgentCore-Runtime-Session-Id` is the session, 33 to 256 characters. The payload's content type is yours. The operation needs `bedrock-agentcore:InvokeAgentRuntime`. If you also send `X-Amzn-Bedrock-AgentCore-Runtime-User-Id`, you need `bedrock-agentcore:InvokeAgentRuntimeForUser`. When the agent uses OAuth inbound auth, the AWS SDK cannot make this call. The client calls the HTTPS endpoint and can pass a bearer token.
+
+The response can include `X-Amzn-Bedrock-AgentCore-Runtime-Session-Endpoint-Url` when the runtime has allowed ports and direct session access. Otherwise the next turn is another `InvokeAgentRuntime`.
+
+```mermaid
+flowchart LR
+    App["Application"] --> Invoke["InvokeAgentRuntime"]
+    Invoke --> Vm["Session microVM"]
+    Vm --> Code["Your agent code"]
+    Code --> Model["Model"]
+    Code --> Gateway["Gateway"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class Invoke,Vm,Code,Model process
+    class Gateway store
+```
+
+<br/>
+
+<Details summary="InvokeAgentRuntime">
+
+The body is the payload your agent expects. The session header is what pins the microVM.
+
+```text
+POST /runtimes/{agentRuntimeArn}/invocations?qualifier=DEFAULT
+Content-Type: application/json
+Accept: application/json
+X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: {runtimeSessionId}
+
+{ "prompt": "What is the daily transfer limit?" }
+```
+
+</Details>
+
+Runtime is the host for a loop you wrote. Session isolation covers that microVM. It does not approve a tool call. That is Policy on the Gateway. It does not choose the model. Your code does, or Harness does when you are on the other seat.
+
+---
+
+## Memory
+
+Memory stores what an actor did in a session, and what later sessions are allowed to search. `CreateEvent` writes one event: `actorId`, `eventTimestamp`, and `payload` are required. `sessionId` ties the event to a session. `extractionMode: SKIP` keeps the event in short-term memory and leaves it out of long-term extraction. Any other path is extracted into long-term records under the memory strategies configured on the resource. The response is the stored event, including `eventId`.
+
+`ListEvents` reads the short-term trail for one actor and session. `RetrieveMemoryRecords` searches long-term records. It requires `searchCriteria` and either `namespace` or `namespacePath`. The response is `memoryRecordSummaries` with a relevance score. Harness can persist and retrieve memory on `InvokeHarness` when memory is enabled on the harness. A Runtime agent that owns its own writes calls `CreateEvent` itself.
+
+```mermaid
+flowchart LR
+    Loop["Harness or Runtime"] --> Write["CreateEvent"]
+    Write --> Short["Session events"]
+    Short --> Extract["Long-term extraction"]
+    Loop --> Read["RetrieveMemoryRecords"]
+    Extract --> Read
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Loop,Write,Read process
+    class Short,Extract store
+```
+
+<br/>
+
+<Details summary="CreateEvent">
+
+`extractionMode: SKIP` stores the turn and skips long-term extraction.
+
+```text
+POST /memories/{memoryId}/events
+{
+  "actorId": "employee-42",
+  "sessionId": "session-7",
+  "eventTimestamp": 1764300000,
+  "extractionMode": "SKIP",
+  "payload": [
+    {
+      "conversational": {
+        "content": { "text": "What is the daily transfer limit?" },
+        "role": "USER"
+      }
+    }
+  ]
+}
+
+201
+{ "event": { "eventId": "evt-1", "memoryId": "...", "actorId": "employee-42", "sessionId": "session-7" } }
+```
+
+</Details>
+
+A conversational payload uses `role` `USER`, `ASSISTANT`, `TOOL`, or `OTHER`, and `content.text`. Conversational and JSON payloads are extracted into long-term memory. A blob payload stays in short-term memory and is not extracted. To feed long-term memory without keeping a retrievable short-term event, the user guide names `IngestData`.
+
+<Details summary="RetrieveMemoryRecords">
+
+The read a later session uses. `searchCriteria` is required, plus `namespace` or `namespacePath`.
+
+```text
+POST /memories/{memoryId}/retrieve
+{
+  "namespace": "employee-42/preferences",
+  "searchCriteria": { "searchQuery": "transfer limit", "topK": 5 }
+}
+```
+
+</Details>
+
+Treat short-term events as the session. Treat retrieved records as memory you allowed to outlive it. A turn written with `extractionMode: SKIP` is stored and is left out of that search.
+
+---
+
+## Gateway
+
+Gateway is the managed front door for agent traffic. It turns APIs, Lambda functions, and existing services into MCP tools. OpenAPI, Smithy, and Lambda are the tool input types. It also fronts other agents and HTTP services, including Agent-to-Agent traffic, through passthrough targets, and it can route inference across model providers. Ingress authentication and egress authentication are both on this endpoint.
+
+A tool call is an MCP `tools/call` to the gateway path. The tool name is the generated name for that target. Policy, when a policy engine is attached, runs on this request before the target does. The gateway is the hop. Your API is the target behind it.
+
+```mermaid
+flowchart LR
+    Agent["Harness or Runtime"] --> Gw["Gateway /mcp"]
+    Gw --> Policy["Policy engine"]
+    Policy --> Api["API, Lambda, or MCP target"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Agent process
+    class Gw,Policy gate
+    class Api action
+```
+
+<br/>
+
+<Details summary="Gateway tools/call">
+
+MCP JSON-RPC on the gateway. The tool name is the target's generated name.
+
+```text
+POST /mcp
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "tools/call",
+  "params": {
+    "name": "RefundTarget___process_refund",
+    "arguments": { "amount": 500 }
+  }
+}
+```
+
+</Details>
+
+Put every tool the agent may call behind the gateway when you want one authenticated front door and a place for policy. A tool the agent calls on a private URL, skipping the gateway, skips that policy engine too.
+
+---
+
+## Policy
+
+Policy is a Cedar policy engine attached to a gateway. Cedar is the language the getting-started docs author and evaluate. Each statement permits or forbids a principal, an action (the tool), and a resource (the gateway), with an optional `when` condition. The engine builds a schema from the gateway's tool definitions and validates policies against it before they are in force.
+
+On a tool call the engine evaluates every applicable policy. In `ENFORCE` mode the default is deny, and a matching `forbid` wins over a `permit`. In `LOG_ONLY` mode the engine evaluates and logs, and the tool call still proceeds. `bedrock-agentcore:UpdateGateway` can switch a gateway from `ENFORCE` to `LOG_ONLY`, or clear `policyEngineConfiguration`. That permission is the kill switch for enforcement.
+
+The agent does not call an evaluate API. The decision happens on the gateway `tools/call` from the previous section.
+
+```mermaid
+flowchart LR
+    Call["tools/call"] --> Engine["Policy engine"]
+    Engine --> Allow["Permit"]
+    Engine --> Deny["Forbid or default deny"]
+    Allow --> Target["Tool target"]
+
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Call,Engine gate
+    class Allow,Deny process
+    class Target action
+```
+
+<br/>
+
+<Details summary="Cedar permit on a gateway tool">
+
+The statement the engine evaluates. The amount condition is the business rule.
+
+```text
+permit(
+  principal,
+  action == AgentCore::Action::"RefundTarget___process_refund",
+  resource == AgentCore::Gateway::"<gateway-arn>"
+)
+when { context.input.amount < 1000 };
+```
+
+</Details>
+
+Attach the engine in `ENFORCE` when a tool call must be impossible above the rule. `LOG_ONLY` is how you watch the same rule before you enforce it. A Bedrock guardrail still judges text. This statement judges the action. IAM still judges who may call `UpdateGateway` and turn enforcement off.
+
+---
+
+## Identity
+
+Identity binds the agent workload to a credential, and it is compatible with the identity providers you already run, including Cognito, Okta, Microsoft Entra ID, and Auth0. `GetWorkloadAccessToken` is the call for a workload that is not acting on behalf of a user. You send `workloadName`. You receive `workloadAccessToken`.
+
+User sign-in on a Runtime request is a different hop. The client presents a bearer token on the HTTPS `InvokeAgentRuntime` call, and the runtime user id header selects the `InvokeAgentRuntimeForUser` permission. Outbound calls from the runtime to tools use the credential flow Identity holds for that workload. The workload token is the agent principal. The user token is the person the agent is acting for. Gateway ingress auth is where those are checked before a tool runs.
+
+```mermaid
+flowchart LR
+    Work["Workload"] --> Token["GetWorkloadAccessToken"]
+    User["End user"] --> Runtime["InvokeAgentRuntime"]
+    Token --> Runtime
+    Runtime --> Gateway["Gateway ingress"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+
+    class Work,User actor
+    class Token,Runtime process
+    class Gateway gate
+```
+
+<br/>
+
+<Details summary="GetWorkloadAccessToken">
+
+Workload principal, for a call that is not on behalf of a user.
+
+```text
+POST /identities/GetWorkloadAccessToken
+{ "workloadName": "policy-assistant" }
+
+200
+{ "workloadAccessToken": "<token>" }
+```
+
+</Details>
+
+Keep the workload token and the user token as two principals. A gateway policy that only names the tool, and never the principal, allows every workload that can reach that gateway. The IdP you already run stays the user directory. Identity is the binding, not a second user store to migrate into.
+
+---
+
+## Browser and Code Interpreter
+
+Browser and Code Interpreter are tools AgentCore hosts inside a session, so the agent can open a page or run code without you operating that sandbox.
+
+`StartBrowserSession` opens a browser. You name the browser identifier. `sessionTimeoutSeconds` defaults to 3600 and cannot exceed 28800. `InvokeBrowser` then performs one OS-level action on that session. The body sets exactly one member of the `BrowserAction` union. The header `x-amzn-browser-session-id` must be an active session. Page automation that Chrome DevTools Protocol already covers stays on the session's CDP channel. `InvokeBrowser` is the path for the OS-level actions CDP does not handle.
+
+`InvokeCodeInterpreter` runs inside a session from `StartCodeInterpreterSession`. The header is `x-amzn-code-interpreter-session-id`. `name` is one of `executeCode`, `executeCommand`, `readFiles`, `listFiles`, `removeFiles`, `writeFiles`, `startCommandExecution`, `getTask`, or `stopTask`. `executeCode` takes the source in `arguments.code`.
+
+Both tools can be exposed through Gateway. A policy engine on that gateway then sees the tool name, the same way it sees a refund API.
+
+```mermaid
+flowchart LR
+    Agent["Agent session"] --> Browser["InvokeBrowser"]
+    Agent --> Code["InvokeCodeInterpreter"]
+    Browser --> Page["Browser session"]
+    Code --> Sandbox["Interpreter session"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Agent process
+    class Browser,Code,Page,Sandbox action
+```
+
+<br/>
+
+<Details summary="InvokeBrowser and InvokeCodeInterpreter">
+
+Start the session first. Each invoke names that session in a header.
+
+```text
+POST /browsers/{browserIdentifier}/sessions/invoke
+x-amzn-browser-session-id: {sessionId}
+
+{ "action": { "<one BrowserAction member>": {} } }
+```
+
+```text
+POST /code-interpreters/{codeInterpreterIdentifier}/tools/invoke
+x-amzn-code-interpreter-session-id: {sessionId}
+
+{ "name": "executeCode", "arguments": { "code": "print(2 + 2)" } }
+```
+
+</Details>
+
+Host the browser and the interpreter here when the agent needs them and you do not want that sandbox in your own cluster. Put them behind the gateway when Policy must see the call. A `BrowserAction` member list changes. Read the current union before you hard-code an action name. `executeCode` is a documented `name` value.
+
+---
+
+## Observability
+
+AgentCore emits session metrics for agents on Runtime, and metrics for memory, gateway, and built-in tools. You read them on the AgentCore observability page or in CloudWatch. Traces are one request cycle, tied to a session, and can include calls to other agents. Spans and logs for memory resources are emitted by default. Spans for your own agent steps are emitted when you instrument the agent. There is no separate start-trace API.
+
+The join key on the runtime and harness calls is the trace context you send: `traceparent`, `tracestate`, and `X-Amzn-Trace-Id`. The same headers come back on the response. A gateway policy decision is logged to CloudWatch when a policy engine is attached.
+
+```mermaid
+flowchart LR
+    Invoke["InvokeAgentRuntime"] --> Spans["Session trace"]
+    Memory["Memory"] --> Spans
+    Gateway["Gateway"] --> Spans
+    Spans --> Cw["CloudWatch"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Invoke,Memory,Gateway process
+    class Spans,Cw store
+```
+
+<br/>
+
+<Details summary="Trace context on InvokeAgentRuntime">
+
+The headers join your caller to the session trace. They are not a second API.
+
+```text
+POST /runtimes/{agentRuntimeArn}/invocations
+traceparent: 00-{trace-id}-{span-id}-01
+X-Amzn-Trace-Id: Root=1-{epoch}-{id}
+X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: {runtimeSessionId}
+```
+
+</Details>
+
+Count on session metrics, gateway metrics, and memory spans without extra code. Instrument the agent when you need a span per model call and per tool call inside your own loop. A CloudWatch graph of session latency is not a record of which tool argument was denied. That record is the policy decision log.
+
+---
+
+:::tip[TAKEAWAY]
+**Declare the loop with `InvokeHarness`, or deploy it and call `InvokeAgentRuntime`. Write turns with `CreateEvent`, and search only what you allowed to be extracted. Send tool calls through the gateway so a Cedar policy in `ENFORCE` can deny them. Keep the workload token and the user token as separate principals. Treat the trace headers as the way a session is followed, and instrument the agent when the default spans are not enough.**
+:::
+
+:::info[Builds on]
+[Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime)
+:::

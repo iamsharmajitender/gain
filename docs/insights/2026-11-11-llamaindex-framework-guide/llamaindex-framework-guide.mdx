@@ -1,0 +1,2259 @@
+---
+slug: llamaindex-framework-guide
+title: "LlamaIndex Framework Guide: From Ingestion to Agents and Workflows"
+description: "A detailed technical guide to LlamaIndex in Python: readers, node parsers, indexes, retrievers, rerankers, query engines, agents, Workflows, evaluation and a production RAG skeleton."
+tags:
+  - ai-intelligence
+  - exp
+  - rag
+  - agents
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-11
+---
+
+import Details from '@theme/Details';
+
+{/* Hero pending: add image: ./llamaindex-framework-guide.png to frontmatter and the banner below once the PNG exists. */}
+<br/>
+
+# LlamaIndex Framework Guide: From Ingestion to Agents and Workflows
+
+LlamaIndex is a data framework for LLM applications. Its centre of gravity is retrieval: getting messy enterprise content into a shape a model can use, then pulling back the right slice of it at question time. Agents, chat engines and event-driven Workflows sit on top of that retrieval core, not beside it.
+
+This is an **explainer**. It walks the framework in the order data flows through it: load, transform, index, store, retrieve, postprocess, synthesise, then wrap it all in engines, agents and Workflows. Each section says what the part offers, when to reach for it, and shows Python-style pseudo-code. For why retrieval needs governance and not just a vector store, read [RAG Is Not a Database](/insights/rag-is-not-a-database) first.
+
+:::warning[APIs move fast]
+LlamaIndex ships often, and class names, import paths and keyword arguments change between minor versions. The code below is **pseudo-code shaped like the current Python API**, written to show intent. Check exact signatures, defaults and package names against the [official docs](https://docs.llamaindex.ai/) and the package changelog for the version you pin before you copy anything into production.
+:::
+
+:::tip[THE CLAIM]
+**Most LlamaIndex quality comes from the boring half.** Parsing, chunking, metadata, hybrid search, filters and reranking decide whether answers are right. Exotic retrievers, agents and multi-step engines only help once that half is measured and solid.
+:::
+
+<!-- truncate -->
+
+## 1. Mental model: two halves
+
+Every LlamaIndex application is two pipelines that meet at an index.
+
+**Ingestion (write path, offline):** sources are read by **readers** into **Documents**, run through **transformations** (parsers, extractors, embeddings) into **Nodes**, which are written into an **index** backed by **storage**.
+
+**Query (read path, online):** a **retriever** pulls candidate nodes from the index, **node postprocessors** filter and rerank them, and a **response synthesizer** turns the survivors plus the question into an **answer**.
+
+<Details summary="Text diagram: the two halves of LlamaIndex">
+
+```text
+INGESTION (offline, write path)
+────────────────────────────────────────────────────────────────────────
+  Sources            Readers               Documents
+  (files, Notion, ─▶ (SimpleDirectory, ─▶ (text + metadata
+   Slack, DB, web)    LlamaHub, Parse)      + doc_id)
+                                               │
+                                               ▼
+                     Transformations ─────────────────────────────
+                     node parser ─▶ metadata extractors ─▶ embed model
+                                               │
+                                               ▼
+                                            Nodes
+                                     (TextNode + relationships
+                                      + metadata + embedding)
+                                               │
+                                               ▼
+                     Index  ◀──────▶  Storage (StorageContext)
+                     (Vector, Summary,  docstore | index store |
+                      Graph, ...)       vector store | graph store
+
+QUERY (online, read path)
+────────────────────────────────────────────────────────────────────────
+  Question ─▶ Retriever ─▶ Node postprocessors ─▶ Response synthesizer ─▶ Answer
+              (top-k,       (cutoff, filters,      (compact, refine,       (text +
+               hybrid,       rerank, reorder,       tree_summarize, ...)    source_nodes)
+               filters)      PII mask)
+
+WRAPPERS around the query half
+────────────────────────────────────────────────────────────────────────
+  Query engine   = retriever + postprocessors + synthesizer (one shot)
+  Chat engine    = query engine + memory + question condensing
+  Agent          = LLM loop that calls query engines and other tools
+  Workflow       = event-driven steps you compose yourself (agents are built on it)
+```
+
+</Details>
+
+```mermaid
+flowchart LR
+  Src["Sources"] --> Read["Readers"]
+  Read --> Doc["Documents"]
+  Doc --> Tx["Transformations<br/>parse · extract · embed"]
+  Tx --> Nodes["Nodes"]
+  Nodes --> Idx["Index + Storage"]
+  Q["Question"] --> Ret["Retriever"]
+  Idx --> Ret
+  Ret --> Post["Postprocessors<br/>filter · rerank"]
+  Post --> Syn["Response synthesizer"]
+  Syn --> Ans["Answer + sources"]
+  Wrap["Query engine · Chat engine · Agent · Workflow"] -.wraps.-> Ret
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Src,Read source
+  class Doc,Tx,Nodes,Syn process
+  class Idx shared
+  class Q,Ans actor
+  class Ret,Post gate
+  class Wrap process
+```
+<br/>
+
+Two properties make the framework useful at scale:
+
+- **Every component is swappable.** The reader, node parser, embedding model, vector store, retriever, reranker, synthesizer and LLM are all interfaces. You can replace any one without rewriting the rest.
+- **Wrappers compose the query half.** Query engines, chat engines, agents and Workflows are progressively more flexible ways to drive the same retrieve, postprocess and synthesise loop. Pick the least flexible one that answers the question.
+
+:::tip[TAKEAWAY]
+**Think in two pipelines joined by an index.** When an answer is wrong, first decide which half failed: was the right node never stored, or was it stored and not retrieved, ranked or used?
+:::
+
+## 2. Packaging and Settings
+
+Since **v0.10**, LlamaIndex is split into a small core and many integration packages. You install only what you use.
+
+| Package pattern | What it contains | Example |
+| --- | --- | --- |
+| `llama-index-core` | Abstractions, default parsers, indexes, retrievers, engines, agents, Workflows, evaluation | `from llama_index.core import VectorStoreIndex` |
+| `llama-index-llms-*` | LLM providers | `llama-index-llms-openai`, `llama-index-llms-anthropic`, `llama-index-llms-bedrock-converse` |
+| `llama-index-embeddings-*` | Embedding providers | `llama-index-embeddings-openai`, `llama-index-embeddings-huggingface` |
+| `llama-index-vector-stores-*` | Vector databases | `llama-index-vector-stores-qdrant`, `llama-index-vector-stores-postgres` |
+| `llama-index-readers-*` | Data loaders | `llama-index-readers-notion`, `llama-index-readers-slack` |
+| `llama-index-postprocessor-*` | Rerankers and filters | `llama-index-postprocessor-cohere-rerank` |
+| `llama-index-storage-*` | Docstores, KV stores, chat stores | `llama-index-storage-docstore-redis` |
+| `llama-index` | Convenience bundle: core plus a starter set (OpenAI LLM and embeddings, common readers) | Good for notebooks, too broad for production images |
+
+**LlamaHub** ([llamahub.ai](https://llamahub.ai/)) is the catalogue for those integrations: readers, tools, vector stores, LLMs, Llama Packs. The import path mirrors the package name: `llama-index-vector-stores-qdrant` becomes `llama_index.vector_stores.qdrant`.
+
+The global **`Settings`** object holds defaults that every component falls back to when you do not pass one explicitly. It replaced the older `ServiceContext`.
+
+| Setting | Controls | Typical value |
+| --- | --- | --- |
+| `Settings.llm` | Model used by synthesizers, extractors, routers, agents | `OpenAI(model="gpt-4.1-mini")` |
+| `Settings.embed_model` | Embedding model for ingestion and queries | `OpenAIEmbedding(model="text-embedding-3-small")` |
+| `Settings.chunk_size` | Default chunk size for the default `SentenceSplitter` | 512 to 1024 tokens |
+| `Settings.chunk_overlap` | Overlap between adjacent chunks | 10 to 20 percent of chunk size |
+| `Settings.node_parser` / `Settings.transformations` | Override the default parser or full transformation list | `SentenceSplitter(...)` |
+| `Settings.callback_manager` | Legacy callback handlers (token counting, debug) | Prefer the instrumentation module |
+| `Settings.tokenizer` | Tokenizer used for counting tokens | Match it to your LLM |
+
+<Details summary="Settings: global defaults (pseudo-code)">
+
+```python
+# pip install llama-index-core llama-index-llms-openai llama-index-embeddings-openai
+from llama_index.core import Settings
+from llama_index.llms.openai import OpenAI
+from llama_index.embeddings.openai import OpenAIEmbedding
+
+Settings.llm = OpenAI(model="gpt-4.1-mini", temperature=0.1)
+Settings.embed_model = OpenAIEmbedding(model="text-embedding-3-small")
+Settings.chunk_size = 512
+Settings.chunk_overlap = 64
+
+# Local override always wins over Settings:
+index = VectorStoreIndex.from_documents(docs, embed_model=other_embed_model)
+query_engine = index.as_query_engine(llm=bigger_llm)
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Use `Settings` for prototypes, explicit arguments for production.** Globals are convenient in a notebook and surprising in a multi-tenant service. Pass the LLM and embedder into the components that matter so a config change is visible in code review.
+:::
+
+## 3. Loading data
+
+Loading turns a source into `Document` objects. A `Document` is text plus metadata plus a stable id.
+
+### SimpleDirectoryReader
+
+The default loader for local files. It picks a parser per extension (PDF, DOCX, PPTX, Markdown, CSV, images, audio with extras installed) and can recurse, filter and run in parallel.
+
+<Details summary="SimpleDirectoryReader (pseudo-code)">
+
+```python
+from llama_index.core import SimpleDirectoryReader
+
+reader = SimpleDirectoryReader(
+    input_dir="./data/policies",
+    recursive=True,
+    required_exts=[".pdf", ".md", ".docx"],
+    exclude=["*draft*"],
+    filename_as_id=True,          # stable doc ids, needed for refresh and upserts
+    file_metadata=lambda path: {  # attach your own metadata per file
+        "source": "policy-share",
+        "path": path,
+    },
+)
+documents = reader.load_data(num_workers=4)
+
+# Or stream files one at a time for large folders
+for docs in reader.iter_data():
+    pipeline.run(documents=docs)
+```
+
+</Details>
+
+### LlamaHub readers
+
+For systems of record, use a reader from LlamaHub. Each one returns `Document` objects with source-specific metadata.
+
+| Source | Package (indicative) | Notes |
+| --- | --- | --- |
+| Notion | `llama-index-readers-notion` | Page or database ids; needs an integration token |
+| Slack | `llama-index-readers-slack` | Channel ids and time window; watch rate limits |
+| SQL database | `llama-index-readers-database` | Runs a query, one document per row or per result |
+| Web pages | `llama-index-readers-web` | Several readers: simple HTML, trafilatura, sitemap, headless browser |
+| Google Drive, Confluence, SharePoint, S3 | `llama-index-readers-google`, `-confluence`, `-microsoft-sharepoint`, `-s3` | Prefer service accounts and scoped credentials |
+
+<Details summary="LlamaHub readers: Notion, Slack, database, web (pseudo-code)">
+
+```python
+from llama_index.readers.notion import NotionPageReader
+from llama_index.readers.slack import SlackReader
+from llama_index.readers.database import DatabaseReader
+from llama_index.readers.web import SimpleWebPageReader
+
+notion_docs = NotionPageReader(integration_token=NOTION_TOKEN).load_data(
+    page_ids=["<page-id>"]
+)
+
+slack_docs = SlackReader(slack_token=SLACK_TOKEN).load_data(
+    channel_ids=["C0123"], earliest_date=one_week_ago
+)
+
+db_docs = DatabaseReader(uri="postgresql://ro_user@db/kb").load_data(
+    query="SELECT id, title, body FROM articles WHERE published = true"
+)
+
+web_docs = SimpleWebPageReader(html_to_text=True).load_data(
+    urls=["https://example.com/handbook"]
+)
+```
+
+</Details>
+
+### LlamaParse
+
+Complex PDFs (tables, multi-column layouts, scanned pages, charts) break naive parsers. **LlamaParse** is LlamaIndex's hosted parser. It returns Markdown or JSON that preserves headings and tables, which later chunking can respect. It plugs into `SimpleDirectoryReader` through `file_extractor`.
+
+<Details summary="LlamaParse as a file extractor (pseudo-code)">
+
+```python
+# Package name has moved over time (llama-parse, then llama-cloud-services). Check current docs.
+from llama_cloud_services import LlamaParse
+
+parser = LlamaParse(
+    api_key=LLAMA_CLOUD_API_KEY,
+    result_type="markdown",       # keep headings and tables as markdown
+    num_workers=4,
+    language="en",
+)
+
+documents = SimpleDirectoryReader(
+    input_dir="./data/contracts",
+    file_extractor={".pdf": parser},
+).load_data()
+```
+
+</Details>
+
+### The Document object and metadata
+
+Metadata is how you filter, cite and govern later. It is also, by default, **prepended to the text** that the LLM and embedding model see. Two lists control that:
+
+| Field | Effect | Typical use |
+| --- | --- | --- |
+| `metadata` | Key-value dict stored with the document and copied to every node | `tenant_id`, `source`, `doc_type`, `version`, `acl_groups`, `updated_at` |
+| `excluded_llm_metadata_keys` | Keys hidden from the LLM prompt | Internal ids, ACL lists, file hashes |
+| `excluded_embed_metadata_keys` | Keys hidden from the embedding input | Anything that adds noise to similarity (paths, dates, tenant ids) |
+| `text_template`, `metadata_template`, `metadata_seperator` | How metadata and text are joined | Rarely changed (note the library's spelling of `seperator`) |
+
+<Details summary="Document with metadata and exclusions (pseudo-code)">
+
+```python
+from llama_index.core import Document
+
+doc = Document(
+    text=body,
+    doc_id=f"policy:{policy_id}:v{version}",
+    metadata={
+        "tenant_id": "acme",
+        "title": "Travel and Expense Policy",
+        "doc_type": "policy",
+        "version": version,
+        "acl_groups": ["finance", "all-staff"],
+        "updated_at": "2026-10-01",
+    },
+    excluded_llm_metadata_keys=["tenant_id", "acl_groups", "version"],
+    excluded_embed_metadata_keys=["tenant_id", "acl_groups", "updated_at", "version"],
+)
+
+# See exactly what each model will receive
+from llama_index.core.schema import MetadataMode
+print(doc.get_content(metadata_mode=MetadataMode.EMBED))
+print(doc.get_content(metadata_mode=MetadataMode.LLM))
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Parsing quality caps answer quality.** Invest in the parser for your hardest documents (tables, scans, slides) before anything downstream. Attach tenant, ACL and version metadata at load time, and exclude it from the embedding text so it filters without polluting similarity.
+:::
+
+## 4. Transformations
+
+A transformation takes a list of nodes and returns a list of nodes. Node parsers, metadata extractors and embedding models are all transformations, which is why they chain cleanly.
+
+### TextNode and relationships
+
+A `TextNode` is a chunk: text, metadata (inherited from its document), an optional embedding, and **relationships** to other nodes. Relationships are what make window expansion, auto-merging and citations possible.
+
+| Relationship | Points to | Used by |
+| --- | --- | --- |
+| `SOURCE` | The parent `Document` (`ref_doc_id`) | Delete and refresh by document, citations |
+| `PREVIOUS` / `NEXT` | Adjacent chunks in reading order | `PrevNextNodePostprocessor`, context expansion |
+| `PARENT` / `CHILD` | Larger and smaller chunks in a hierarchy | `AutoMergingRetriever`, recursive retrieval |
+
+### Node parsers
+
+| Parser | How it splits | Best for | Watch out for |
+| --- | --- | --- | --- |
+| `SentenceSplitter` | Token budget, respecting sentence and paragraph boundaries | Default for prose | Ignores document structure such as headings |
+| `TokenTextSplitter` | Raw token count with a separator | Uniform chunks, strict token limits | Splits mid-sentence |
+| `SemanticSplitterNodeParser` | Embedding distance between adjacent sentences; breaks where meaning shifts | Long documents with topic drift | Costs embeddings at ingest; chunk sizes vary widely |
+| `SentenceWindowNodeParser` | One sentence per node; stores surrounding sentences in metadata | Precise matching, wider context at answer time | Needs `MetadataReplacementPostProcessor` at query time |
+| `HierarchicalNodeParser` | Several chunk sizes (for example 2048, 512, 128) linked parent to child | Auto-merging retrieval | Store all levels in the docstore, index only leaves |
+| `MarkdownNodeParser`, `HTMLNodeParser`, `JSONNodeParser` | Document structure (headings, tags, keys) | Parsed Markdown from LlamaParse, docs sites, APIs | Very long sections still need a size cap after |
+| `MarkdownElementNodeParser` | Separates tables from text, summarises tables | Table-heavy reports | Uses the LLM at ingest |
+| `CodeSplitter` | Syntax tree (tree-sitter) by language | Source code repositories | Needs the tree-sitter language pack installed |
+
+<Details summary="Node parsers: common configurations (pseudo-code)">
+
+```python
+from llama_index.core.node_parser import (
+    SentenceSplitter, TokenTextSplitter, SemanticSplitterNodeParser,
+    SentenceWindowNodeParser, HierarchicalNodeParser, get_leaf_nodes,
+    MarkdownNodeParser, CodeSplitter,
+)
+
+splitter = SentenceSplitter(chunk_size=512, chunk_overlap=64)
+
+semantic = SemanticSplitterNodeParser(
+    buffer_size=1,                       # sentences grouped per comparison
+    breakpoint_percentile_threshold=95,  # higher means fewer, larger chunks
+    embed_model=embed_model,
+)
+
+window = SentenceWindowNodeParser.from_defaults(
+    window_size=3,                       # sentences either side
+    window_metadata_key="window",
+    original_text_metadata_key="original_text",
+)
+
+hierarchical = HierarchicalNodeParser.from_defaults(chunk_sizes=[2048, 512, 128])
+all_nodes = hierarchical.get_nodes_from_documents(documents)
+leaf_nodes = get_leaf_nodes(all_nodes)   # index these, keep all_nodes in docstore
+
+markdown = MarkdownNodeParser()          # split on headings first...
+md_then_size = [markdown, SentenceSplitter(chunk_size=768)]  # ...then cap size
+
+code = CodeSplitter(language="python", chunk_lines=40, chunk_lines_overlap=15, max_chars=1500)
+```
+
+</Details>
+
+For a deeper comparison of fixed, structural and semantic chunking outside any one framework, see the RAG chunking strategies explainer (coming soon).
+
+### Metadata extractors
+
+Extractors call an LLM per node (or per group of nodes) to add metadata that improves retrieval and filtering. They are costly at ingest, so cache them.
+
+| Extractor | Adds | Why it helps |
+| --- | --- | --- |
+| `TitleExtractor` | `document_title` inferred from the first nodes | Gives orphan chunks document-level context |
+| `QuestionsAnsweredExtractor` | `questions_this_excerpt_can_answer` | Bridges the gap between how users ask and how docs are written |
+| `SummaryExtractor` | `section_summary`, optionally prev and next summaries | Better embeddings for dense or terse chunks |
+| `KeywordExtractor` | `excerpt_keywords` | Feeds keyword filters and lexical search |
+
+There are also entity extractors and a generic Pydantic extractor for custom fields, available as integration packages.
+
+### IngestionPipeline
+
+`IngestionPipeline` runs a list of transformations and adds three production features:
+
+- **Cache:** each transformation's output is hashed by input plus transformation config. Re-running unchanged data is close to free. The cache can live in Redis, MongoDB or another KV store.
+- **Docstore dedupe:** with a docstore attached, the pipeline stores a hash per `doc_id` and skips documents whose content has not changed.
+- **Upserts:** with a docstore **and** a vector store, changed documents have their old nodes deleted and new ones inserted. `DocstoreStrategy` picks the behaviour.
+
+| `DocstoreStrategy` | Behaviour |
+| --- | --- |
+| `UPSERTS` | Skip unchanged, replace changed, add new (default when a vector store is attached) |
+| `DUPLICATES_ONLY` | Skip exact duplicates by hash only |
+| `UPSERTS_AND_DELETE` | Upserts, plus delete documents missing from this run (full-sync semantics) |
+
+<Details summary="IngestionPipeline with cache, docstore dedupe and upserts (pseudo-code)">
+
+```python
+from llama_index.core.ingestion import IngestionPipeline, IngestionCache, DocstoreStrategy
+from llama_index.core.extractors import TitleExtractor, QuestionsAnsweredExtractor
+from llama_index.storage.docstore.redis import RedisDocumentStore
+from llama_index.storage.kvstore.redis import RedisKVStore as RedisCache
+
+pipeline = IngestionPipeline(
+    transformations=[
+        SentenceSplitter(chunk_size=512, chunk_overlap=64),
+        TitleExtractor(nodes=5),
+        QuestionsAnsweredExtractor(questions=3),
+        embed_model,                          # embedding is the last transformation
+    ],
+    docstore=RedisDocumentStore.from_host_and_port("redis", 6379, namespace="kb_docstore"),
+    vector_store=vector_store,                # nodes are written here directly
+    cache=IngestionCache(
+        cache=RedisCache.from_host_and_port("redis", 6379),
+        collection="kb_ingest_cache",
+    ),
+    docstore_strategy=DocstoreStrategy.UPSERTS,
+)
+
+nodes = pipeline.run(documents=documents, num_workers=4, show_progress=True)
+
+# Build an index view over the populated vector store (no re-embedding)
+index = VectorStoreIndex.from_vector_store(vector_store, embed_model=embed_model)
+
+# Local alternative to Redis: persist and reload cache + docstore from disk
+pipeline.persist("./pipeline_storage")
+pipeline.load("./pipeline_storage")
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Make ingestion idempotent before you make it clever.** Stable `doc_id`s, a docstore and a cache turn re-ingestion into an upsert, not a rebuild. Add semantic splitting and LLM extractors only when evaluation shows plain splitting is the bottleneck.
+:::
+
+## 5. Indexes
+
+An index is a data structure over nodes plus a default retriever and query engine for it. Most production systems use `VectorStoreIndex`, often alongside one other index type.
+
+| Index | Structure | Retrieval behaviour | Use when | Cost |
+| --- | --- | --- | --- | --- |
+| `VectorStoreIndex` | Embeddings in a vector store | Top-k by similarity, optional hybrid and filters | Default for semantic Q and A | Embeddings at ingest; cheap queries |
+| `SummaryIndex` (formerly `ListIndex`) | Ordered list of nodes | Returns all nodes (or filtered by keyword or embedding) | Summarise a whole document; small corpora | Every query touches every node |
+| `DocumentSummaryIndex` | LLM summary per document, linked to its nodes | Retrieve documents by summary, then return their nodes | Many documents, question targets one or a few | LLM summary per document at ingest |
+| `TreeIndex` | Hierarchy of LLM summaries built bottom-up | Traverse from root to leaves | Hierarchical summarisation | LLM calls at build and at query |
+| `KeywordTableIndex` | Keyword to node mapping (LLM, simple or RAKE extraction) | Match keywords in the question | Exact-term lookups; mostly superseded by BM25 | LLM keyword extraction at ingest |
+| `PropertyGraphIndex` | Labelled property graph of entities, relations and text chunks | Graph sub-retrievers plus optional vector search | Multi-hop questions over entities and relations | LLM extraction at ingest; graph store to run |
+
+### Insert, delete and refresh
+
+Indexes are mutable. Deletion and refresh work by **document id**, so stable ids from section 3 matter here.
+
+<Details summary="Insert, delete and refresh documents in an index (pseudo-code)">
+
+```python
+index = VectorStoreIndex.from_documents(documents, storage_context=storage_context)
+
+# Add one document or pre-built nodes
+index.insert(new_document)
+index.insert_nodes(extra_nodes)
+
+# Remove a document and all of its nodes
+index.delete_ref_doc("policy:123:v4", delete_from_docstore=True)
+
+# Re-ingest a batch: unchanged docs are skipped, changed docs are replaced
+refreshed = index.refresh_ref_docs(updated_documents)   # list[bool] per document
+
+# Inspect what the index knows about
+print(index.ref_doc_info.keys())
+```
+
+</Details>
+
+For large corpora prefer `IngestionPipeline` upserts over `refresh_ref_docs`; the pipeline handles caching, batching and parallelism.
+
+### GraphRAG with PropertyGraphIndex
+
+`PropertyGraphIndex` extracts entities and relations from text with **kg extractors**, stores them in a property graph store (in memory, Neo4j, FalkorDB, Memgraph, Neptune and others), and retrieves with one or more **sub-retrievers**.
+
+| Extractor | What it does | When |
+| --- | --- | --- |
+| `SchemaLLMPathExtractor` | LLM extracts triples constrained to your entity and relation types (optionally a validation schema of allowed triples) | Production graphs where the schema is known |
+| `SimpleLLMPathExtractor` | LLM extracts free-form triples | Exploration, unknown schema |
+| `DynamicLLMPathExtractor` | LLM extracts with suggested but not enforced types | Middle ground |
+| `ImplicitPathExtractor` | Turns existing node relationships (prev, next, parent, source) into graph edges, no LLM | Always cheap to add |
+
+| Sub-retriever | How it finds context | Strength |
+| --- | --- | --- |
+| `LLMSynonymRetriever` | LLM expands the question into keywords and synonyms, matches entity names, walks `path_depth` hops | Robust to wording; no embeddings needed |
+| `VectorContextRetriever` | Embeds the question, finds similar graph nodes, walks neighbours | Semantic match on entities |
+| `TextToCypherRetriever` | LLM writes a Cypher query against the graph schema | Precise aggregations and multi-hop queries |
+| `CypherTemplateRetriever` | LLM fills parameters of a Cypher template you wrote | Safer than free Cypher generation |
+
+<Details summary="PropertyGraphIndex with schema extraction and graph sub-retrievers (pseudo-code)">
+
+```python
+from typing import Literal
+from llama_index.core import PropertyGraphIndex
+from llama_index.core.indices.property_graph import (
+    SchemaLLMPathExtractor, ImplicitPathExtractor,
+    LLMSynonymRetriever, VectorContextRetriever, TextToCypherRetriever,
+)
+from llama_index.graph_stores.neo4j import Neo4jPropertyGraphStore
+
+Entities = Literal["PERSON", "TEAM", "SYSTEM", "POLICY", "VENDOR"]
+Relations = Literal["OWNS", "MEMBER_OF", "DEPENDS_ON", "GOVERNED_BY", "SUPPLIES"]
+schema = {
+    "PERSON": ["MEMBER_OF", "OWNS"],
+    "TEAM": ["OWNS"],
+    "SYSTEM": ["DEPENDS_ON", "GOVERNED_BY"],
+    "VENDOR": ["SUPPLIES"],
+}
+
+graph_store = Neo4jPropertyGraphStore(username="neo4j", password=PW, url="bolt://neo4j:7687")
+
+index = PropertyGraphIndex.from_documents(
+    documents,
+    kg_extractors=[
+        SchemaLLMPathExtractor(
+            llm=extract_llm,
+            possible_entities=Entities,
+            possible_relations=Relations,
+            kg_validation_schema=schema,
+            strict=True,                  # drop triples outside the schema
+            num_workers=4,
+        ),
+        ImplicitPathExtractor(),
+    ],
+    property_graph_store=graph_store,
+    embed_kg_nodes=True,
+)
+
+retriever = index.as_retriever(
+    sub_retrievers=[
+        LLMSynonymRetriever(index.property_graph_store, llm=llm, path_depth=2),
+        VectorContextRetriever(index.property_graph_store, embed_model=embed_model, path_depth=1),
+        TextToCypherRetriever(index.property_graph_store, llm=llm),
+    ],
+)
+nodes = retriever.retrieve("Which systems owned by the payments team depend on vendor X?")
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Start with `VectorStoreIndex`; add a second index for a second question shape.** Add `DocumentSummaryIndex` when questions target whole documents, and `PropertyGraphIndex` when evaluation shows multi-hop relationship questions failing. A graph is a second system to run, not a free upgrade.
+:::
+
+## 6. Storage
+
+`StorageContext` bundles the four stores an index can use. Swap any of them independently.
+
+| Store | Holds | Default | Production options |
+| --- | --- | --- | --- |
+| Docstore | Nodes and documents (text, metadata, relationships, hashes) | `SimpleDocumentStore` (in memory, persist to JSON) | Redis, MongoDB, Postgres, Firestore, DynamoDB |
+| Index store | Index metadata (which nodes belong to which index) | `SimpleIndexStore` | Redis, MongoDB, Postgres |
+| Vector store | Embeddings plus metadata; often also the node text | `SimpleVectorStore` | pgvector, Qdrant, Pinecone, Weaviate, Milvus, Redis, MongoDB Atlas, OpenSearch, Elasticsearch, Azure AI Search |
+| Graph store | Property graph for `PropertyGraphIndex` | `SimplePropertyGraphStore` | Neo4j, FalkorDB, Memgraph, Neptune, Kuzu |
+
+Most external vector stores keep the node text with the vector (`stores_text=True`), so a docstore is optional for plain vector retrieval. You still want a docstore for dedupe and upserts, hierarchical or auto-merging retrieval (parents are not embedded), and BM25 over the same nodes.
+
+<Details summary="Persist and load with the default local stores (pseudo-code)">
+
+```python
+from llama_index.core import StorageContext, VectorStoreIndex, load_index_from_storage
+
+index = VectorStoreIndex.from_documents(documents)
+index.storage_context.persist(persist_dir="./storage")
+
+# Later, in another process
+storage_context = StorageContext.from_defaults(persist_dir="./storage")
+index = load_index_from_storage(storage_context)         # add index_id= if several
+```
+
+</Details>
+
+<Details summary="External stores: pgvector, Qdrant, Pinecone, Redis, MongoDB (pseudo-code)">
+
+```python
+# pgvector (Postgres), with hybrid (full-text + vector) enabled
+from llama_index.vector_stores.postgres import PGVectorStore
+pg_store = PGVectorStore.from_params(
+    host="pg", port=5432, database="kb", user="app", password=PW,
+    table_name="kb_nodes", embed_dim=1536, hybrid_search=True, text_search_config="english",
+)
+
+# Qdrant with native hybrid (dense + sparse BM25-style vectors)
+from llama_index.vector_stores.qdrant import QdrantVectorStore
+from qdrant_client import QdrantClient, AsyncQdrantClient
+qdrant_store = QdrantVectorStore(
+    collection_name="kb",
+    client=QdrantClient(url=QDRANT_URL),
+    aclient=AsyncQdrantClient(url=QDRANT_URL),
+    enable_hybrid=True,
+    fastembed_sparse_model="Qdrant/bm25",
+)
+
+# Pinecone
+from llama_index.vector_stores.pinecone import PineconeVectorStore
+pinecone_store = PineconeVectorStore(pinecone_index=pc.Index("kb"), namespace="acme")
+
+# Redis (schema declares which metadata fields are filterable)
+from llama_index.vector_stores.redis import RedisVectorStore
+redis_store = RedisVectorStore(schema=redis_schema, redis_url="redis://redis:6379")
+
+# MongoDB Atlas Vector Search
+from llama_index.vector_stores.mongodb import MongoDBAtlasVectorSearch
+mongo_store = MongoDBAtlasVectorSearch(mongo_client, db_name="kb", collection_name="nodes",
+                                       vector_index_name="vector_index")
+
+# Any of them plugs in the same way
+storage_context = StorageContext.from_defaults(vector_store=qdrant_store, docstore=redis_docstore)
+index = VectorStoreIndex.from_documents(documents, storage_context=storage_context)
+```
+
+</Details>
+
+How each vector database lays out and searches embeddings is covered in the how vector indexes work explainer (coming soon).
+
+:::tip[TAKEAWAY]
+**Pick the vector store for filters and operations, not benchmarks.** It must support the metadata filters your tenancy model needs, hybrid search if you want it, and backup and access control your platform team can run. LlamaIndex makes switching cheap, so the choice is about operations, not lock-in.
+:::
+
+## 7. Retrievers
+
+A retriever takes a query and returns `NodeWithScore` objects. Every index exposes one through `as_retriever()`.
+
+<Details summary="as_retriever basics (pseudo-code)">
+
+```python
+retriever = index.as_retriever(similarity_top_k=8)
+results = retriever.retrieve("What is the per diem for Singapore?")
+
+for r in results:
+    print(round(r.score, 3), r.node.metadata.get("title"), r.node.get_content()[:120])
+```
+
+</Details>
+
+### MetadataFilters for multi-tenancy
+
+Filters are pushed down into the vector store query, so they apply **before** top-k, not after. This is the main mechanism for tenant isolation, ACLs and freshness.
+
+| Operator | Meaning |
+| --- | --- |
+| `EQ`, `NE` | Equal, not equal |
+| `GT`, `GTE`, `LT`, `LTE` | Numeric or date comparisons |
+| `IN`, `NIN` | Value in, not in a list |
+| `ANY`, `ALL` | Metadata list field contains any, all of the values |
+| `CONTAINS`, `TEXT_MATCH` | Substring or text match (store dependent) |
+
+<Details summary="MetadataFilters: tenant, ACL and freshness (pseudo-code)">
+
+```python
+from llama_index.core.vector_stores import (
+    MetadataFilters, MetadataFilter, FilterOperator, FilterCondition,
+)
+
+def tenant_filters(tenant_id: str, user_groups: list[str]) -> MetadataFilters:
+    return MetadataFilters(
+        filters=[
+            MetadataFilter(key="tenant_id", value=tenant_id, operator=FilterOperator.EQ),
+            MetadataFilter(key="acl_groups", value=user_groups, operator=FilterOperator.ANY),
+            MetadataFilter(key="status", value="archived", operator=FilterOperator.NE),
+        ],
+        condition=FilterCondition.AND,
+    )
+
+retriever = index.as_retriever(
+    similarity_top_k=10,
+    filters=tenant_filters(user.tenant_id, user.groups),
+)
+```
+
+</Details>
+
+Operator support varies by vector store; confirm each operator you rely on is implemented by your store's integration. Filters set by your application from the authenticated user are a control. Filters inferred by an LLM (see auto-retrieval below) are a convenience and must never be the only tenant boundary. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) explains why the scope decision belongs outside the model.
+
+### Advanced retrievers
+
+| Retriever | Idea | Use when | Cost |
+| --- | --- | --- | --- |
+| `BM25Retriever` | Lexical ranking over node text | Exact terms, codes, names, acronyms | Cheap; needs nodes in memory or a docstore |
+| Hybrid (vector store native) | Dense plus sparse in one store query, `vector_store_query_mode="hybrid"`, weighted by `alpha` | Store supports it (Qdrant, Weaviate, pgvector, others) | One query |
+| `QueryFusionRetriever` | Runs several retrievers (and optionally LLM-generated query variants), fuses with reciprocal rank fusion (RRF) or score fusion | Combining BM25 and vector across any stores | Extra LLM call if `num_queries` above 1 |
+| `AutoMergingRetriever` | Retrieves small leaf chunks; if enough siblings match, returns their parent instead | Hierarchical parsing; answers need surrounding section | Docstore with all levels |
+| `RecursiveRetriever` | Follows `IndexNode` references to other retrievers, query engines or nodes | Summaries pointing to chunks; tables pointing to engines | Extra hops |
+| `RouterRetriever` | LLM or Pydantic selector picks one or more retrievers by description | Distinct corpora with clear descriptions | One selector call |
+| `VectorIndexAutoRetriever` | LLM infers metadata filters and the query string from the question | Users ask with implicit filters ("2025 policies for contractors") | One LLM call; validate inferred filters |
+
+<Details summary="Hybrid fusion retriever: BM25 + vector with reciprocal rank fusion (pseudo-code)">
+
+```python
+# pip install llama-index-retrievers-bm25
+import Stemmer
+from llama_index.retrievers.bm25 import BM25Retriever
+from llama_index.core.retrievers import QueryFusionRetriever
+
+vector_retriever = index.as_retriever(similarity_top_k=20, filters=filters)
+
+bm25_retriever = BM25Retriever.from_defaults(
+    nodes=tenant_nodes,                 # or docstore=index.docstore
+    similarity_top_k=20,
+    stemmer=Stemmer.Stemmer("english"),
+    language="english",
+)
+
+hybrid = QueryFusionRetriever(
+    retrievers=[vector_retriever, bm25_retriever],
+    similarity_top_k=20,                # candidates passed on to the reranker
+    num_queries=1,                      # set above 1 to add LLM-generated query variants
+    mode="reciprocal_rerank",           # RRF; alternatives: relative_score, dist_based_score, simple
+    use_async=True,
+)
+nodes = hybrid.retrieve("SOX control ITGC-07 evidence retention")
+
+# If the vector store does hybrid natively, one retriever is enough:
+native_hybrid = index.as_retriever(
+    vector_store_query_mode="hybrid", similarity_top_k=20, sparse_top_k=20, alpha=0.5,
+)
+```
+
+</Details>
+
+Note that BM25 built from in-memory nodes does not apply vector store filters; build it per tenant (or from a filtered docstore) so the lexical side respects the same boundary as the dense side.
+
+<Details summary="Sentence-window retrieval with MetadataReplacementPostProcessor (pseudo-code)">
+
+```python
+from llama_index.core.node_parser import SentenceWindowNodeParser
+from llama_index.core.postprocessor import MetadataReplacementPostProcessor
+
+# Ingest: one node per sentence, with neighbours stored in metadata["window"]
+parser = SentenceWindowNodeParser.from_defaults(
+    window_size=3,
+    window_metadata_key="window",
+    original_text_metadata_key="original_text",
+)
+nodes = parser.get_nodes_from_documents(documents)
+index = VectorStoreIndex(nodes, embed_model=embed_model)
+
+# Query: match on the single sentence, then swap in the wider window for the LLM
+query_engine = index.as_query_engine(
+    similarity_top_k=6,
+    node_postprocessors=[
+        MetadataReplacementPostProcessor(target_metadata_key="window"),
+        reranker,                       # optional: rerank the expanded windows
+    ],
+)
+response = query_engine.query("What notice period applies to fixed-term contractors?")
+```
+
+</Details>
+
+<Details summary="Auto-merging retrieval over hierarchical nodes (pseudo-code)">
+
+```python
+from llama_index.core.node_parser import HierarchicalNodeParser, get_leaf_nodes
+from llama_index.core.retrievers import AutoMergingRetriever
+
+all_nodes = HierarchicalNodeParser.from_defaults(chunk_sizes=[2048, 512, 128]) \
+    .get_nodes_from_documents(documents)
+
+storage_context = StorageContext.from_defaults()
+storage_context.docstore.add_documents(all_nodes)           # parents must be retrievable
+
+leaf_index = VectorStoreIndex(get_leaf_nodes(all_nodes), storage_context=storage_context)
+retriever = AutoMergingRetriever(
+    leaf_index.as_retriever(similarity_top_k=12),
+    storage_context=storage_context,
+    simple_ratio_thresh=0.5,            # merge when half the children of a parent match
+)
+```
+
+</Details>
+
+<Details summary="VectorIndexAutoRetriever: LLM-inferred filters (pseudo-code)">
+
+```python
+from llama_index.core.retrievers import VectorIndexAutoRetriever
+from llama_index.core.vector_stores import VectorStoreInfo, MetadataInfo
+
+info = VectorStoreInfo(
+    content_info="Company HR and finance policies",
+    metadata_info=[
+        MetadataInfo(name="doc_type", type="str", description="policy, procedure, or faq"),
+        MetadataInfo(name="year", type="int", description="Year the policy took effect"),
+        MetadataInfo(name="audience", type="str", description="employee or contractor"),
+    ],
+)
+auto = VectorIndexAutoRetriever(index, vector_store_info=info, similarity_top_k=8)
+# "2025 travel rules for contractors" -> query="travel rules", filters year=2025, audience=contractor
+# Always AND the tenant filter on top; never let the LLM choose the tenant.
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Hybrid plus filters beats most exotic retrievers.** BM25 and vector fused with RRF, under application-set tenant and ACL filters, fixes the majority of recall problems. Reach for auto-merging, sentence windows or routers when evaluation shows a specific failure they address.
+:::
+
+## 8. Node postprocessors
+
+Postprocessors run between retrieval and synthesis. They take `NodeWithScore` lists and return filtered, reordered or modified lists.
+
+| Postprocessor | What it does | Package |
+| --- | --- | --- |
+| `SimilarityPostprocessor` | Drops nodes below a `similarity_cutoff` | core |
+| `KeywordNodePostprocessor` | Keeps nodes with `required_keywords`, drops nodes with `exclude_keywords` | core |
+| `SentenceTransformerRerank` | Local cross-encoder rerank (for example `cross-encoder/ms-marco-MiniLM-L-6-v2`, BGE rerankers) | core (needs `sentence-transformers`) |
+| `CohereRerank` | Hosted Cohere rerank model | `llama-index-postprocessor-cohere-rerank` |
+| `LLMRerank` | Asks the LLM to score batches of nodes | core |
+| `ColbertRerank` | Late-interaction ColBERT scoring | `llama-index-postprocessor-colbert-rerank` |
+| `LongContextReorder` | Moves the strongest nodes to the start and end of the context (lost in the middle) | core |
+| `PIINodePostprocessor`, `NERPIINodePostprocessor` | Masks personal data before it reaches the LLM (LLM-based or NER-based) | core |
+| `PrevNextNodePostprocessor` | Adds neighbouring chunks using relationships | core |
+| `FixedRecencyPostprocessor`, `TimeWeightedPostprocessor` | Prefer recent nodes by a date field | core |
+| `MetadataReplacementPostProcessor` | Replaces node text with a metadata field (sentence windows) | core |
+
+**Retrieve wide, rerank narrow.** Retrieval is optimised for recall and cheap per candidate; rerankers are optimised for precision and expensive per candidate. Fetch 20 to 50 candidates with hybrid search, rerank to the best 3 to 8, then synthesise. A cross-encoder sees the query and passage together, which an embedding similarity cannot. The embedding vs reranker vs chat model explainer (coming soon) covers why.
+
+<Details summary="Postprocessor chain: cutoff, rerank, reorder, PII mask (pseudo-code)">
+
+```python
+from llama_index.core.postprocessor import (
+    SimilarityPostprocessor, KeywordNodePostprocessor,
+    SentenceTransformerRerank, LLMRerank, LongContextReorder,
+)
+from llama_index.core.postprocessor import PIINodePostprocessor
+from llama_index.postprocessor.cohere_rerank import CohereRerank
+
+postprocessors = [
+    SimilarityPostprocessor(similarity_cutoff=0.25),       # drop obvious junk (scale is store dependent)
+    KeywordNodePostprocessor(exclude_keywords=["DRAFT - DO NOT CIRCULATE"]),
+    CohereRerank(api_key=COHERE_KEY, model="rerank-v3.5", top_n=6),
+    # or: SentenceTransformerRerank(model="BAAI/bge-reranker-v2-m3", top_n=6)
+    # or: LLMRerank(choice_batch_size=5, top_n=6)          # slow, no extra vendor
+    LongContextReorder(),
+    PIINodePostprocessor(llm=local_llm),                    # mask before the hosted LLM sees text
+]
+
+query_engine = index.as_query_engine(similarity_top_k=30, node_postprocessors=postprocessors)
+```
+
+</Details>
+
+Order matters: cutoffs and keyword filters first (cheap), rerankers next (expensive, on fewer nodes), reordering and masking last.
+
+:::tip[TAKEAWAY]
+**A reranker is usually the single highest-leverage addition to a working RAG system.** Add it before query rewriting, agents or graph retrieval. Measure with and without it on the same evaluation set.
+:::
+
+## 9. Response synthesizers
+
+The synthesizer decides how retrieved text and the question become LLM calls.
+
+| Mode | How it works | LLM calls | Best for | Trade-off |
+| --- | --- | --- | --- | --- |
+| `compact` (default) | Packs as many chunks as fit per prompt, refines across prompts if needed | Few | General Q and A | Good balance |
+| `refine` | One call per chunk; each call refines the previous answer | One per chunk | Thorough answers across many chunks | Slow, costly, order sensitive |
+| `tree_summarize` | Summarises chunks in groups, then summarises summaries up a tree | Log-ish in chunk count | Summaries over many nodes | Loses fine detail |
+| `simple_summarize` | Truncates all chunks into one prompt | One | Fast summaries of small sets | Silently drops overflow |
+| `accumulate` | Answers separately for each chunk, concatenates | One per chunk | Per-source answers, comparisons | Verbose; no merging |
+| `compact_accumulate` | `accumulate` with packing | Fewer than accumulate | Same, cheaper | Same |
+| `no_text` | Retrieves only; no LLM call | Zero | Debugging retrieval, returning sources | No answer text |
+| `context_only` | Returns the concatenated context string | Zero | Feeding another system | No answer text |
+| `generation` | Ignores context, calls the LLM directly | One | Rare: bypass RAG in the same interface | Not grounded |
+
+<Details summary="get_response_synthesizer with a custom QA prompt (pseudo-code)">
+
+```python
+from llama_index.core import get_response_synthesizer, PromptTemplate
+from llama_index.core.response_synthesizers import ResponseMode
+
+synth = get_response_synthesizer(
+    response_mode=ResponseMode.COMPACT,
+    text_qa_template=PromptTemplate(GROUNDED_QA_PROMPT),
+    streaming=True,
+    use_async=True,
+)
+response = synth.synthesize("What is the refund window?", nodes=reranked_nodes)
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Use `compact` for answers and `tree_summarize` for summaries.** Use `no_text` while tuning retrieval so you are not paying for or distracted by generated text.
+:::
+
+## 10. Query engines
+
+A query engine is retriever plus postprocessors plus synthesizer behind `query()` and `aquery()`. `index.as_query_engine()` builds one with sensible defaults; `RetrieverQueryEngine` lets you assemble it from explicit parts.
+
+<Details summary="as_query_engine with streaming and source_nodes (pseudo-code)">
+
+```python
+query_engine = index.as_query_engine(
+    similarity_top_k=20,
+    node_postprocessors=[reranker],
+    response_mode="compact",
+    streaming=True,
+)
+
+streaming_response = query_engine.query("Summarise the escalation process for P1 incidents.")
+for token in streaming_response.response_gen:
+    print(token, end="", flush=True)
+
+for src in streaming_response.source_nodes:            # what the answer was grounded on
+    print(src.score, src.node.metadata["title"], src.node.node_id)
+```
+
+</Details>
+
+<Details summary="RetrieverQueryEngine from explicit parts (pseudo-code)">
+
+```python
+from llama_index.core.query_engine import RetrieverQueryEngine
+
+query_engine = RetrieverQueryEngine.from_args(
+    retriever=hybrid,                          # e.g. the fusion retriever from section 7
+    node_postprocessors=[reranker, LongContextReorder()],
+    response_synthesizer=get_response_synthesizer(response_mode="compact"),
+)
+```
+
+</Details>
+
+### Specialised query engines
+
+| Engine | What it adds | Use when |
+| --- | --- | --- |
+| `RouterQueryEngine` | Selector (LLM or Pydantic function calling) picks one or several engines by description | Distinct corpora or task types (lookup vs summary) |
+| `SubQuestionQueryEngine` | Decomposes a question into sub-questions per tool, answers each, then synthesises | Comparisons across sources ("compare FY24 and FY25 risk factors") |
+| `CitationQueryEngine` | Splits sources into numbered chunks and prompts for inline `[1]` citations | User-facing answers that must cite |
+| `TransformQueryEngine` + `HyDEQueryTransform` | Generates a hypothetical answer, embeds it for retrieval | Short or vague questions; domain jargon gap |
+| `MultiStepQueryEngine` + `StepDecomposeQueryTransform` | Iteratively asks follow-up questions using previous answers | Multi-hop reasoning over one index |
+| `RetryQueryEngine`, `RetrySourceQueryEngine`, `RetryGuidelineQueryEngine` | Evaluates the answer and retries with a rewritten query, different sources or guideline feedback | Quality floors where latency is acceptable |
+| `NLSQLTableQueryEngine` | Text-to-SQL over a `SQLDatabase` | Structured data in relational tables |
+| `PandasQueryEngine` | LLM writes pandas code over a DataFrame (in `llama-index-experimental`) | Analyst prototypes only; executes generated code |
+| `SQLAutoVectorQueryEngine` | Chooses SQL, vector or both, and can use SQL results to drive vector retrieval | Questions that mix structured facts and documents |
+
+<Details summary="Router query engine: lookup vs summary vs SQL (pseudo-code)">
+
+```python
+from llama_index.core.query_engine import RouterQueryEngine
+from llama_index.core.selectors import LLMSingleSelector, PydanticMultiSelector
+from llama_index.core.tools import QueryEngineTool
+
+vector_tool = QueryEngineTool.from_defaults(
+    query_engine=vector_index.as_query_engine(similarity_top_k=10, node_postprocessors=[reranker]),
+    name="policy_lookup",
+    description="Specific facts from HR and finance policies: limits, rules, eligibility, dates.",
+)
+summary_tool = QueryEngineTool.from_defaults(
+    query_engine=summary_index.as_query_engine(response_mode="tree_summarize"),
+    name="policy_summary",
+    description="Summaries or overviews of an entire policy document.",
+)
+sql_tool = QueryEngineTool.from_defaults(
+    query_engine=nl_sql_engine,
+    name="headcount_sql",
+    description="Numbers about headcount, cost centres and departments from the HR database.",
+)
+
+router = RouterQueryEngine(
+    selector=LLMSingleSelector.from_defaults(),          # or PydanticMultiSelector for several
+    query_engine_tools=[vector_tool, summary_tool, sql_tool],
+    verbose=True,
+)
+response = router.query("Give me an overview of the parental leave policy.")
+```
+
+</Details>
+
+<Details summary="Sub-question engine: compare across documents (pseudo-code)">
+
+```python
+from llama_index.core.query_engine import SubQuestionQueryEngine
+
+tools = [
+    QueryEngineTool.from_defaults(
+        query_engine=fy24_index.as_query_engine(similarity_top_k=8),
+        name="annual_report_fy24",
+        description="Annual report for fiscal year 2024.",
+    ),
+    QueryEngineTool.from_defaults(
+        query_engine=fy25_index.as_query_engine(similarity_top_k=8),
+        name="annual_report_fy25",
+        description="Annual report for fiscal year 2025.",
+    ),
+]
+
+engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=tools, use_async=True)
+response = engine.query("How did cyber risk disclosures change between FY24 and FY25?")
+# Internally: "What cyber risks are disclosed in FY24?" -> fy24 tool
+#             "What cyber risks are disclosed in FY25?" -> fy25 tool
+#             then a final synthesis over both sub-answers
+```
+
+</Details>
+
+<Details summary="HyDE, citations, retry and text-to-SQL (pseudo-code)">
+
+```python
+from llama_index.core.indices.query.query_transform import HyDEQueryTransform
+from llama_index.core.query_engine import (
+    TransformQueryEngine, CitationQueryEngine, RetryQueryEngine, NLSQLTableQueryEngine,
+)
+from llama_index.core.evaluation import RelevancyEvaluator
+from llama_index.core import SQLDatabase
+
+hyde_engine = TransformQueryEngine(
+    index.as_query_engine(), query_transform=HyDEQueryTransform(include_original=True)
+)
+
+citation_engine = CitationQueryEngine.from_args(index, similarity_top_k=5, citation_chunk_size=512)
+
+retry_engine = RetryQueryEngine(index.as_query_engine(), evaluator=RelevancyEvaluator(), max_retries=2)
+
+sql_db = SQLDatabase(engine, include_tables=["employees", "departments"])   # read-only user
+nl_sql_engine = NLSQLTableQueryEngine(sql_database=sql_db, tables=["employees", "departments"])
+```
+
+</Details>
+
+Text-to-SQL and pandas engines execute model-generated code. Use read-only credentials, restrict tables, set row limits and timeouts, and log every generated query.
+
+:::tip[TAKEAWAY]
+**One good `RetrieverQueryEngine` beats a stack of clever engines.** Add a router when you have genuinely different sources, a sub-question engine when questions compare sources, and citations when users must verify. Each wrapper adds LLM calls and latency.
+:::
+
+## 11. Chat engines and memory
+
+A chat engine is a query engine with conversation state. The key difference between modes is **how the follow-up question is turned into a retrieval query**.
+
+| `chat_mode` | Behaviour | Use when |
+| --- | --- | --- |
+| `simple` | Plain chat with the LLM, no retrieval | Small talk, no knowledge base |
+| `context` | Retrieves with the raw user message every turn, puts context in the system prompt | Every message is a standalone question |
+| `condense_question` | Rewrites history plus message into a standalone question, then runs the query engine | Follow-ups ("what about contractors?"); answers only from the knowledge base |
+| `condense_plus_context` | Condenses to a standalone question, retrieves, then chats with context plus history | Default for support assistants: handles follow-ups and keeps conversational tone |
+| `best`, `react` | Wraps the index in an agent | Prefer explicit agents (section 12) |
+
+<Details summary="Chat engine with condense_plus_context and ChatMemoryBuffer (pseudo-code)">
+
+```python
+from llama_index.core.memory import ChatMemoryBuffer
+from llama_index.storage.chat_store.redis import RedisChatStore
+
+chat_store = RedisChatStore(redis_url="redis://redis:6379", ttl=60 * 60 * 24)
+
+memory = ChatMemoryBuffer.from_defaults(
+    token_limit=3000,                    # oldest messages drop off past this budget
+    chat_store=chat_store,
+    chat_store_key=f"{tenant_id}:{user_id}:{session_id}",
+)
+
+chat_engine = index.as_chat_engine(
+    chat_mode="condense_plus_context",
+    memory=memory,
+    similarity_top_k=20,
+    node_postprocessors=[reranker],
+    system_prompt="You are the Acme HR assistant. Answer only from the provided context.",
+)
+
+resp = chat_engine.chat("How many days of annual leave do I get?")
+resp = chat_engine.chat("And can I carry them over?")    # condensed using history
+streaming = chat_engine.stream_chat("Summarise that in two bullets.")
+chat_engine.reset()                                        # clear the session
+```
+
+</Details>
+
+### Memory blocks
+
+Newer releases add a `Memory` class designed for agents. It keeps short-term chat history in a token budget and, as messages are flushed, feeds them to **memory blocks** that produce long-term memory inserted into the prompt.
+
+| Block | What it keeps |
+| --- | --- |
+| `StaticMemoryBlock` | Fixed facts you provide (user profile, account tier) |
+| `FactExtractionMemoryBlock` | LLM-extracted facts from flushed messages, capped in count |
+| `VectorMemoryBlock` | Flushed messages embedded in a vector store, retrieved by relevance |
+
+<Details summary="Memory with long-term blocks and a persistent backend (pseudo-code)">
+
+```python
+from llama_index.core.memory import (
+    Memory, StaticMemoryBlock, FactExtractionMemoryBlock, VectorMemoryBlock,
+)
+
+memory = Memory.from_defaults(
+    session_id=f"{tenant_id}:{user_id}",
+    token_limit=40_000,
+    chat_history_token_ratio=0.7,         # share of budget for recent turns
+    token_flush_size=3_000,               # how much to flush to long-term blocks at once
+    async_database_uri="postgresql+asyncpg://app@pg/memory",   # default is in-memory SQLite
+    memory_blocks=[
+        StaticMemoryBlock(name="profile", static_content=f"User role: {role}. Region: {region}.", priority=0),
+        FactExtractionMemoryBlock(name="facts", llm=small_llm, max_facts=50, priority=1),
+        VectorMemoryBlock(name="recall", vector_store=memory_vector_store, priority=2),
+    ],
+)
+
+response = await agent.run("Book my usual hotel for the Sydney trip", memory=memory)
+```
+
+</Details>
+
+**Persistent chat stores** (`SimpleChatStore` persisted to JSON, Redis, Postgres, others) back `ChatMemoryBuffer` so sessions survive restarts and scale across replicas. Key them by tenant, user and session, set a TTL, and treat stored transcripts as personal data.
+
+:::tip[TAKEAWAY]
+**Use `condense_plus_context` for knowledge-base chat.** Keep memory per tenant, user and session in a persistent store with a TTL. Move to `Memory` blocks when an agent genuinely needs long-term facts across sessions.
+:::
+
+## 12. Tools and agents
+
+### Tools
+
+| Tool type | Wraps | Example |
+| --- | --- | --- |
+| `FunctionTool` | Any Python function (sync or async); name, description and schema come from the signature and docstring | Create ticket, look up order |
+| `QueryEngineTool` | A query engine | The knowledge base as a tool |
+| `RetrieverTool` | A retriever (returns nodes, not answers) | Let the agent read raw passages |
+| ToolSpecs | A bundle of tools for one service, `.to_tool_list()` | Gmail, Slack, Google Calendar, Tavily, Wikipedia, database |
+| MCP tools | Tools exposed by an MCP server (`llama-index-tools-mcp`) | Enterprise systems already published over MCP |
+
+<Details summary="FunctionTool, QueryEngineTool and ToolSpecs (pseudo-code)">
+
+```python
+from llama_index.core.tools import FunctionTool, QueryEngineTool
+from llama_index.tools.tavily_research import TavilyToolSpec
+
+async def create_ticket(summary: str, severity: str, ctx_user_id: str) -> str:
+    """Create a support ticket. severity is one of P1, P2, P3. Returns the ticket id."""
+    return await ticketing.create(summary=summary, severity=severity, user=ctx_user_id)
+
+ticket_tool = FunctionTool.from_defaults(async_fn=create_ticket)   # or pass create_ticket directly
+
+kb_tool = QueryEngineTool.from_defaults(
+    query_engine=kb_query_engine,
+    name="knowledge_base",
+    description="Answers questions about Acme products, policies and runbooks. Input: a full question.",
+)
+
+web_tools = TavilyToolSpec(api_key=TAVILY_KEY).to_tool_list()
+```
+
+</Details>
+
+Tool descriptions are prompts. Write them like API documentation: what it does, what input looks like, what it returns, when not to use it.
+
+### Agent types
+
+Agents now live under `llama_index.core.agent.workflow` and are built on Workflows.
+
+| Agent | How it decides | Use when | Watch out for |
+| --- | --- | --- | --- |
+| `FunctionAgent` | Native function or tool calling of the LLM | Default for models with tool calling (OpenAI, Anthropic, Gemini, Bedrock, Mistral) | Requires a function-calling LLM |
+| `ReActAgent` | Text prompt loop: Thought, Action, Observation | Models without native tool calling; visible reasoning traces | More parsing failures, more tokens |
+| `CodeActAgent` | Writes code that calls tools and runs it in your executor | Many small tool calls that compose (loops, maths) | You must sandbox code execution |
+
+<Details summary="FunctionAgent with Context and event streaming (pseudo-code)">
+
+```python
+from llama_index.core.agent.workflow import (
+    FunctionAgent, AgentStream, ToolCall, ToolCallResult,
+)
+from llama_index.core.workflow import Context
+
+agent = FunctionAgent(
+    name="support_agent",
+    description="Answers Acme support questions and opens tickets.",
+    tools=[kb_tool, ticket_tool],
+    llm=llm,
+    system_prompt="Use knowledge_base for facts. Only open a ticket if the user asks or the KB has no fix.",
+)
+
+ctx = Context(agent)                          # carries state and history across runs
+
+handler = agent.run(user_msg="My VPN drops every 10 minutes on macOS.", ctx=ctx)
+async for ev in handler.stream_events():
+    if isinstance(ev, AgentStream):
+        print(ev.delta, end="", flush=True)   # token stream
+    elif isinstance(ev, ToolCall):
+        log.info("tool_call", tool=ev.tool_name, args=ev.tool_kwargs)
+    elif isinstance(ev, ToolCallResult):
+        log.info("tool_result", tool=ev.tool_name)
+response = await handler
+
+follow_up = await agent.run(user_msg="Please open a ticket for that.", ctx=ctx)   # same context
+```
+
+</Details>
+
+Tools can also take `ctx: Context` as their first argument to read and write shared state (for example, the authenticated user id or a running list of findings), rather than trusting the LLM to pass those values.
+
+### Multi-agent AgentWorkflow with handoffs
+
+`AgentWorkflow` runs several agents with a shared context. Each agent lists which agents it `can_handoff_to`; the active agent hands off by calling a generated handoff tool.
+
+<Details summary="AgentWorkflow: research, write and review agents with handoffs (pseudo-code)">
+
+```python
+from llama_index.core.agent.workflow import AgentWorkflow, FunctionAgent
+
+async def record_notes(ctx: Context, notes: str, title: str) -> str:
+    """Save research notes under a title."""
+    async with ctx.store.edit_state() as state:
+        state["state"]["research_notes"][title] = notes
+    return "Notes recorded."
+
+async def write_report(ctx: Context, report: str) -> str:
+    """Save the draft report."""
+    async with ctx.store.edit_state() as state:
+        state["state"]["report"] = report
+    return "Report saved."
+
+research = FunctionAgent(
+    name="ResearchAgent",
+    description="Finds facts in the knowledge base and on the web.",
+    tools=[kb_tool, *web_tools, record_notes],
+    llm=llm,
+    system_prompt="Research the topic, record notes, then hand off to WriteAgent.",
+    can_handoff_to=["WriteAgent"],
+)
+writer = FunctionAgent(
+    name="WriteAgent",
+    description="Writes a report from research notes.",
+    tools=[write_report],
+    llm=llm,
+    system_prompt="Write a report from the notes, then hand off to ReviewAgent.",
+    can_handoff_to=["ReviewAgent", "ResearchAgent"],
+)
+reviewer = FunctionAgent(
+    name="ReviewAgent",
+    description="Reviews the report and approves or requests changes.",
+    tools=[],
+    llm=llm,
+    system_prompt="Approve the report or hand back to WriteAgent with specific changes.",
+    can_handoff_to=["WriteAgent"],
+)
+
+workflow = AgentWorkflow(
+    agents=[research, writer, reviewer],
+    root_agent="ResearchAgent",
+    initial_state={"research_notes": {}, "report": None},
+)
+result = await workflow.run(user_msg="Brief on our exposure to the new EU AI Act obligations.")
+```
+
+</Details>
+
+When one agent with routed tools is enough versus when specialised agents pay off is covered in [One Agent with Routes vs Specialized Agents](/insights/one-agent-routes-vs-specialized-agents).
+
+### Deprecated APIs
+
+| Deprecated | Replace with |
+| --- | --- |
+| `OpenAIAgent` (and other provider-specific agent classes) | `FunctionAgent` with any function-calling LLM |
+| `AgentRunner`, `AgentWorker`, legacy `ReActAgent` in `llama_index.core.agent` | `FunctionAgent`, `ReActAgent`, `CodeActAgent` in `llama_index.core.agent.workflow` |
+| `QueryPipeline` | Workflows (section 13) |
+| `ServiceContext` | `Settings` and explicit arguments |
+
+Older tutorials still use these. Recent releases have removed several of them outright, so expect import errors rather than warnings.
+
+:::tip[TAKEAWAY]
+**Use `FunctionAgent` by default, and pass identity through `Context`, not the prompt.** An agent is worth its extra LLM calls only when a question needs several sources or several steps. A single knowledge base question belongs in a query engine.
+:::
+
+## 13. Workflows
+
+Workflows are LlamaIndex's event-driven orchestration layer, and the foundation agents are built on. A workflow is a class with **steps**; each step is an async method decorated with `@step` that accepts one or more event types and returns the next event. The framework infers the graph from type hints.
+
+| Concept | What it is |
+| --- | --- |
+| `StartEvent` | Carries the keyword arguments passed to `workflow.run(...)` |
+| `StopEvent` | Ends the run; its `result` is what `await workflow.run()` returns |
+| Custom `Event` | Pydantic-style class you define to carry data between steps |
+| `@step` | Marks a method as a step; options include `num_workers` and `retry_policy` |
+| `Context` | Per-run handle: shared store (`ctx.store`), `send_event`, `collect_events`, `write_event_to_stream`, `wait_for_event` |
+| Handler | Returned by `run()`; await it for the result or iterate `stream_events()` |
+
+Workflows ship in core (`llama_index.core.workflow`) and as a standalone `llama-index-workflows` package.
+
+### Full example: corrective RAG loop
+
+Corrective RAG (CRAG) grades retrieved passages before answering. If too few are relevant, it rewrites the question and tries again, falling back to web search after a retry budget is spent. This is the kind of custom control flow that is awkward in a query engine and natural in a Workflow.
+
+```mermaid
+flowchart LR
+  Start["StartEvent<br/>query"] --> Ret["retrieve"]
+  Ret --> Grade["grade passages"]
+  Grade -->|"enough relevant"| Syn["synthesize"]
+  Grade -->|"too few, retries left"| Rew["rewrite query"]
+  Rew --> Ret
+  Grade -->|"too few, budget spent"| Web["web search"]
+  Web --> Syn
+  Syn --> Stop["StopEvent<br/>answer + sources"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Start,Stop actor
+  class Grade gate
+  class Ret,Rew,Syn process
+  class Web source
+```
+<br/>
+
+<Details summary="Workflow: corrective RAG with grading, rewrite loop and web fallback (pseudo-code)">
+
+```python
+from pydantic import BaseModel, Field
+from llama_index.core.workflow import (
+    Workflow, step, Context, Event, StartEvent, StopEvent,
+)
+from llama_index.core.schema import NodeWithScore, TextNode
+from llama_index.core import PromptTemplate, get_response_synthesizer
+
+
+# ---- Events ---------------------------------------------------------------
+class RetrieveEvent(Event):
+    query: str
+
+class GradeEvent(Event):
+    query: str
+    nodes: list[NodeWithScore]
+
+class RewriteEvent(Event):
+    query: str
+
+class WebSearchEvent(Event):
+    query: str
+    kept: list[NodeWithScore]
+
+class SynthesizeEvent(Event):
+    query: str
+    nodes: list[NodeWithScore]
+
+class ProgressEvent(Event):          # streamed to the caller for UI updates
+    msg: str
+
+
+# ---- Structured grading output ---------------------------------------------
+class Grade(BaseModel):
+    relevant: bool = Field(description="True if the passage helps answer the question")
+    reason: str
+
+GRADE_PROMPT = PromptTemplate(
+    "Question: {query}\n\nPassage:\n{passage}\n\n"
+    "Does this passage contain information that helps answer the question?"
+)
+REWRITE_PROMPT = PromptTemplate(
+    "Rewrite this question to improve document retrieval. Keep its meaning, "
+    "expand acronyms, add likely synonyms. Question: {query}\nRewritten:"
+)
+
+
+class CorrectiveRAG(Workflow):
+    def __init__(self, retriever, reranker, llm, web_tool, min_relevant=2, max_rewrites=2, **kw):
+        super().__init__(**kw)
+        self.retriever, self.reranker, self.llm = retriever, reranker, llm
+        self.web_tool = web_tool
+        self.min_relevant, self.max_rewrites = min_relevant, max_rewrites
+        self.synth = get_response_synthesizer(response_mode="compact", llm=llm)
+
+    @step
+    async def start(self, ctx: Context, ev: StartEvent) -> RetrieveEvent:
+        await ctx.store.set("original_query", ev.query)
+        await ctx.store.set("rewrites", 0)
+        return RetrieveEvent(query=ev.query)
+
+    @step
+    async def retrieve(self, ctx: Context, ev: RetrieveEvent) -> GradeEvent:
+        ctx.write_event_to_stream(ProgressEvent(msg=f"Retrieving for: {ev.query}"))
+        nodes = await self.retriever.aretrieve(ev.query)                  # retrieve wide
+        nodes = self.reranker.postprocess_nodes(nodes, query_str=ev.query)  # rerank narrow
+        return GradeEvent(query=ev.query, nodes=nodes)
+
+    @step
+    async def grade(self, ctx: Context, ev: GradeEvent) -> SynthesizeEvent | RewriteEvent | WebSearchEvent:
+        original = await ctx.store.get("original_query")
+        kept = []
+        for n in ev.nodes:
+            g = await self.llm.astructured_predict(
+                Grade, GRADE_PROMPT, query=original, passage=n.node.get_content()
+            )
+            if g.relevant:
+                kept.append(n)
+        ctx.write_event_to_stream(ProgressEvent(msg=f"{len(kept)}/{len(ev.nodes)} passages relevant"))
+
+        if len(kept) >= self.min_relevant:
+            return SynthesizeEvent(query=original, nodes=kept)
+
+        rewrites = await ctx.store.get("rewrites")
+        if rewrites < self.max_rewrites:
+            await ctx.store.set("rewrites", rewrites + 1)
+            return RewriteEvent(query=ev.query)
+        return WebSearchEvent(query=original, kept=kept)
+
+    @step
+    async def rewrite(self, ctx: Context, ev: RewriteEvent) -> RetrieveEvent:
+        new_q = (await self.llm.acomplete(REWRITE_PROMPT.format(query=ev.query))).text.strip()
+        ctx.write_event_to_stream(ProgressEvent(msg=f"Rewrote query: {new_q}"))
+        return RetrieveEvent(query=new_q)
+
+    @step
+    async def web_search(self, ctx: Context, ev: WebSearchEvent) -> SynthesizeEvent:
+        ctx.write_event_to_stream(ProgressEvent(msg="Falling back to web search"))
+        results = await self.web_tool.acall(query=ev.query)
+        web_nodes = [
+            NodeWithScore(node=TextNode(text=r["content"], metadata={"source": r["url"], "origin": "web"}), score=0.5)
+            for r in results.raw_output[:5]
+        ]
+        return SynthesizeEvent(query=ev.query, nodes=ev.kept + web_nodes)
+
+    @step
+    async def synthesize(self, ctx: Context, ev: SynthesizeEvent) -> StopEvent:
+        response = await self.synth.asynthesize(ev.query, nodes=ev.nodes)
+        return StopEvent(result={
+            "answer": str(response),
+            "sources": [n.node.metadata.get("source") for n in ev.nodes],
+            "rewrites": await ctx.store.get("rewrites"),
+        })
+
+
+# ---- Run with streaming -----------------------------------------------------
+wf = CorrectiveRAG(retriever=hybrid, reranker=reranker, llm=llm, web_tool=tavily_tool,
+                   timeout=120, verbose=False)
+
+handler = wf.run(query="What changed in our data retention policy for call recordings?")
+async for ev in handler.stream_events():
+    if isinstance(ev, ProgressEvent):
+        print("·", ev.msg)
+result = await handler
+```
+
+</Details>
+
+Web fallback crosses a trust boundary: external content enters the context. In regulated settings gate it by policy, label web sources in the answer, or remove the branch and return "not found in approved sources" instead.
+
+### Fan-out and fan-in
+
+A step can emit several events with `ctx.send_event()` and return `None`. A collecting step uses `ctx.collect_events()` to wait until all expected events have arrived. `@step(num_workers=N)` lets N copies of a step run concurrently.
+
+<Details summary="Fan-out to sub-queries and fan-in with collect_events (pseudo-code)">
+
+```python
+class SubQueryEvent(Event):
+    question: str
+
+class SubAnswerEvent(Event):
+    question: str
+    answer: str
+
+class ParallelResearch(Workflow):
+    @step
+    async def plan(self, ctx: Context, ev: StartEvent) -> SubQueryEvent | None:
+        subs = await plan_sub_questions(ev.query)        # e.g. structured_predict a list
+        await ctx.store.set("n_subs", len(subs))
+        for q in subs:
+            ctx.send_event(SubQueryEvent(question=q))    # fan out
+        return None
+
+    @step(num_workers=4)                                 # up to 4 run concurrently
+    async def answer(self, ev: SubQueryEvent) -> SubAnswerEvent:
+        r = await kb_query_engine.aquery(ev.question)
+        return SubAnswerEvent(question=ev.question, answer=str(r))
+
+    @step
+    async def combine(self, ctx: Context, ev: SubAnswerEvent) -> StopEvent | None:
+        n = await ctx.store.get("n_subs")
+        events = ctx.collect_events(ev, [SubAnswerEvent] * n)   # fan in
+        if events is None:
+            return None                                  # still waiting
+        return StopEvent(result=await summarise(events))
+```
+
+</Details>
+
+### Streaming, human in the loop, checkpointing
+
+| Capability | How |
+| --- | --- |
+| **Streaming** | `ctx.write_event_to_stream(ev)` inside steps; caller iterates `handler.stream_events()`. LLM token streams can be forwarded the same way. |
+| **Human in the loop** | Emit an `InputRequiredEvent` to the stream, then wait for a `HumanResponseEvent` (either a step that accepts it, or `await ctx.wait_for_event(HumanResponseEvent, ...)`). The caller sends the response with `handler.ctx.send_event(...)`. |
+| **Retries** | `@step(retry_policy=ConstantDelayRetryPolicy(maximum_attempts=3, delay=2))` for flaky tools. |
+| **Timeouts** | `Workflow(timeout=...)` for the whole run; set it explicitly in services. |
+| **Checkpointing and resume** | Serialise the run context (`ctx.to_dict(serializer=JsonSerializer())`) and restore it later with `Context.from_dict(workflow, data)`, for example after a human approval that takes hours. Some versions also offer checkpointer helpers that snapshot after each step. |
+| **Visualisation** | `llama-index-utils-workflow`: `draw_all_possible_flows(MyWorkflow, filename="flow.html")` renders the step graph; `draw_most_recent_execution(handler)` shows what actually ran. |
+| **Deployment** | Serve workflows as APIs with LlamaDeploy / LlamaAgents (section 19), or wrap `workflow.run()` in your own FastAPI service and queue. |
+
+<Details summary="Human in the loop: approval before a write action (pseudo-code)">
+
+```python
+from llama_index.core.workflow import InputRequiredEvent, HumanResponseEvent
+
+class RefundFlow(Workflow):
+    @step
+    async def propose(self, ctx: Context, ev: StartEvent) -> StopEvent:
+        proposal = await draft_refund(ev.order_id)
+        response = await ctx.wait_for_event(
+            HumanResponseEvent,
+            waiter_id=f"approve:{ev.order_id}",
+            waiter_event=InputRequiredEvent(prefix=f"Approve refund of {proposal.amount}? (yes/no) "),
+        )
+        if response.response.strip().lower() == "yes":
+            return StopEvent(result=await issue_refund(proposal))
+        return StopEvent(result="Refund declined by reviewer.")
+
+handler = RefundFlow(timeout=None).run(order_id="A-1009")
+async for ev in handler.stream_events():
+    if isinstance(ev, InputRequiredEvent):
+        answer = await approval_ui.ask(ev.prefix)          # could be hours; checkpoint ctx here
+        handler.ctx.send_event(HumanResponseEvent(response=answer))
+result = await handler
+```
+
+</Details>
+
+For where explicit workflows sit against autonomous agents in an enterprise, see [Enterprise AI Workflow Patterns: Autonomy vs Control](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control).
+
+:::tip[TAKEAWAY]
+**Reach for a Workflow when the control flow is yours, not the model's.** Grading loops, approvals, fan-out research and retries are easier to test, trace and bound as explicit steps than as an agent prompt that hopes the model will behave.
+:::
+
+## 14. Structured outputs
+
+Structured outputs turn LLM responses into validated Pydantic objects. LlamaIndex uses native function calling or JSON mode where the model supports it and falls back to prompting plus parsing where it does not.
+
+| API | Shape | Use when |
+| --- | --- | --- |
+| `llm.as_structured_llm(Model)` | Wraps an LLM so every `complete` or `chat` returns `Model` in `response.raw` | Reusable structured LLM, including inside engines |
+| `llm.structured_predict(Model, prompt, **vars)` | One call, returns a `Model` | Classification, grading, extraction steps in Workflows |
+| `index.as_query_engine(output_cls=Model)` | RAG answer as a typed object | Answers with fields (answer, confidence, cited ids) |
+| `LLMTextCompletionProgram`, `FunctionCallingProgram` | Explicit Pydantic programs with a prompt template | Older but stable pattern; fine control over prompting |
+| LlamaExtract | Hosted schema-based extraction from documents | Many documents, one schema (invoices, contracts, forms) |
+
+<Details summary="Structured LLM, structured_predict, typed RAG answers and programs (pseudo-code)">
+
+```python
+from pydantic import BaseModel, Field
+from llama_index.core import PromptTemplate
+from llama_index.core.program import LLMTextCompletionProgram, FunctionCallingProgram
+
+class Invoice(BaseModel):
+    vendor: str
+    invoice_number: str
+    total: float
+    currency: str = Field(description="ISO 4217 code")
+    due_date: str | None = None
+
+# 1) Structured LLM
+sllm = llm.as_structured_llm(Invoice)
+invoice: Invoice = sllm.complete(invoice_text).raw
+
+# 2) One-shot structured prediction
+invoice = llm.structured_predict(
+    Invoice, PromptTemplate("Extract the invoice fields from:\n{text}"), text=invoice_text
+)
+
+# 3) Typed answers from a query engine
+class GroundedAnswer(BaseModel):
+    answer: str
+    supported: bool = Field(description="False if the context does not contain the answer")
+    cited_node_ids: list[str]
+
+qe = index.as_query_engine(output_cls=GroundedAnswer, response_mode="compact", similarity_top_k=8)
+typed: GroundedAnswer = qe.query("What is the refund window for annual plans?").response
+
+# 4) Pydantic programs
+program = FunctionCallingProgram.from_defaults(
+    output_cls=Invoice, prompt_template_str="Extract the invoice: {text}", llm=llm
+)
+invoice = program(text=invoice_text)
+```
+
+</Details>
+
+<Details summary="LlamaExtract: schema-based document extraction (pseudo-code)">
+
+```python
+from llama_cloud_services import LlamaExtract
+
+extractor = LlamaExtract(api_key=LLAMA_CLOUD_API_KEY)
+agent = extractor.create_agent(name="invoice-extractor", data_schema=Invoice)
+
+result = agent.extract("./inbox/invoice_0423.pdf")
+invoice = Invoice.model_validate(result.data)
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Validate every structured output at the boundary.** Pydantic catches shape errors; it does not catch wrong values. Add business checks (totals add up, dates in range, ids exist) before any downstream write.
+:::
+
+## 15. Prompts
+
+Every LLM-calling component exposes its prompts. Inspect them before you tune them.
+
+<Details summary="get_prompts and update_prompts on a query engine (pseudo-code)">
+
+```python
+from llama_index.core import PromptTemplate
+
+for key, prompt in query_engine.get_prompts().items():
+    print(key)                       # e.g. "response_synthesizer:text_qa_template"
+    print(prompt.get_template())
+
+GROUNDED_QA = PromptTemplate(
+    "You answer questions for Acme employees using only the context below.\n"
+    "If the context does not contain the answer, say you could not find it in approved sources.\n"
+    "Cite the source title for each claim.\n"
+    "---------------------\n{context_str}\n---------------------\n"
+    "Question: {query_str}\nAnswer: "
+)
+query_engine.update_prompts({"response_synthesizer:text_qa_template": GROUNDED_QA})
+```
+
+</Details>
+
+| Template type | Syntax | Use |
+| --- | --- | --- |
+| `PromptTemplate` | Python format strings with named variables | Most prompts; `.partial_format()` to pre-fill variables |
+| `ChatPromptTemplate` | List of `ChatMessage` with roles | System plus user prompts for chat models |
+| `RichPromptTemplate` | Jinja syntax: variables, loops, conditionals, chat role blocks, image blocks | Complex or multimodal prompts; few-shot loops |
+| `SelectorPromptTemplate` | Picks a template by condition (for example chat vs completion model) | Library internals; occasionally useful |
+
+**Few-shot examples** can be static (written into the template), or dynamic: a `function_mappings` entry that retrieves the most similar examples for each query from a small example index at format time. Dynamic few-shot works well for text-to-SQL and classification.
+
+<Details summary="RichPromptTemplate and dynamic few-shot examples (pseudo-code)">
+
+```python
+from llama_index.core.prompts import RichPromptTemplate
+
+rich = RichPromptTemplate(
+    """
+{% chat role="system" %}
+You are a precise assistant. Answer only from context.
+{% endchat %}
+
+{% chat role="user" %}
+{% for ex in examples %}
+Q: {{ ex.q }}
+A: {{ ex.a }}
+{% endfor %}
+
+Context:
+{{ context_str }}
+
+Question: {{ query_str }}
+{% endchat %}
+"""
+)
+messages = rich.format_messages(examples=top_examples, context_str=ctx_text, query_str=q)
+
+# Dynamic few-shot with a classic PromptTemplate
+def few_shot_fn(**kwargs) -> str:
+    hits = example_retriever.retrieve(kwargs["query_str"])
+    return "\n\n".join(f"Q: {h.node.metadata['q']}\nSQL: {h.node.metadata['sql']}" for h in hits)
+
+sql_prompt = PromptTemplate(
+    "Examples:\n{few_shot_examples}\n\nSchema:\n{schema}\n\nQuestion: {query_str}\nSQL:",
+    function_mappings={"few_shot_examples": few_shot_fn},
+)
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Version prompts like code.** Keep templates in the repository, change them with `update_prompts`, and run the evaluation set (section 18) on every prompt change.
+:::
+
+## 16. LLMs, embeddings and multimodal
+
+All providers implement the same interfaces, so swapping models is a constructor change.
+
+| Category | Common integrations | Interface highlights |
+| --- | --- | --- |
+| LLMs (hosted) | OpenAI, Azure OpenAI, Anthropic, Google GenAI (Gemini), Bedrock Converse, Vertex, Mistral, Cohere, Groq | `complete`, `chat`, `stream_*`, `a*` async variants, tool calling, structured outputs |
+| LLMs (self-hosted) | Ollama, vLLM, Hugging Face (local and inference endpoints), LM Studio, `OpenAILike` for any OpenAI-compatible server | Same interface; check tool-calling support per model |
+| Embeddings (hosted) | OpenAI, Azure OpenAI, Cohere, Voyage, Bedrock, Vertex, Mistral, Jina | `get_text_embedding`, `get_query_embedding`, batch size |
+| Embeddings (local) | `HuggingFaceEmbedding` (BGE, E5, GTE, Nomic), FastEmbed, Ollama | Run in process or on a GPU service |
+| Multimodal | Image and document blocks in `ChatMessage` for vision-capable LLMs; CLIP-style embeddings; multimodal vector index | Image Q and A, chart reading, screenshot retrieval |
+
+<Details summary="Swapping LLMs and embeddings, and a multimodal message (pseudo-code)">
+
+```python
+from llama_index.llms.anthropic import Anthropic
+from llama_index.llms.bedrock_converse import BedrockConverse
+from llama_index.llms.ollama import Ollama
+from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+from llama_index.core.llms import ChatMessage, TextBlock, ImageBlock
+
+llm = Anthropic(model="claude-sonnet-4-5", max_tokens=2048)
+llm = BedrockConverse(model="anthropic.claude-sonnet-4-5", region_name="ap-southeast-2")
+llm = Ollama(model="llama3.1:8b", request_timeout=120)
+
+embed_model = HuggingFaceEmbedding(model_name="BAAI/bge-small-en-v1.5", device="cuda")
+
+msg = ChatMessage(role="user", blocks=[
+    TextBlock(text="What is the trend in this chart? Answer in one sentence."),
+    ImageBlock(path="./q3_revenue.png"),
+])
+print(llm.chat([msg]).message.content)
+```
+
+</Details>
+
+Two rules that save pain: the **query** embedding model must be the same model (and version) used at ingest, so re-embedding is a migration, not a config change. And a model that answers well may still be weak at tool calling or structured output, so evaluate each role (answering, grading, routing, extraction) separately. Choosing which models fill those roles is covered in the embedding models for RAG explainer (coming soon).
+
+:::tip[TAKEAWAY]
+**Assign models per role.** A small, cheap model can grade, route and condense; a stronger one answers; a local one can mask PII. LlamaIndex makes that a few constructor arguments.
+:::
+
+## 17. Observability
+
+LlamaIndex has two telemetry layers: the older **callback manager** and the newer **instrumentation module**. Use instrumentation for new work.
+
+| Layer | What it gives | How |
+| --- | --- | --- |
+| Instrumentation module | **Spans** (nested timing around every component call) and **events** (LLM start and end, retrieval, embedding, synthesis, agent tool calls) through a global dispatcher | `llama_index.core.instrumentation`: add span handlers and event handlers to the root dispatcher |
+| One-line global handlers | Ship traces to an observability backend | `set_global_handler("arize_phoenix")`, plus integrations for Langfuse, MLflow, OpenTelemetry, Weights and Biases, others |
+| OpenInference / OpenTelemetry | Vendor-neutral spans exported to any OTel backend | `openinference-instrumentation-llama-index`, used by Phoenix, Langfuse and others |
+| Legacy callbacks | `TokenCountingHandler`, `LlamaDebugHandler` | `Settings.callback_manager = CallbackManager([...])` |
+
+<Details summary="Global handlers: Phoenix and Langfuse (pseudo-code)">
+
+```python
+# Arize Phoenix (local or hosted)
+import llama_index.core
+llama_index.core.set_global_handler("arize_phoenix", endpoint="https://phoenix.internal/v1/traces")
+
+# Langfuse via OpenInference instrumentation (pattern recommended in recent Langfuse docs)
+from langfuse import get_client
+from openinference.instrumentation.llama_index import LlamaIndexInstrumentor
+langfuse = get_client()                    # reads LANGFUSE_* env vars
+LlamaIndexInstrumentor().instrument()
+```
+
+</Details>
+
+<Details summary="Custom event handler for token and cost tracking (pseudo-code)">
+
+```python
+import llama_index.core.instrumentation as instrument
+from llama_index.core.instrumentation.event_handlers import BaseEventHandler
+from llama_index.core.instrumentation.events.llm import LLMChatEndEvent, LLMCompletionEndEvent
+from llama_index.core.instrumentation.events.embedding import EmbeddingEndEvent
+
+PRICE_PER_1K = {                                   # keep in config, not code
+    "gpt-4.1-mini": {"in": 0.0004, "out": 0.0016},
+    "text-embedding-3-small": {"in": 0.00002, "out": 0.0},
+}
+
+class CostTracker(BaseEventHandler):
+    @classmethod
+    def class_name(cls) -> str:
+        return "CostTracker"
+
+    def handle(self, event, **kwargs) -> None:
+        if isinstance(event, (LLMChatEndEvent, LLMCompletionEndEvent)):
+            raw = getattr(event.response, "raw", None) or {}
+            usage = raw.get("usage") if isinstance(raw, dict) else getattr(raw, "usage", None)
+            if not usage:
+                return
+            model = raw.get("model", "unknown") if isinstance(raw, dict) else getattr(raw, "model", "unknown")
+            p = PRICE_PER_1K.get(model, {"in": 0, "out": 0})
+            cost = usage.prompt_tokens / 1000 * p["in"] + usage.completion_tokens / 1000 * p["out"]
+            metrics.emit("llm_cost_usd", cost, tags={
+                "model": model,
+                "span_id": event.span_id,
+                "tenant": current_tenant.get(),        # contextvar set per request
+            })
+        elif isinstance(event, EmbeddingEndEvent):
+            metrics.emit("embedding_chunks", len(event.chunks), tags={"tenant": current_tenant.get()})
+
+dispatcher = instrument.get_dispatcher()           # root dispatcher
+dispatcher.add_event_handler(CostTracker())
+```
+
+</Details>
+
+Usage field names differ by provider (`prompt_tokens` vs `input_tokens`), so normalise them in the handler. You can also decorate your own functions with `@dispatcher.span` so application steps appear in the same trace tree as LlamaIndex internals. How AI traces fit into wider enterprise telemetry is in [AI Observability in the Enterprise](/insights/ai-observability-in-enterprise).
+
+:::tip[TAKEAWAY]
+**Trace before you tune.** Turn on a global handler on day one. Every "why did it answer that?" question is answered by the retrieved node ids, scores, final prompt and token counts of that one request.
+:::
+
+## 18. Evaluation
+
+LlamaIndex includes evaluation for both halves: **retrieval** (did we fetch the right nodes?) and **response** (is the answer faithful, relevant and correct?).
+
+### Building a dataset
+
+`generate_question_context_pairs` asks an LLM to write questions that each node answers, producing an `EmbeddingQAFinetuneDataset` of queries, a corpus and the expected node ids. It is a quick start; hand-curated questions from real users are better.
+
+### Retrieval metrics
+
+| Metric | Meaning |
+| --- | --- |
+| Hit rate | Share of queries where an expected node appears in the top-k |
+| MRR | Mean reciprocal rank of the first expected node (rewards ranking it high) |
+| nDCG | Ranking quality with graded relevance, discounted by position |
+| Precision, recall, AP | Also available via `from_metric_names` |
+
+### Response evaluators
+
+| Evaluator | Checks | Needs reference answer? |
+| --- | --- | --- |
+| `FaithfulnessEvaluator` | Is the answer supported by the retrieved context (hallucination check)? | No |
+| `RelevancyEvaluator` | Do the answer and context actually address the query? | No |
+| `CorrectnessEvaluator` | Score (1 to 5) against a reference answer | Yes |
+| `SemanticSimilarityEvaluator` | Embedding similarity between answer and reference | Yes |
+| `GuidelineEvaluator` | Does the answer follow written guidelines (tone, format, policy)? | No |
+| `PairwiseComparisonEvaluator` | Which of two answers is better? | No |
+| `ContextRelevancyEvaluator`, `AnswerRelevancyEvaluator` | Finer-grained relevance scores | No |
+
+<Details summary="Retriever evaluation: hit rate, MRR, nDCG (pseudo-code)">
+
+```python
+from llama_index.core.evaluation import generate_question_context_pairs, RetrieverEvaluator
+
+qa_dataset = generate_question_context_pairs(nodes, llm=gen_llm, num_questions_per_chunk=2)
+qa_dataset.save_json("eval/retrieval_qa.json")
+
+evaluator = RetrieverEvaluator.from_metric_names(
+    ["hit_rate", "mrr", "ndcg"], retriever=hybrid_with_rerank
+)
+results = await evaluator.aevaluate_dataset(qa_dataset, workers=8)
+
+hit_rate = sum(r.metric_vals_dict["hit_rate"] for r in results) / len(results)
+mrr = sum(r.metric_vals_dict["mrr"] for r in results) / len(results)
+```
+
+</Details>
+
+<Details summary="Response evaluators with BatchEvalRunner (pseudo-code)">
+
+```python
+from llama_index.core.evaluation import (
+    FaithfulnessEvaluator, RelevancyEvaluator, CorrectnessEvaluator,
+    SemanticSimilarityEvaluator, GuidelineEvaluator, BatchEvalRunner,
+)
+
+judge = OpenAI(model="gpt-4.1", temperature=0)          # judge differs from the answering model
+
+evaluators = {
+    "faithfulness": FaithfulnessEvaluator(llm=judge),
+    "relevancy": RelevancyEvaluator(llm=judge),
+    "guidelines": GuidelineEvaluator(llm=judge, guidelines=(
+        "Cite a source title for each factual claim. "
+        "Say you could not find it when the context lacks the answer. No legal advice."
+    )),
+}
+runner = BatchEvalRunner(evaluators, workers=8, show_progress=True)
+results = await runner.aevaluate_queries(query_engine, queries=golden_questions)
+
+faithfulness = sum(r.passing for r in results["faithfulness"]) / len(results["faithfulness"])
+
+# With reference answers
+correctness = CorrectnessEvaluator(llm=judge)
+r = await correctness.aevaluate(query=q, response=str(resp), reference=gold_answer)
+print(r.score, r.passing, r.feedback)
+```
+
+</Details>
+
+### External evaluation tools
+
+| Tool | Strength | Integration |
+| --- | --- | --- |
+| Ragas | RAG-specific metrics (context precision and recall, faithfulness, answer relevancy), synthetic test sets | Evaluates LlamaIndex query engines directly |
+| DeepEval | Pytest-style LLM test cases, many metrics, CI friendly | Wraps any callable; LlamaIndex integration available |
+| TruLens | Feedback functions (the RAG triad) with tracing and a dashboard | Instruments LlamaIndex apps |
+| Phoenix, Langfuse | Online evaluation on production traces, datasets from traces | Via observability handlers (section 17) |
+
+LLM judges are models too: calibrate them against human labels on a sample, pin the judge model version, and track judge agreement over time. The eval engineering article (coming soon) treats evaluation as a control system rather than a one-off score.
+
+:::tip[TAKEAWAY]
+**Evaluate retrieval separately from generation.** If hit rate and MRR are poor, no prompt or model change will fix faithfulness. Keep a golden set of at least 50 to 200 real questions and run it on every change to parsing, chunking, retrieval, prompts or models.
+:::
+
+## 19. LlamaCloud and the wider ecosystem
+
+LlamaIndex the company runs managed services around the open-source framework. Product names and packaging have shifted over time, so treat this as a map and check the current site.
+
+| Offering | What it is | When it helps |
+| --- | --- | --- |
+| **LlamaParse** | Hosted document parsing to Markdown or JSON, with layout, table and image handling and several quality modes | Complex PDFs, slides, scans; you do not want to run a parsing stack |
+| **LlamaExtract** | Hosted schema-based extraction (section 14) | Many documents into one structured schema |
+| **LlamaCloud Index** | Managed ingestion, parsing, chunking, embedding and retrieval over connected sources; used through `LlamaCloudIndex` with `as_retriever()` and `as_query_engine()` | You want managed RAG ingestion and still use LlamaIndex query and agent code |
+| **LlamaAgents / LlamaDeploy** | Deploy and serve Workflows and agents as services (with a CLI such as `llamactl`), including UIs and scaling | Running Workflows in production without building the serving layer |
+| **create-llama** | `npx create-llama` scaffolds a full-stack RAG or agent app (Python or TypeScript backend, Next.js front end) | Demos and starting points |
+| **Llama Packs** | Pre-built templates (for example, advanced RAG patterns) installed as `llama-index-packs-*` and meant to be read and modified | Learning a pattern quickly; copy, then own the code |
+| **LlamaIndex.TS** | TypeScript version of the framework for Node, Deno, Bun and edge runtimes | JavaScript stacks; feature set trails Python |
+
+<Details summary="Using a LlamaCloud index from Python (pseudo-code)">
+
+```python
+from llama_index.indices.managed.llama_cloud import LlamaCloudIndex
+
+index = LlamaCloudIndex(name="acme-policies", project_name="Default", api_key=LLAMA_CLOUD_API_KEY)
+
+retriever = index.as_retriever(dense_similarity_top_k=20, enable_reranking=True, rerank_top_n=6)
+query_engine = index.as_query_engine(llm=llm)
+```
+
+</Details>
+
+Managed services move document content outside your boundary. For regulated data, check data residency, retention, sub-processors and private deployment options against your controls before you send a single file. [Model Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries) applies the same lens to models.
+
+## 20. End-to-end production RAG skeleton
+
+This skeleton puts the sections together: settings, parsing, tenant metadata, an ingestion pipeline into hybrid Qdrant with a Redis docstore and cache, a per-tenant query engine with filters, a reranker and a grounded prompt, an agent that combines the knowledge base with a SQL engine and a ticket tool, observability, and a nightly evaluation gate.
+
+```mermaid
+flowchart TB
+  subgraph Ingest["Ingestion (scheduled)"]
+    Src["Sources<br/>SharePoint · Confluence · PDFs"] --> Parse["LlamaParse<br/>+ tenant metadata"]
+    Parse --> Pipe["IngestionPipeline<br/>split · extract · embed"]
+    Pipe --> Qd["Qdrant hybrid"]
+    Pipe --> Rd["Redis docstore + cache"]
+  end
+  subgraph Serve["Serving (per request)"]
+    User["Authenticated user"] --> Agent["FunctionAgent"]
+    Agent --> KB["Tenant query engine<br/>filters · rerank · grounded prompt"]
+    Agent --> SQL["NL SQL engine<br/>read-only"]
+    Agent --> Ticket["Ticket tool"]
+    KB --> Qd
+  end
+  Obs["Tracing + cost handler"] -.-> Serve
+  Eval["Nightly eval gate"] -.-> KB
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Src,Ticket,SQL source
+  class Parse,Pipe,Agent process
+  class Qd,Rd,Obs shared
+  class User actor
+  class KB,Eval gate
+```
+<br/>
+
+<Details summary="Production RAG skeleton: config and settings (pseudo-code)">
+
+```python
+# app/config.py
+import os
+from llama_index.core import Settings
+from llama_index.llms.openai import OpenAI
+from llama_index.embeddings.openai import OpenAIEmbedding
+
+EMBED_MODEL_NAME = "text-embedding-3-small"   # changing this means re-embedding everything
+EMBED_DIM = 1536
+
+answer_llm = OpenAI(model="gpt-4.1", temperature=0.1, timeout=60)
+small_llm = OpenAI(model="gpt-4.1-mini", temperature=0)          # condense, grade, extract
+embed_model = OpenAIEmbedding(model=EMBED_MODEL_NAME, embed_batch_size=64)
+
+# Defaults for anything not wired explicitly
+Settings.llm = small_llm
+Settings.embed_model = embed_model
+```
+
+</Details>
+
+<Details summary="Production RAG skeleton: parsing and tenant metadata (pseudo-code)">
+
+```python
+# app/ingest/load.py
+from llama_index.core import Document, SimpleDirectoryReader
+from llama_cloud_services import LlamaParse
+
+parser = LlamaParse(result_type="markdown", num_workers=8)
+
+def load_tenant_documents(tenant_id: str, source_dir: str, acl_lookup) -> list[Document]:
+    docs = SimpleDirectoryReader(
+        input_dir=source_dir,
+        recursive=True,
+        filename_as_id=True,
+        file_extractor={".pdf": parser, ".pptx": parser},
+    ).load_data(num_workers=4)
+
+    for d in docs:
+        path = d.metadata.get("file_path", "")
+        d.id_ = f"{tenant_id}:{path}"                     # stable, tenant-scoped id
+        d.metadata.update({
+            "tenant_id": tenant_id,
+            "acl_groups": acl_lookup(path),               # from the source system, not guessed
+            "source": path,
+            "classification": "internal",
+        })
+        d.excluded_embed_metadata_keys = ["tenant_id", "acl_groups", "classification", "file_path"]
+        d.excluded_llm_metadata_keys = ["tenant_id", "acl_groups", "classification"]
+    return docs
+```
+
+</Details>
+
+<Details summary="Production RAG skeleton: ingestion pipeline into hybrid Qdrant with Redis docstore and cache (pseudo-code)">
+
+```python
+# app/ingest/pipeline.py
+from qdrant_client import QdrantClient, AsyncQdrantClient
+from llama_index.vector_stores.qdrant import QdrantVectorStore
+from llama_index.core.ingestion import IngestionPipeline, IngestionCache, DocstoreStrategy
+from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
+from llama_index.core.extractors import TitleExtractor
+from llama_index.storage.docstore.redis import RedisDocumentStore
+from llama_index.storage.kvstore.redis import RedisKVStore as RedisCache
+
+vector_store = QdrantVectorStore(
+    collection_name="kb_v1",                    # one collection, tenant isolation by payload filter
+    client=QdrantClient(url=QDRANT_URL, api_key=QDRANT_KEY),
+    aclient=AsyncQdrantClient(url=QDRANT_URL, api_key=QDRANT_KEY),
+    enable_hybrid=True,
+    fastembed_sparse_model="Qdrant/bm25",
+)
+# Create a payload index on tenant_id and acl_groups in Qdrant so filters stay fast.
+
+docstore = RedisDocumentStore.from_host_and_port(REDIS_HOST, 6379, namespace="kb_v1_docstore")
+cache = IngestionCache(cache=RedisCache.from_host_and_port(REDIS_HOST, 6379), collection="kb_v1_cache")
+
+pipeline = IngestionPipeline(
+    transformations=[
+        MarkdownNodeParser(),                   # respect headings from LlamaParse
+        SentenceSplitter(chunk_size=768, chunk_overlap=96),
+        TitleExtractor(llm=small_llm, nodes=5),
+        embed_model,
+    ],
+    vector_store=vector_store,
+    docstore=docstore,
+    cache=cache,
+    docstore_strategy=DocstoreStrategy.UPSERTS,
+)
+
+def ingest_tenant(tenant_id: str, source_dir: str) -> int:
+    docs = load_tenant_documents(tenant_id, source_dir, acl_lookup)
+    nodes = pipeline.run(documents=docs, num_workers=4)
+    log.info("ingested", tenant=tenant_id, docs=len(docs), nodes=len(nodes))
+    return len(nodes)
+```
+
+</Details>
+
+<Details summary="Production RAG skeleton: per-tenant query engine with filters, reranker and grounded prompt (pseudo-code)">
+
+```python
+# app/serve/kb.py
+from llama_index.core import VectorStoreIndex, PromptTemplate, get_response_synthesizer
+from llama_index.core.query_engine import RetrieverQueryEngine
+from llama_index.core.postprocessor import LongContextReorder
+from llama_index.core.vector_stores import MetadataFilters, MetadataFilter, FilterOperator
+from llama_index.postprocessor.cohere_rerank import CohereRerank
+
+index = VectorStoreIndex.from_vector_store(vector_store, embed_model=embed_model)
+reranker = CohereRerank(api_key=COHERE_KEY, model="rerank-v3.5", top_n=6)
+
+GROUNDED_QA = PromptTemplate(
+    "You are the internal knowledge assistant for {tenant_name}.\n"
+    "Answer using ONLY the context. If the context does not contain the answer, reply exactly:\n"
+    "\"I could not find this in the approved sources.\"\n"
+    "After each claim, cite the source in square brackets using its title.\n"
+    "Context:\n{context_str}\n\nQuestion: {query_str}\nAnswer:"
+)
+
+def build_kb_engine(user) -> RetrieverQueryEngine:
+    filters = MetadataFilters(filters=[
+        MetadataFilter(key="tenant_id", value=user.tenant_id, operator=FilterOperator.EQ),
+        MetadataFilter(key="acl_groups", value=user.groups, operator=FilterOperator.ANY),
+    ])
+    retriever = index.as_retriever(
+        vector_store_query_mode="hybrid",
+        similarity_top_k=30, sparse_top_k=30, alpha=0.5,     # retrieve wide
+        filters=filters,                                      # set by the app, never by the LLM
+    )
+    synth = get_response_synthesizer(
+        llm=answer_llm,
+        response_mode="compact",
+        text_qa_template=GROUNDED_QA.partial_format(tenant_name=user.tenant_name),
+    )
+    return RetrieverQueryEngine(
+        retriever=retriever,
+        node_postprocessors=[reranker, LongContextReorder()],  # rerank narrow
+        response_synthesizer=synth,
+    )
+```
+
+</Details>
+
+<Details summary="Production RAG skeleton: agent with knowledge base, SQL engine and ticket tool (pseudo-code)">
+
+```python
+# app/serve/agent.py
+from sqlalchemy import create_engine
+from llama_index.core import SQLDatabase
+from llama_index.core.query_engine import NLSQLTableQueryEngine
+from llama_index.core.tools import QueryEngineTool
+from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.core.workflow import Context
+
+ro_engine = create_engine(ANALYTICS_RO_URL, pool_pre_ping=True)    # read-only role, row-level security on tenant_id
+
+def build_agent(user) -> FunctionAgent:
+    kb_tool = QueryEngineTool.from_defaults(
+        query_engine=build_kb_engine(user),
+        name="knowledge_base",
+        description="Policies, runbooks and product docs. Use for how-to and policy questions.",
+    )
+    sql_db = SQLDatabase(ro_engine, include_tables=["orders", "subscriptions"])
+    sql_tool = QueryEngineTool.from_defaults(
+        query_engine=NLSQLTableQueryEngine(sql_database=sql_db, llm=answer_llm),
+        name="account_data",
+        description="Counts, statuses and dates for this tenant's orders and subscriptions.",
+    )
+
+    async def open_ticket(ctx: Context, summary: str, severity: str) -> str:
+        """Open a support ticket for the current user. severity: P1, P2 or P3."""
+        state = await ctx.store.get("state")
+        return await ticketing.create(
+            tenant=state["tenant_id"], user=state["user_id"],     # identity from context, not the LLM
+            summary=summary, severity=severity,
+        )
+
+    return FunctionAgent(
+        name="acme_assistant",
+        tools=[kb_tool, sql_tool, open_ticket],
+        llm=answer_llm,
+        system_prompt=(
+            "Answer with knowledge_base for policy and how-to, account_data for numbers about the "
+            "user's account. Open a ticket only when the user asks or no documented fix exists. "
+            "Never guess; say when sources do not cover the question."
+        ),
+    )
+
+async def handle_request(user, message: str, session_ctx: dict | None):
+    agent = build_agent(user)
+    ctx = Context.from_dict(agent, session_ctx) if session_ctx else Context(agent)
+    await ctx.store.set("state", {"tenant_id": user.tenant_id, "user_id": user.id})
+    with request_scope(tenant=user.tenant_id):                     # sets contextvar for cost tags
+        response = await agent.run(user_msg=message, ctx=ctx)
+    return str(response), ctx.to_dict()                            # persist ctx per session
+```
+
+</Details>
+
+<Details summary="Production RAG skeleton: observability bootstrap (pseudo-code)">
+
+```python
+# app/observability.py
+import llama_index.core.instrumentation as instrument
+from openinference.instrumentation.llama_index import LlamaIndexInstrumentor
+
+def init_observability():
+    LlamaIndexInstrumentor().instrument()                  # spans to Phoenix / Langfuse / OTel collector
+    instrument.get_dispatcher().add_event_handler(CostTracker())   # from section 17
+    # Log per request: tenant, user, retrieved node ids and scores, reranked ids,
+    # prompt version, model ids, token counts, latency, tool calls, final answer id.
+```
+
+</Details>
+
+<Details summary="Production RAG skeleton: nightly evaluation gate (pseudo-code)">
+
+```python
+# jobs/nightly_eval.py
+from llama_index.core.evaluation import (
+    RetrieverEvaluator, FaithfulnessEvaluator, RelevancyEvaluator, BatchEvalRunner,
+)
+
+THRESHOLDS = {"hit_rate": 0.85, "mrr": 0.65, "faithfulness": 0.92, "relevancy": 0.90}
+
+async def nightly_gate(eval_tenant_user) -> bool:
+    engine = build_kb_engine(eval_tenant_user)
+    retrieval_ds = load_dataset("eval/retrieval_golden.json")      # curated, versioned
+    questions = load_questions("eval/answer_golden.jsonl")
+
+    r_eval = RetrieverEvaluator.from_metric_names(["hit_rate", "mrr"], retriever=engine.retriever)
+    r_results = await r_eval.aevaluate_dataset(retrieval_ds, workers=8)
+    scores = {
+        m: sum(r.metric_vals_dict[m] for r in r_results) / len(r_results)
+        for m in ("hit_rate", "mrr")
+    }
+
+    runner = BatchEvalRunner(
+        {"faithfulness": FaithfulnessEvaluator(llm=judge_llm),
+         "relevancy": RelevancyEvaluator(llm=judge_llm)},
+        workers=8,
+    )
+    a_results = await runner.aevaluate_queries(engine, queries=questions)
+    for name, rows in a_results.items():
+        scores[name] = sum(r.passing for r in rows) / len(rows)
+
+    failed = {k: v for k, v in scores.items() if v < THRESHOLDS[k]}
+    publish_metrics("rag_nightly_eval", scores)
+    if failed:
+        alert("RAG eval gate failed", failed)                      # block the next index or prompt promotion
+        return False
+    return True
+```
+
+</Details>
+
+What makes this production-shaped is not any single class. It is the boundaries: stable ids so ingestion upserts, tenant and ACL filters set by the application, hybrid retrieval then rerank, a prompt that allows "not found", identity passed through context rather than the model, traces on every request, and an evaluation gate that can block a change.
+
+## 21. When to use LlamaIndex
+
+| Situation | LlamaIndex | LangGraph | LLM SDK directly |
+| --- | --- | --- | --- |
+| RAG over many document types and sources | **Strong fit**: readers, parsing, node parsers, ingestion pipeline, 40+ vector stores | Possible, but you assemble retrieval yourself or borrow LlamaIndex pieces | Heavy lifting on your side |
+| Advanced retrieval (hybrid, fusion, auto-merging, rerank, graph) | **Strong fit**: built in and composable | Bring your own | Bring your own |
+| Retrieval evaluation (hit rate, MRR, faithfulness) | **Built in** | External tools | External tools |
+| Agents with a few tools over knowledge bases | Good: `FunctionAgent`, `AgentWorkflow` | Good | Fine for one or two tools |
+| Long-running, stateful agent graphs with durable checkpoints and complex human approval | Workable with Workflows plus your own persistence | **Strong fit**: graph state machine, checkpointers, interrupts | Build it yourself |
+| Single prompt, classification or extraction call | Overkill unless you need structured outputs plus retries | Overkill | **Best fit** |
+| Smallest dependency surface, full control of every token | Moderate surface | Moderate surface | **Best fit** |
+| TypeScript-first stack | LlamaIndex.TS (narrower) | LangGraph.js | Provider SDKs |
+
+They are not mutually exclusive. A common shape is LlamaIndex for ingestion and retrieval, exposed as tools, with LangGraph or plain code orchestrating the agent. The LangChain vs LangGraph decision guide (coming soon) covers the other side of that comparison.
+
+**Five rules of thumb**
+
+1. **Start simple, measure first.** Begin with `VectorStoreIndex`, `as_query_engine()` and a golden set of real questions. Get hit rate, MRR and faithfulness numbers before changing anything.
+2. **Improve parsing, hybrid search and filters before exotic retrievers.** Better parsing (LlamaParse or a structure-aware parser), BM25 plus vector with RRF, a reranker and correct metadata filters fix most failures. Try sentence windows, auto-merging, HyDE or graphs only when evaluation points to them.
+3. **Use agents only for multi-source or multi-step questions.** A single knowledge base question answered by a query engine is cheaper, faster and more predictable than an agent choosing a tool.
+4. **Use Workflows for custom flows.** Grading loops, approvals, fan-out research and anything with branches you want to test belong in explicit Workflow steps, not in an agent prompt.
+5. **Keep governance outside the framework's defaults.** Tenant filters, ACLs, PII masking, read-only database roles and evaluation gates are your responsibility. LlamaIndex gives you the hooks; it does not decide your boundaries. [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) makes the same case for answer quality.
+
+## Final takeaway
+
+LlamaIndex is best understood as two pipelines joined by an index, with progressively more flexible wrappers on top. Its real value is depth in the data half: loaders, parsers, node parsers, ingestion caching, dozens of stores, hybrid and fused retrieval, rerankers and evaluation, all behind swappable interfaces. Agents and Workflows are capable, but they amplify whatever retrieval quality you already have. Build the boring half well, measure it, then add orchestration where a real question needs it.
+
+:::info[Builds on]
+- [RAG Is Not a Database](/insights/rag-is-not-a-database): why retrieval needs governance, not just a vector store
+- [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action): who decides scope and filters at query time
+- [Enterprise AI Workflow Patterns: Autonomy vs Control](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control): where Workflows and agents sit
+- [One Agent with Routes vs Specialized Agents](/insights/one-agent-routes-vs-specialized-agents): when multi-agent handoffs pay off
+- [AI Observability in the Enterprise](/insights/ai-observability-in-enterprise): tracing AI requests end to end
+- Coming soon: RAG ingest pipeline, RAG chunking strategies, How vector indexes work, RAG retrieval pipeline, Embedding vs reranker vs chat model, Types of RAG, LangChain vs LangGraph, Eval engineering, What is an agentic loop
+:::

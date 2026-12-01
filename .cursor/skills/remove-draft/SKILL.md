@@ -46,7 +46,7 @@ Search **`docs/insights/` only**. G.A.I.N, blueprints, and playbooks must not li
 
 **Only suggest links from pages that will be published** (no `draft: true` on the source file). Skip linking *into* other draft insights unless the user also publishes those.
 
-**Architecture companions** (`docs/architecture/**`): the only inbound link is the parent System Design insight. Do not suggest other insights, `docs/architecture/index.mdx`, tag pages, or homepage cards. When the target is a companion, skip Medium/Optional rows that are not that parent. At publish: remove `draft: true` **and set `unlisted: true`** (docs cannot be both at once).
+**Architecture pages** (`docs/architecture/**`): a companion's only inbound link is its parent System Design insight. Do not suggest other insights, `docs/architecture/index.mdx`, tag pages, or homepage cards. When the target is a companion, skip Medium/Optional rows that are not that parent. At publish, remove `draft: true`. Set `unlisted: true` only when that parent exists (docs cannot be both draft and unlisted). A standalone page has no parent: leave it listed on `/architecture`.
 
 ### 3. Present the suggestion report
 
@@ -121,7 +121,7 @@ Only run when the user provides **row numbers** from the Phase 1 table (e.g. `1`
 
 **Do not run Phase 2** if the user sent an abort keyword (see above).
 
-1. **Remove draft** from the target frontmatter (`draft: true` line or set `draft: false`). If the target is an architecture companion under `docs/architecture/`, also **set `unlisted: true`** (do not leave it listed in the architecture sidebar or sitemap).
+1. **Remove draft** from the target frontmatter (`draft: true` line or set `draft: false`). If the target is an architecture companion with a parent System Design insight, also **set `unlisted: true`**. A standalone architecture page stays listed on `/architecture`.
 2. **Apply only the numbered rows** the user listed. Skip **Draft source** rows unless the user included those numbers (they are informational by default).
 3. **Do not** apply rows the user omitted.
 4. Run `npm run build` (or report if build cannot run).

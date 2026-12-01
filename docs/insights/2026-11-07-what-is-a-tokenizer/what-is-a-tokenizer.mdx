@@ -1,0 +1,311 @@
+---
+slug: what-is-a-tokenizer
+title: "What Is a Tokenizer: How Text Becomes Integer Ids"
+description: "A tokenizer maps text to integer ids from a frozen vocabulary. The trainer writes that list. The tokenizer only encodes and decodes against it."
+image: ./what-is-a-tokenizer.png
+tags:
+  - ai-intelligence
+  - exp
+  - llm
+  - rag
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-07
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Text splitting into subword pieces, then integer ids, then a frozen vocabulary table](./what-is-a-tokenizer.png)
+
+# What Is a Tokenizer: How Text Becomes Integer Ids
+
+The model never sees "reset my password". It sees integers: `15496, 1634, 5818`. Those integers are **token ids**. The map that produced them is the **tokenizer**. The list of pieces those ids are allowed to mean is the **vocabulary**.
+
+A tokenizer does not create that list while the model runs. A **tokenizer trainer** writes the list once, before training. After freeze, the tokenizer only encodes (string → ids) and decodes (ids → string).
+
+This is a **concept primer**. It unpacks the tokenizer half of Stage 1 in [Before Training an LLM](/insights/before-training-an-llm). Size, count, and shape of `V` are a companion primer (coming soon).
+
+:::tip[THE CLAIM]
+**The trainer writes the vocabulary. The tokenizer only uses it.** You fix `V`, feed a corpus to the trainer, and get a frozen piece → id list. Encode and decode never add a row. A different file, or a different `V`, is a different language. Counting with the wrong one looks healthy and is silently wrong.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **The model reads integers, not text.** Encode is the bridge in. Decode is the bridge back.
+- **Trainer first, tokenizer second.** The trainer creates the piece → id list, once, before the LLM trains. The tokenizer only looks it up.
+- **The trainer is not used during model training.** Once the list exists, training and serving only call encode and decode.
+- **The list is frozen.** Every id is in `0 .. V-1`. Training fills row values. It does not add pieces.
+- **Same model, same tokenizer.** The chat model, the embedder, and the chunker each have their own. Mixing them makes "512 tokens" a lie.
+- **The list and the glue travel together.** `vocab.json` is the alphabet. For BPE, `merges.txt` is the split recipe encode replays.
+
+## What a tokenizer actually is
+
+Three objects get called "tokens" in the same meeting.
+
+| Object | What it is | What it does |
+| --- | --- | --- |
+| **Token** | One vocabulary entry: a piece (subword, word, byte, or special) plus its id. | The unit of context, cost, and packing. |
+| **Tokenizer trainer** | The job that builds the list, once, from a corpus. | Writes the frozen piece → id map. |
+| **Tokenizer** | Encode and decode against that list. | Run before every forward pass, and after every sampled id. |
+
+The embedding table `(V, D)` is inside the model, not inside the tokenizer. Id `i` looks up row `i`. The tokenizer cannot invent an id the table does not have. See [Before Training an LLM](/insights/before-training-an-llm).
+
+```mermaid
+flowchart LR
+    Text["Input text"] --> Tok["Tokenizer"]
+    Tok --> Ids["Integer ids"]
+    Ids --> Emb["Embedding table<br/>(V, D)"]
+    Emb --> Model["Transformer"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Text actor
+    class Tok gate
+    class Ids process
+    class Emb,Model runtime
+```
+<br/>
+
+A rule of thumb for English: **1 token is about three quarters of a word, or about 4 characters.** That fails on purpose for CJK, code, URLs, and whitespace. Do not budget a production window with it.
+
+[During Training an LLM](/insights/during-training-an-llm) is the next hop: a batch of those ids, shape `(B, T)`, is what the loss actually sees.
+
+## Trainer creates the list. Tokenizer uses it.
+
+1. **Fix `V`.** How many slots exist (32k, 50k, 128k, 256k). A human dial, not a learned one.
+2. **Feed a corpus to the tokenizer trainer.** Web, books, code, the languages you serve. This is counting, not neural learning.
+3. **The trainer writes a piece → id map.** Most rows are subwords, bytes, or specials, not whole words.
+4. **Freeze.** The tokenizer from here on only encodes and decodes against that list.
+
+```mermaid
+flowchart LR
+    V["Target V"] --> Trainer["Tokenizer trainer"]
+    Corpus["Corpus"] --> Trainer
+    Trainer --> List["Piece → id list"]
+    Trainer --> Glue["merges.txt<br/>the glue"]
+    List --> Enc["Encode / decode"]
+    Glue --> Enc
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class V,Corpus actor
+    class Trainer gate
+    class List process
+    class Glue action
+    class Enc runtime
+```
+<br/>
+
+The model never builds this map. Alignment does not add a piece. Inference does not add a piece.
+
+Same library, two jobs. `trainer.train()` is the first. `tokenizer.encode()` / `decode()` is the second. After freeze you only need the second.
+
+| | **Tokenizer trainer** | **Tokenizer** |
+| --- | --- | --- |
+| **When** | Once, **before** the LLM trains | Every time text must become ids, or ids become text |
+| **Input** | A corpus + target `V` | A string (encode) or ids (decode) |
+| **Output** | The frozen piece → id list | A sequence of ids, or a string |
+| **Creates vocabulary?** | Yes | No. It only looks the list up |
+
+```mermaid
+flowchart LR
+    TrainJob["1. Trainer<br/>writes the list"] --> Freeze["2. Freeze V"]
+    Freeze --> LlmTrain["3. LLM training<br/>encode only"]
+    LlmTrain --> Align["4. Alignment<br/>encode / decode"]
+    Align --> Serve["5. Inference<br/>encode / decode"]
+
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class TrainJob gate
+    class Freeze process
+    class LlmTrain,Align,Serve runtime
+```
+<br/>
+
+:::important[Once the vocabulary exists, the trainer is done]
+Model training does not call the trainer. Each batch of text is passed through **encode**. The model sees ids. Loss and backprop update row *values*, not the list. Serving does the same encode / decode. The trainer is not in that loop.
+:::
+
+## Encode is split, then lookup
+
+Decode is a lookup: id → piece, then stitch. Encode is not only a lookup.
+
+1. **Segment.** Cut the string into pieces the list already has. `"password"` is not "find the English word". If that row does not exist, encode builds it from `pass` + `word`, or from bytes.
+2. **Look up.** Each piece → its id.
+
+Trainer and tokenizer share the **same family of rules**. They do not do the same job. The trainer **creates** the rules by counting the corpus. Encode **replays** the frozen rules. It does not count the new document.
+
+**`merges.txt` is the glue** (BPE). The trainer wrote the merge order. Encode starts from bytes or characters and applies those merges in the same order. First line in the file has highest priority. Then each leftover piece is looked up in `vocab.json`.
+
+| Family | Trainer decides (once) | Encode does (every string) |
+| --- | --- | --- |
+| **BPE** | Which pairs merged, and in what order (`merges.txt`) | Replay that order, then look up ids |
+| **WordPiece** | Which pieces to keep (`vocab.txt`) | Greedy longest match on the frozen list, then look up |
+| **Unigram** | Which pieces to keep, plus a score each | Best-scoring split of this string, then look up |
+
+SentencePiece and tiktoken still have this glue. It lives inside `tokenizer.model` or the named encoding, not always as a file called `merges.txt`. Same contract: saved split recipe + saved list.
+
+<Details summary="BPE in four merges, toy corpus">
+
+The trainer starts from characters or bytes. It merges the most frequent adjacent pair until it has `V` pieces.
+
+```text
+corpus:  "low" "low" "lower" "newest" "widest"
+
+start:   l o w / l o w / l o w e r / n e w e s t / w i d e s t
+merge 1: "lo"
+merge 2: "low"
+merge 3: "est"
+merge 4: "er"
+```
+
+At encode time the tokenizer replays that **same merge order**. It does not re-count the new document. A piece that never merged stays as characters or bytes. That is why rare names and hashes are long.
+
+</Details>
+
+## What the trainer writes
+
+Trainer output is the vocabulary on disk: a frozen piece → id table. Extra files are helpers, not a second list.
+
+### Hugging Face GPT-2-style BPE
+
+| File | Is it the vocabulary? |
+| --- | --- |
+| **`vocab.json`** | **Yes.** Piece → id. This is the list. |
+| **`merges.txt`** | No. **The glue.** Frozen split recipe. Trainer writes it by counting. Encode replays it. Never re-counts. |
+| **`tokenizer.json`** | Same list again, plus merges and specials, in one file. Modern default. |
+
+### SentencePiece (Llama 2, T5, Gemma)
+
+| File | Is it the vocabulary? |
+| --- | --- |
+| **`tokenizer.model`** | **Yes, inside it.** Binary piece table (the `V` rows). |
+| **`tokenizer.vocab`** (optional) | Text dump of those same pieces. |
+
+### WordPiece (BERT-style)
+
+| File | Is it the vocabulary? |
+| --- | --- |
+| **`vocab.txt`** | **Yes.** One piece per line. Line index is the id. |
+
+### tiktoken
+
+You usually do not run this trainer yourself. The vocabulary is a rank table, referred to by **name** (`cl100k_base`, `o200k_base`). On disk that table is a `.tiktoken` file: piece → id.
+
+Ship whichever of these the trainer wrote, next to the weights. Encode loads that artefact. A matching integer range is not a matching list: `vocab.json` from model A on weights from model B is a silent language swap.
+
+## Families you actually meet
+
+They all emit ids from a frozen `V`. They differ in how they split a new string.
+
+| Family | How a new string is split | UNK? | Where you meet it |
+| --- | --- | --- | --- |
+| **BPE** | Replay learned merge order | Not if the base alphabet is bytes | GPT-2, many open LLMs |
+| **Byte-level BPE** | BPE on raw UTF-8 bytes (256 base tokens) | Effectively never | GPT-4 / tiktoken, Llama, Qwen |
+| **WordPiece** | Greedy longest-match against the list | Yes, for leftover pieces | BERT, some older embedders |
+| **Unigram / SentencePiece** | Pick the segmentation with the best score | Rare if bytes or characters are in `V` | T5, Gemma, many multilingual models |
+
+tiktoken is not a fourth family. It is OpenAI's BPE runtime (`cl100k_base`, …). Hugging Face `AutoTokenizer` is a loader. **The Python import is not the alphabet.** The encoding name, or the file hash, is.
+
+Whitespace is first-class. In GPT-style BPE a leading space is often *inside* the piece (`" password"`). Chat template markers (`<|im_start|>`, `<|eot_id|>`) are rows in `V`, not prompt poetry.
+
+## Where it sits
+
+Three clocks, one rule: **the tokenizer belongs to the model on that clock.**
+
+```mermaid
+flowchart TB
+    subgraph ingest["Offline ingest"]
+        Docs["Documents"] --> Chunk["Chunk by embedder tokens"]
+        Chunk --> EmbI["Embed with model M"]
+    end
+    subgraph query["Online query"]
+        Q["User question"] --> EmbQ["Embed with the same tokenizer as M"]
+        EmbQ --> Ann["ANN / pack"]
+    end
+    subgraph generate["Generate"]
+        Pack["Packed prompt"] --> TokG["Chat-model tokenizer"]
+        TokG --> Prefill["Prefill + decode"]
+        Prefill --> Detok["Detokenize"]
+    end
+    EmbI --> Ann
+    Ann --> Pack
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Docs,Q,Pack actor
+    class Chunk,EmbI,EmbQ,TokG process
+    class Ann gate
+    class Prefill runtime
+    class Detok action
+```
+<br/>
+
+**Ingest and query** use the **embedder's** tokenizer. A 512-token chunk counted with tiktoken is not 512 tokens in E5. **Generate** uses the **chat model's** tokenizer. [After Training an LLM](/insights/after-training-an-llm) is that loop. Pack *tokens the generator will see*: [RAG Is Not a Database](/insights/rag-is-not-a-database).
+
+## When the count lies
+
+The forward pass stays green. The ids were counted in the wrong list.
+
+| Failure | What actually broke |
+| --- | --- |
+| **Wrong tokenizer for the model** | Llama ids counted with `cl100k_base`. |
+| **Wrong tokenizer for the embedder** | Chunked in tiktoken, embedded in E5. |
+| **Character or word budgets** | CJK and code disagree with "4 characters per token." |
+| **Special tokens omitted** | Chat template, BOS/EOS, tool markers occupy ids and the window. |
+| **Hash, UUID, base64** | Rare strings stay near the byte floor. One cell can cost more than a paragraph. |
+
+:::important[Green token count is not a pass]
+Pin `tokenizer_id` (file hash or encoding name) next to `model_id`. Count with that pair, nowhere else.
+:::
+
+## What it does not do
+
+| Expectation | Reality |
+| --- | --- |
+| Create the vocabulary at serve time | No. The trainer already wrote the list. |
+| Run the trainer during LLM training | No. The list is already frozen. Training only encodes. |
+| Understand the sentence | No. It segments. Meaning starts at the embedding lookup. |
+| Set the context window | No. It produces the ids that occupy the window. |
+| Grow during training | No. Training fills `(V, D)`. It does not add rows. |
+| Be interchangeable across models | No. Same family (both BPE) is not the same list. |
+
+## How it connects to related insights
+
+| Related insight | Relationship |
+| --- | --- |
+| [Before Training an LLM](/insights/before-training-an-llm) | Parent dial board. `vocab_size` is chosen with `hidden_size`. This page is the map onto that alphabet. |
+| [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) | Lifecycle map. Tokenizer and vocabulary freeze in Stage 1. |
+| [During Training an LLM](/insights/during-training-an-llm) | The loss sees ids, shape `(B, T)`, not words. |
+| [After Training an LLM](/insights/after-training-an-llm) | Prefill encodes. Decode samples one id. Detokenize is the last hop. |
+| [RAG Is Not a Database](/insights/rag-is-not-a-database) | Packing and chunking are in tokens of a named tokenizer, not English. |
+
+A primer on the vocabulary itself (size, count, shape), embedding models, the context window, and RAG chunking are companion explainers still in draft.
+
+## Key takeaways
+
+- **Trainer writes the list once, before the LLM.** After freeze, training and serving only encode and decode. The trainer is not in that loop.
+- **`vocab.json` is the list. `merges.txt` is the glue.** Encode splits with the frozen recipe, then looks up ids. Same algorithm family as the trainer. Counting only happened in the trainer.
+- **Ship those files with the weights.** A named encoding like `cl100k_base` is the same idea: pin the name, not a random BPE loader.
+- **Budget in that tokenizer, nothing else.** Word and character counts are demos.
+- **Alert on unit mismatch, not only on 400s.** A prompt that "fits" in the wrong encoding is the silent failure.
+
+:::info[Builds on]
+[Before Training an LLM](/insights/before-training-an-llm) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [During Training an LLM](/insights/during-training-an-llm) · [After Training an LLM](/insights/after-training-an-llm) · [RAG Is Not a Database](/insights/rag-is-not-a-database)
+:::

@@ -1,0 +1,68 @@
+---
+slug: {slug}
+title: {title}
+description: "{description}"
+image: ./{slug}.png
+tags:
+  - {domain}
+  - {voice}
+  - deep-dive
+  - {subject}
+authors: [iamsharmajitender]
+draft: true
+date: {YYYY-MM-DD}
+---
+
+import Details from '@theme/Details';
+
+<br/>
+
+![{hero-alt}](./{slug}.png)
+
+# {title}
+
+{One to three paragraphs. The reader already knows the names. State how the parts divide, and the mistake this piece is here to prevent.}
+
+This is a **deep dive**: what each part is, what happens behind the scenes, and the call that matters.
+
+:::tip[THE CLAIM]
+{One or two sentences the rest of the piece has to earn.}
+:::
+
+<!-- truncate -->
+
+## How to read this
+
+| Section | What it settles |
+| --- | --- |
+| **{Part}** | {The question this section answers} |
+
+---
+
+## {Part}
+
+{What it is. The job of this part, what sits beside it, and what it is not.}
+
+{What happens behind the scenes. Sequence, session, isolation, or handoff. Mermaid here when more than two actors are involved.}
+
+<Details summary="{Operation name}">
+
+{One request or response shape. Not a deploy script.}
+
+```text
+{call shape}
+```
+
+</Details>
+
+{One judgment paragraph. Where this part belongs.}
+
+---
+
+:::tip[TAKEAWAY]
+{How the parts fit, and the placement the reader should now be able to make.}
+:::
+
+:::info[Builds on]
+{Published companion only. Otherwise omit this block and name the draft in prose as coming soon.}
+:::

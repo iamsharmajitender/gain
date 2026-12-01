@@ -6,12 +6,12 @@ alwaysApply: false
 
 # Insights homepage cards
 
-Homepage “latest insights” come from `src/data/latestInsights.generated.ts`, written by `scripts/sync-published-routes.mjs`. The homepage renders them as tabs: **All**, **System Design**, **Under the Hood** (`latestInsightsByTab`), up to 8 cards each.
+Homepage “latest insights” come from `src/data/latestInsights.generated.ts`, written by `scripts/sync-published-routes.mjs`. The homepage renders them as tabs: **All**, **System Design**, **Under the Hood**, **Deep Dive** (`latestInsightsByTab`), up to 8 cards each. A series tab stays hidden until at least one published post carries that tag.
 
 ## Tab behavior (important)
 
 - **All tab** = curated strip. Respects both `draft: true` and `homepage: false`.
-- **Series tabs** (`system-design`, `under-the-hood`) = latest posts carrying that topic tag. They **exclude drafts** but **include `homepage: false`** posts. This is deliberate: `homepage: false` keeps a post off the flat All strip, while still letting it surface under its dedicated series tab.
+- **Series tabs** (`system-design`, `under-the-hood`, `deep-dive`) = latest posts carrying that topic tag. They **exclude drafts** but **include `homepage: false`** posts. This is deliberate: `homepage: false` keeps a post off the flat All strip, while still letting it surface under its dedicated series tab.
 - `latestInsights` remains exported as an alias of the All tab for back-compat.
 
 ## Do not put these on the homepage

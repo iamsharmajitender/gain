@@ -1,0 +1,264 @@
+---
+slug: embedding-vs-reranker-vs-chat-model
+title: "Embedding vs Cross-Encoder Reranker vs Chat Model: Three Jobs, One Transformer"
+description: "An embedding model scores text apart, a cross-encoder scores a pair together, and a chat model writes tokens. Same transformer block, different input shape, output, and cost. Use each for its own job."
+image: ./embedding-vs-reranker-vs-chat-model.png
+tags:
+  - ai-intelligence
+  - exp
+  - llm
+  - rag
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-09
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Three model lanes compared: embedding model outputs a vector, cross-encoder reranker outputs a pair score, chat model outputs tokens](./embedding-vs-reranker-vs-chat-model.png)
+
+# Embedding vs Cross-Encoder Reranker vs Chat Model: Three Jobs, One Transformer
+
+Most RAG teams say "the model" and mean three different things. Someone asks the chat model to rank 500 chunks and wonders why the bill doubled. Someone else reads a cosine score of 0.83 as "83% confident". A third team swaps the embedding model on a Friday and search quietly returns neighbours from a different city.
+
+The fix is not a better model. It is knowing which model does which job. An **embedding model** places text on a map. A **cross-encoder reranker** reads a question and a passage together and says how well they match. A **chat model** writes. [RAG Is Not a Database](/insights/rag-is-not-a-database) explains why the read path needs all three steps. This page explains why the three steps need three different models.
+
+This is a **decision guide**: what each model takes in, what it gives back, what it costs, and which job it should own.
+
+:::tip[THE CLAIM]
+All three are built from the same transformer block. They differ in **input shape** (one text, or a pair, or a prompt), **output** (a vector, one score, or a token stream), and **whether the work can be pre-computed**. An embedding model is cheap at query time because the corpus was encoded in advance. A cross-encoder is precise because it sees both texts at once, so nothing can be cached and it only scales to a shortlist. A chat model generates; it is the most expensive way to score anything. Find with the first, order with the second, write with the third.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Embedding model (bi-encoder):** one text in, one vector out. Chunks are encoded once at ingest. A query costs one forward pass plus an index lookup, no matter how big the corpus is. Use it for **find** across millions.
+- **Cross-encoder reranker:** a `(question, passage)` pair in, one relevance score out. Every pair is a fresh forward pass, so cost grows with the number of candidates. Use it to **order** a shortlist of 20 to 100.
+- **Chat model (decoder):** a prompt in, tokens out, one at a time. Cost grows with context length and output length. Use it to **write** from a small, already ordered pack.
+- **Scores do not travel.** Cosine similarity, reranker logits, and a chat model's "confidence" are three different scales. None of them is a probability that the answer is correct.
+- **Order matters because of cost.** Millions of chunks go to the embedder, tens go to the reranker, a handful go to the chat model. Reverse that order and either latency or the bill explodes.
+
+## Same block, three shapes
+
+Under the hood, all three stack the same layers: token embeddings, positional information, self-attention, feed-forward. What changes is how the inputs are wired in, which tokens can see which, and what sits on top of the last layer.
+
+```mermaid
+flowchart TB
+  subgraph BI["Embedding model: score apart"]
+    direction TB
+    Q1["Query"] --> E1["Encoder"]
+    D1["Chunk"] --> E2["Encoder<br/>(same weights, run at ingest)"]
+    E1 --> V1["Query vector"]
+    E2 --> V2["Chunk vector"]
+    V1 --> Cos["Cosine"]
+    V2 --> Cos
+  end
+
+  subgraph CE["Cross-encoder: score together"]
+    direction TB
+    Pair["[CLS] query [SEP] chunk"] --> E3["Encoder<br/>(full attention across both)"]
+    E3 --> Head["Classifier head"]
+    Head --> Score["One relevance score"]
+  end
+
+  subgraph DEC["Chat model: generate"]
+    direction TB
+    Prompt["System + pack + question"] --> Dc["Decoder<br/>(causal attention)"]
+    Dc --> Tok["Next token"]
+    Tok -->|append, repeat| Dc
+  end
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class Q1,D1,Pair,Prompt actor
+  class E1,E2,E3,Dc process
+  class Head,Cos gate
+  class V1,V2,Score,Tok shared
+
+  style BI fill:#f8fafc,stroke:#93c5fd,stroke-width:2px
+  style CE fill:#f8fafc,stroke:#c4b5fd,stroke-width:2px
+  style DEC fill:#f8fafc,stroke:#fdba74,stroke-width:2px
+```
+<br/>
+
+| | Embedding model | Cross-encoder reranker | Chat model |
+| --- | --- | --- | --- |
+| **Architecture** | Encoder (or decoder fine-tuned to embed), pooled | Encoder with a classification head | Decoder-only, causal mask |
+| **Input** | One text | A question and one passage, joined | A prompt (system, evidence, question) |
+| **Output** | Fixed-size vector (e.g. 768 or 1024 floats) | One number per pair | A sequence of tokens |
+| **Attention between query and passage** | None. They never meet inside the model | Full. Every query token attends to every passage token | Full, but only left to right |
+| **Can the corpus side be pre-computed?** | Yes, at ingest | No | No |
+| **Trained to** | Pull matching pairs close, push others apart | Predict "relevant or not" for a pair | Predict the next token, then follow instructions |
+| **Typical examples** | `e5`, `bge`, `gte`, OpenAI and Cohere embed endpoints | `bge-reranker`, Cohere Rerank, MS MARCO MiniLM | GPT, Claude, Gemini, Llama |
+
+The one row that drives everything else is **"Can the corpus side be pre-computed?"** It decides cost, latency, and where each model can sit in the pipeline.
+
+## Embedding model (bi-encoder): score apart, pre-compute once
+
+An embedding model reads **one** text and compresses it into **one** vector. The question and the chunk are encoded separately with the same weights (hence "bi-encoder", or dual encoder). Similarity is computed afterwards, outside the model, usually as cosine or dot product.
+
+**How it learns.** Contrastive training. Show it a query with its correct passage and many wrong ones (often the other passages in the same batch). Reward the model when the correct pair ends up close and the wrong pairs end up far apart. After enough of this, "close on the map" roughly means "about the same thing". What Is an Embedding Model (coming soon) walks through this in detail.
+
+**Why it is cheap at query time.** Every chunk was embedded once at ingest and stored in a vector index. At ask time you embed only the question, then ask the index for nearest neighbours. That is one forward pass plus an approximate nearest-neighbour (ANN) lookup in milliseconds, whether the corpus is ten thousand chunks or a hundred million.
+
+**What it misses.** Because the query and chunk never see each other inside the model, the vector has to summarise the chunk **before** the question exists. Detail gets averaged away:
+
+- **Negation and qualifiers.** "Refunds are **not** allowed after 30 days" and "Refunds are allowed after 30 days" land close together.
+- **Exact identifiers.** `INV-4821` and `INV-4812` look almost identical as meaning. This is why hybrid search adds keyword (BM25) matching.
+- **Fine relevance.** It can tell "about refunds" from "about parking". It is weaker at telling "answers this refund question" from "mentions refunds".
+
+**Contract.** The model, dimension, pooling, normalisation, and query/passage prefixes are frozen at ingest. The query must be embedded with exactly the same settings. Swap the model and every stored vector is on a different map; re-index or refuse to search.
+
+:::tip[TAKEAWAY]
+Embedding is **recall at scale**. It gets the right chunk somewhere into the top 50. It is not built to put it first.
+:::
+
+## Cross-encoder reranker: read the pair, score together
+
+A cross-encoder takes the question and **one** candidate passage, joins them into a single input (`[CLS] question [SEP] passage [SEP]`), and runs them through the encoder **together**. Every question token can attend to every passage token in every layer. A small head on top turns the final `[CLS]` representation into one relevance score.
+
+**Why it is more precise.** The model sees the question while it reads the passage. It can notice that "not" flips the meaning, that the passage answers a different year, or that `INV-4821` in the question matches the exact string in the text. This is the same reason a human reads candidate documents rather than ranking them by title.
+
+**Why it does not scale.** The score belongs to the **pair**. Change the question and you must run the whole model again on every passage. There is nothing to store at ingest. Scoring 50 candidates is 50 forward passes (batched, so tens of milliseconds on a GPU). Scoring a million is a million forward passes per question.
+
+**Where it sits.** After find and after access filtering, on the shortlist only. The read path in RAG Retrieval Pipeline (coming soon) puts it between ACL filtering and packing: find gets the right chunk **into** the list, rerank puts it **first**.
+
+**What to watch.**
+
+- **Scores are logits, not probabilities.** A score of 7.2 means "better than 3.1 for this question". It does not mean the same thing for another question or another reranker. Calibrate on your own eval set before using a threshold to abstain.
+- **Input length is limited.** Many rerankers truncate at 512 tokens across question plus passage. A long parent chunk loses its tail silently. Rerank the child chunk, then expand.
+- **It does not know your budget.** Rerank returns an ordered list. The packer decides what fits.
+
+:::tip[TAKEAWAY]
+Rerank is **precision on a shortlist**. It is a second, separate model, not a setting on the vector index. Changing the distance metric or fusing hybrid results is still find.
+:::
+
+## Chat model (decoder): generate, not score
+
+A chat model is a decoder-only transformer. Its attention is **causal**: each token can see only the tokens before it. It was pre-trained to predict the next token and then aligned to follow instructions. At inference it reads the prompt, emits one token, appends it, and repeats until it stops. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) and [After Training an LLM](/insights/after-training-an-llm) cover that loop end to end.
+
+**Its job in RAG.** Read a small pack of evidence that someone else chose and ordered, then write an answer with citations, or abstain. It is the only one of the three that produces language.
+
+**Why it is the wrong scorer by default.**
+
+- **Cost scales with tokens.** Asking a chat model to rank 50 chunks of 400 tokens puts 20,000 tokens in the prompt for every question. That is seconds of latency and real money, to produce an ordering a reranker gives you in tens of milliseconds.
+- **Its numbers are text.** "Relevance: 8/10" is a generated string, not a measured score. It drifts with prompt wording, list order, and model version.
+- **Position bias.** Long candidate lists are read unevenly; what sits in the middle gets less attention.
+
+**When an LLM reranker is a valid choice.** When relevance needs reasoning a cross-encoder cannot do (multi-hop, policy interpretation, "does this clause apply to contractors?"), on a very short list, with a fixed prompt and evals. That is a deliberate design decision with a latency budget, not the default.
+
+**Its embeddings are not search vectors.** A chat model's hidden states are tuned for predicting the next token, not for placing texts on a similarity map. Decoder-based embedding models exist (for example `e5-mistral`, `Qwen3-Embedding`), but they are separately fine-tuned for the job. Pooling a chat model's raw activations and calling it an embedding gives poor retrieval.
+
+:::tip[TAKEAWAY]
+The chat model **writes** from evidence. It should be the last model to touch the request, on the fewest tokens.
+:::
+
+## Cost and latency math
+
+One question. A corpus of 1,000,000 chunks. Ballpark numbers for a single GPU, to show the shape rather than a benchmark:
+
+| Approach | Work per question | Rough latency | Verdict |
+| --- | --- | --- | --- |
+| Embed question, ANN over pre-computed vectors | 1 forward pass + index lookup | 10-50 ms | Fine at any corpus size |
+| Cross-encoder over the whole corpus | 1,000,000 forward passes | Minutes | Not viable |
+| Cross-encoder over a top-50 shortlist | 50 forward passes, batched | 30-150 ms | The usual design |
+| Chat model ranks the top 50 | 1 prompt of ~20,000 tokens | Seconds | Only with a reason |
+| Chat model writes from a top-5 pack | 1 prompt of ~2,000 tokens + answer | 1-3 s | Its actual job |
+
+The funnel is the point. Each model is only affordable because the model before it shrank the list.
+
+```mermaid
+flowchart LR
+  Corpus["1,000,000 chunks<br/>(vectors pre-computed)"] --> Find["Embedding + ANN<br/>+ keyword"]
+  Find --> Short["Top 50"]
+  Short --> Filter["ACL filter"]
+  Filter --> Rerank["Cross-encoder"]
+  Rerank --> Pack["Top 5 that fit the budget"]
+  Pack --> Chat["Chat model writes + cites"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Corpus action
+  class Find,Rerank,Chat process
+  class Filter gate
+  class Short,Pack shared
+```
+<br/>
+
+The same three calls in code, using `sentence-transformers` for the first two. Notice what each one takes and returns.
+
+<Details summary="Python: embed, rerank, generate (three models, three signatures)">
+
+```python
+from sentence_transformers import SentenceTransformer, CrossEncoder
+
+question = "How long do we have to pay invoice INV-4821?"
+
+# 1. Embedding model: one text in, one vector out. Chunks were embedded at ingest.
+embedder = SentenceTransformer("intfloat/e5-base-v2")
+q_vec = embedder.encode(f"query: {question}", normalize_embeddings=True)  # shape (768,)
+candidate_ids = vector_index.search(q_vec, k=50)                           # ANN, milliseconds
+
+# 2. Cross-encoder: (question, passage) pairs in, one score per pair out. Nothing cached.
+reranker = CrossEncoder("BAAI/bge-reranker-base")
+passages = [chunk_store[i].text for i in candidate_ids]
+scores = reranker.predict([(question, p) for p in passages])               # 50 forward passes
+ranked = [i for _, i in sorted(zip(scores, candidate_ids), reverse=True)]
+
+# 3. Chat model: a prompt in, tokens out. Sees only the pack.
+pack = build_pack(ranked, token_budget=2000)                               # packer cuts, not the reranker
+answer = chat_model.generate(system=GROUNDED_PROMPT, context=pack, question=question)
+```
+
+</Details>
+
+## Common mistakes
+
+| Mistake | What goes wrong | Fix |
+| --- | --- | --- |
+| Asking the chat model to "pick the most relevant chunks" from top 100 | Slow, expensive, unstable ordering, position bias | Cross-encoder on the shortlist; chat model only writes |
+| Running the reranker over the whole corpus | Latency grows with corpus size | Embedding find first, rerank top 20-100 |
+| Treating cosine as confidence | 0.83 means "near on this map", not "83% correct" | Gate on reranker score calibrated on evals, plus an abstain path |
+| Using one fixed reranker threshold for every query type | Logits are not comparable across queries or models | Calibrate per model; prefer rank cut-offs plus evals |
+| Swapping the embedding model without re-indexing | Query and chunk vectors live on different maps | Pin the model key; re-embed the corpus or refuse |
+| Pooling chat model hidden states as embeddings | Poor recall, no contrastive training | Use a model trained to embed |
+| Reranking parent sections longer than the reranker's input limit | Silent truncation, the answer was in the cut part | Rerank child chunks, expand to parent at pack time |
+| Calling RRF or a metric change "reranking" | No second model ever read the pair | Name it hybrid fusion; add a real reranker if precision is the problem |
+
+## How to choose
+
+Pick by the **job**, not by which model is already deployed.
+
+| If the job is | Use | Because |
+| --- | --- | --- |
+| Find candidates across a large corpus | Embedding model (plus keyword search) | Corpus side is pre-computed; query cost is constant |
+| Deduplicate, cluster, or route by topic | Embedding model | Similarity on a fixed map is exactly what it measures |
+| Put the right passage first in a shortlist | Cross-encoder reranker | It reads question and passage together |
+| Decide whether evidence is good enough to answer | Calibrated reranker score, then a rule | A measurable number you can test against evals |
+| Judge relevance that needs reasoning, on 5-10 items | Chat model as a deliberate LLM reranker | Worth the latency only when a cross-encoder fails on evals |
+| Write the answer with citations | Chat model | It is the only one that generates language |
+
+A middle ground worth knowing: **late-interaction** models such as ColBERT keep one vector per token instead of one per chunk. They pre-compute the corpus like a bi-encoder and compare token by token like a lightweight cross-encoder. More storage, better precision than plain embeddings, still not a replacement for a reranker on hard queries.
+
+Encoder vs Decoder LLM Architecture (coming soon) explains why attention direction (both ways vs left to right) is what separates the first two from the third.
+
+## Key takeaways
+
+- Ask "can the corpus side be pre-computed?" first. Yes means embedding model; no means it can only run on a shortlist.
+- Use the embedding model for recall across millions, the cross-encoder for precision across tens, and the chat model for writing across a handful.
+- Never compare scores across the three. Calibrate the reranker on your own evals before using it to abstain.
+- Keep the chat model out of ranking unless evals show a cross-encoder cannot do the job, and then budget the latency explicitly.
+- Freeze the embedding model key at ingest. Changing it is a re-index, not a config tweak.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [After Training an LLM](/insights/after-training-an-llm)
+:::

@@ -1,0 +1,162 @@
+---
+slug: dense-vs-sparse-and-hybrid-search
+title: "Indexing and Retrieval Strategies: Dense vs Sparse and Hybrid Search"
+description: "Dense search finds paraphrase, sparse search finds exact tokens, and hybrid fuses the two ranked lists. Pick the index for the miss you cannot afford, and write that index at ingest."
+image: ./dense-vs-sparse-and-hybrid-search.png
+tags:
+  - ai-intelligence
+  - arch
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-20
+---
+
+<br/>
+![Three columns labeled dense, sparse, and hybrid, with a vector cloud and a token postings list merging into one fused shortlist](./dense-vs-sparse-and-hybrid-search.png)
+
+# Indexing and Retrieval Strategies: Dense vs Sparse and Hybrid Search
+
+A design review turns on "hybrid search" in the vector product and calls the index done. The golden set still misses `INV-4821` on one question and "how long do I have to pay" on the next. Hybrid was a query flag. Ingest had written only one of the two structures that flag reads.
+
+This is a **decision guide**: which find to run for the miss you cannot afford. Dense, sparse, and hybrid are three index contracts, not three vendors. The write path that stores them is the RAG ingest pipeline (coming soon). The read path that calls them is the RAG retrieval pipeline (coming soon). How a dense leg skips a full scan is how vector indexes work (coming soon). [RAG Is Not a Database](/insights/rag-is-not-a-database) is the surrounding claim: the index returns candidates, and a high score is not an answer.
+
+:::tip[THE CLAIM]
+**Dense finds meaning. Sparse finds tokens. Hybrid keeps a chunk that wins on either list.** You fuse ranks, because a BM25 score and a cosine do not share a scale. Query time cannot invent an index ingest never stored.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Mixed enterprise text is hybrid.** A policy id plus a paraphrase, in one sentence, needs both a vector and a postings list under the same chunk id.
+- **Sparse-only when the job is the exact string.** SKUs, error codes, titles, citations. An embedding will not recover a token the model never treated as meaning.
+- **Dense-only when the golden set is paraphrase and nobody pastes identifiers.** Keep that run as the eval baseline even after you ship hybrid.
+- **Fuse by rank.** Reciprocal rank fusion is the default. Do not add a raw BM25 number to a cosine.
+- **Take a deep list from each leg, then filter, then rerank.** A top-5 from cosine alone drops the identifier that sparse had at rank 1.
+- **A hybrid flag on a vector-only index is dense search plus a second round trip.** The sparse leg is empty until you index the text.
+
+## What each strategy stores
+
+Same chunk. Two fields. Hybrid is not a third vector space.
+
+| | What you store | What a hit means | What it misses |
+| --- | --- | --- | --- |
+| **Dense** | One vector from embedding model `M`, in an ANN index | The question and the chunk point the same way | Exact ids, SKUs, error codes, names `M` never learned as meaning |
+| **Sparse, lexical** | Token postings (BM25) from the chunk text | A query token occurs in that chunk, rare tokens counting more | Wording the chunk never used ("reset my password" when the text says "forgot my login") |
+| **Sparse, learned** | Weighted vocabulary terms from a sparse model | The model kept the rare token and expanded a few related terms | A term the sparse model dropped. This is still not cosine |
+| **Hybrid** | The dense vector and the sparse terms, **same chunk id** | The chunk ranked well on either list, or on both | A fact that is in neither leg. Fusion cannot invent a missing posting or a missing vector |
+
+The vector is one storage model among others. [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood) places it next to tables, documents, and graphs. The postings list is the layout catalogs have used for decades. [Inverted-index search](/insights/music-search-inverted-index) is that layout on titles, artists, and lyrics. RAG uses the same idea on chunk text.
+
+Some embedders emit a dense vector and lexical weights in one forward pass. You still write two indexes. One pass is not one structure. Change the dense model, rebuild the vectors. Change the analyzer or the sparse model, rebuild the postings. Leave the other leg alone only when its contract did not change.
+
+## Dense search
+
+You embed the question with the same model `M` that embedded the chunks, then ask an approximate nearest-neighbour index for nearby vectors. Cosine, or inner product after the vectors were normalized, is the usual score. The neighbours are paraphrases: "how long do I have to pay" can land on "please pay within 5 business days" without those words overlapping much.
+
+That is the whole win, and the whole miss. `INV-4821` is a string the contrastive training never treated as a meaning. The vector for the invoice paragraph sits near other "overdue invoice" paragraphs. The identifier is noise in the embedding, so "near" does not mean "this invoice." A larger dense model is a better map of language. It is not a promise that a SKU becomes a direction.
+
+HNSW, IVF, product quantization, and DiskANN are how that vector leg avoids scoring every row. They are layouts of the same strategy. Picking HNSW does not add keyword recall. The vector-index explainer (coming soon) is that layout. This page only needs the contract: one model, one metric, one dimension, frozen at ingest.
+
+**Dense-only is honest** when you have measured it. A FAQ corpus, questions in the user's words, no ticket ids, no error codes, and a golden set where the right chunk is already in the dense top-k. It is also the baseline you keep after you add a second leg: if hybrid cannot beat dense on paraphrase questions, the embedder or the chunks are the problem, and fusion is hiding it.
+
+## Sparse search
+
+Lexical sparse is BM25 over an inverted index. Each token points at the chunks that contain it. The score rises when the token is in the chunk, rises less as the token repeats, rises more when the token is rare in the corpus, and is damped when the chunk is long. There is no fixed ceiling. A single rare identifier can dominate the query.
+
+That is why "where is INV-4821" is a sparse question. The posting list for that token is small. The invoice paragraph is on it. A dense neighbour search has no such list.
+
+Learned sparse (SPLADE-style models, and the sparse encoders shipped beside Elasticsearch and OpenSearch) still writes an inverted index. The difference is what gets a weight. The model can keep `INV-4821` and also expand "pay" toward terms the chunk actually uses. It is a second model, with its own version, vocabulary, and rebuild. It is not a slider on the BM25 analyzer you already have. Turn it on and you re-index the sparse leg.
+
+**Sparse-only is the product** when the user is trying to name a thing: a song title, a SKU, a statute section, a log line. [Inverted-index search](/insights/music-search-inverted-index) is that job at catalog scale. Adding a dense leg there helps "songs in this mood." It hurts if you let cosine outrank the exact title the user typed. For that corpus, sparse leads, and dense is an optional second query you fuse only when the question is not a name.
+
+Sparse misses the question that shares no rare token with the answer. "How long do I have to pay?" against "5 business days" is a dense hit and a weak BM25 hit. Stemming and synonyms close some of that gap. They do not turn an inverted index into a paraphrase map.
+
+## Why the scores cannot be added
+
+A cosine on a normalized text embedding sits in a bounded range, in practice often between 0 and 1. BM25 does not. On one query a rare token scores in the tens. On the next query every term is common and BM25 sits near 2. A weight you tuned on Monday ("add them with alpha 0.5") ranks a different corpus on Tuesday, because the two numbers were never in the same unit.
+
+Min-max scaling each list onto 0-1 looks like a fix. The min and the max are properties of **this** candidate set. Drop one high BM25 outlier and every other sparse score moves. The blend you liked on the demo query is a different blend on the next query.
+
+**Reciprocal rank fusion** ignores the raw score. For each list that contains the chunk, add `1 / (k + rank)`, with rank starting at 1 and `k` usually 60 (the constant from the original fusion work, and the default in stacks that expose RRF). A chunk missing from a list contributes nothing from that list. A chunk near the top of either list stays high. A chunk on both lists rises.
+
+Illustrative ranks for "How long do I have to pay INV-4821?". These are not measured scores. They show the arithmetic.
+
+| Chunk | Dense rank | Sparse rank | RRF (`k = 60`) |
+| --- | --- | --- | --- |
+| `INV-4821` is overdue. Pay within 5 business days. | 6 | 1 | `1/66 + 1/61` |
+| Payment terms are 5 business days. No invoice id. | 1 | not in the list | `1/61` |
+| `INV-9999` is overdue. | 3 | 12 | `1/63 + 1/72` |
+
+The right invoice ranks first. The other invoice, which dense liked more, ranks second. The generic payment policy, which dense ranked first, falls behind because the identifier leg never saw it. Dense top-5 never returns the right invoice at all: it was rank 6. Fusion only helps if each leg was asked for a **deep** list.
+
+Weighted fusion still exists, and some engines lead with it (a relative-score blend, an `alpha` between sparse and dense). Use it when you have a golden set and you will re-check the weight after the corpus shifts. Prefer RRF when you will not staff that tuning. Either way, the input to the blend is a rank or a per-query normalized score. It is not the number the ANN returned plus the number BM25 returned.
+
+## Hybrid search
+
+Ask both indexes. Merge on chunk id. Keep a shortlist, often 20-100, for filter and rerank. This is candidate generation. It is not the five passages the model will read.
+
+Practical shape:
+
+1. Dense top-n and sparse top-n, with n in the tens or low hundreds. Start at 50-100 per leg and measure. `n = 5` is how the identifier at sparse rank 1 dies inside a dense cutoff.
+2. Fuse with RRF (or a normalized blend you have actually tuned).
+3. Drop chunk ids the caller must not see. The filter uses metadata ingest stored. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). A deep list matters here too: a post-filter on a tiny `k` can leave you with nothing entitled, while the entitled chunk was rank 15.
+4. Rerank the survivors if the golden set says the right chunk is in the shortlist and the wrong chunk is at position 1. Rerank reads the question and the chunk together. It is too expensive to run on the corpus, and it cannot promote a chunk that never entered the shortlist.
+
+If ingest stored only vectors, step 1 has one list. You pay the latency of a second query and you are back to dense. "Enable hybrid" in the query API does not create postings. Go back to the chunk text and write them.
+
+If ingest stored text but the sparse analyzer stripped identifiers (a custom filter that drops tokens with digits, an aggressive synonym pass), the posting for `INV-4821` never existed. Hybrid will look configured and still miss the invoice. Check the terms you stored before you blame the fusion constant.
+
+## How to choose
+
+| The question you actually get | Run | Why |
+| --- | --- | --- |
+| "Can this FAQ answer at all?" | Dense, and keep the run | Baseline. If this fails, hybrid will not invent the chunk |
+| Names, SKUs, titles, section numbers | Sparse first | The token is the query. Cosine is optional and must not outrank the exact string |
+| Policy, runbooks, tickets, contracts | Hybrid | One sentence mixes a paraphrase and an id |
+| "Songs like this" on a catalog you already search by title | Sparse for the name, dense as a second leg you fuse | Two jobs. Do not collapse them into one score |
+| You only have vectors today | Dense, until you re-index text | A hybrid flag with an empty sparse leg changes nothing but latency |
+
+```mermaid
+flowchart TB
+  Q["What is in the question?"] --> Mix{"Identifiers and paraphrase"}
+  Mix -->|Exact token only| Sp["Sparse index"]
+  Mix -->|Paraphrase only| De["Dense index"]
+  Mix -->|Both in one sentence| Hy["Both indexes, one chunk id"]
+  Hy --> Fuse["Fuse ranks"]
+  Sp --> Fil["Filter, then pack or rerank"]
+  De --> Fil
+  Fuse --> Fil
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Mix gate
+  class Sp,De,Hy process
+  class Fuse shared
+  class Fil action
+```
+<br/>
+
+Hybrid still does not rewrite a vague question, expand a child hit into the parent section, or decide that the pack is bad enough to abstain. Those are later stages on the retrieval path (coming soon). Late-interaction models (ColBERT-style) are a different find architecture again: many vectors per chunk, scored together at query time. They are not a fusion mode you toggle on top of BM25.
+
+Judge the choice on one golden set, three runs: dense-only, sparse-only, hybrid. Promote hybrid when it recovers the identifier misses **and** does not lose the paraphrase hits dense already had. If it only wins by burying a good dense hit under a lexical false friend, the sparse list is too short, the analyzer is wrong, or you fused raw scores.
+
+## Key takeaways
+
+- **Pick the index for the miss.** Identifiers need postings. Paraphrase needs a vector. Mixed questions need both under one chunk id.
+- **Write the leg before you query it.** Hybrid at ask time cannot mint a BM25 posting or a vector ingest skipped.
+- **Fuse ranks, with `k = 60` as the starting constant.** Add raw BM25 to cosine and the larger unit wins by accident.
+- **Ask each leg for a deep list.** Top-5 is a cutoff, not a strategy. Filter and rerank run on the fused shortlist.
+- **Rebuild the leg whose contract changed.** A new embedder rebuilds vectors. A new analyzer or sparse model rebuilds postings.
+- **Keep dense-only in the eval set.** Hybrid has to beat it on your questions. A toggle is not a measurement.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Inverted Index Search](/insights/music-search-inverted-index) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood)
+:::

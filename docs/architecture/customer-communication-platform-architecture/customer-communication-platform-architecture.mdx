@@ -1,0 +1,621 @@
+---
+id: customer-communication-platform-architecture
+slug: /customer-communication-platform-architecture
+title: "Enterprise Customer Communication Platform: High-level architecture"
+description: "Services, APIs, store keys, and the request path for one notification front door, core brain, channel adapters, and Kafka-backed status by tracking id."
+pagination_prev: null
+pagination_next: null
+---
+
+import Details from '@theme/Details';
+
+# Enterprise Customer Communication Platform: High-level architecture
+
+![Solution path from producers through notification front door, core brain, channel adapters, and external providers to the customer](./customer-communication-platform-architecture.png)
+
+Standalone high-level architecture for one notification platform. Producers submit once. The platform stores the intent, resolves the recipient, renders the template, and submits per channel.
+
+The notification front door is the only writer of the producer-facing notification. The notification core brain is the only service that resolves a recipient and renders a template. A channel adapter submits to a provider. It does not choose the address or the content.
+
+## Problem statement
+
+Each channel is its own stack. Email, SMS, and push keep separate templates, contact copies, and status. A producer that must send both email and SMS integrates twice, and cannot answer "what happened to this notification?" with one id.
+
+The scarce resource is a reliable handoff from accept to provider. If the decision to send and the publish to Kafka are not one commit path, a crash drops the message or a retry double-sends. Future-dated sends become a second pipeline. A daytime backlog on one topic is FIFO, so an OTP accepted later waits behind marketing accepted first. Peak volume is not yet sized. The design must scale the front door, the core brain, and each adapter horizontally without losing an accepted row when Kafka is briefly down.
+
+## Assumptions
+
+Confirm each row with the business and the owning teams. The last column is what changes when the assumption is false.
+
+| # | Area | Assumption | If it does not hold |
+| --- | --- | --- | --- |
+| 1 | Producers | Product systems call REST. They are not rebuilt here. Customers do not call this API | A new producer channel needs its own client. A customer-facing send needs a different front door |
+| 2 | One intent | One request is one customer, one template, an optional channel list, an optional send time, and a tracking id | A batch file of many customers is a producer-side loop of this request, or a later bulk ingest |
+| 3 | Customer master | Recipient resolution, inside the core brain, owns addresses, device tokens, preferences, and suppression. The front door does not keep a copy | Without that part, the dispatcher has nowhere safe to resolve a recipient. Build that part first |
+| 4 | Templates | Producers send a template id and data. Template resolution renders the channel content and returns the version that was sent | A producer that must send a finished body skips template resolution. That path is an exception with its own audit |
+| 5 | Providers | Email, SMS, and push go through a bought provider. Providers are replaceable behind the adapter | An in-house send replaces the provider call. The adapter boundary stays |
+| 6 | Scheduled sends | A future send time is stored on the notification and published by release when due. The core brain does not run a second pipeline | A send window that depends on a business calendar lives in release's due query, not in each producer |
+| 7 | Volumes | Peak volume is not yet sized. The front door, the core brain, and each adapter scale horizontally. Kafka partitions hold the topics | A much higher peak needs more partitions and a load test before that producer is onboarded |
+| 8 | Hosting | Kubernetes, PostgreSQL, and Kafka in the required region, or the managed equivalents below | A different runtime still needs a transactional database with `SKIP LOCKED` and a log consumers can replay |
+| 9 | Delivery meaning | `SENT` means the provider accepted the message. A later receipt can move a channel to delivered or failed | Proof of opening needs a provider that supplies that event. The result topic can carry it |
+
+A send time in the past is accepted as immediate. A missing tracking id is generated and returned. A producer that already has one sends it.
+
+## Service diagram
+
+End-to-end flow with Kafka topics:
+
+![End-to-end notification flow: front door outbox and release publish notification.ready, core brain publishes notification.channel, adapters publish notification.result](./end-to-end-sequence.png)
+
+Read the picture from the producer down. Solid arrows are synchronous calls and database writes. Dotted arrows are Kafka. Steps 3a and 4a are the scheduled path. From step 5 both paths are the same.
+
+Service and store map:
+
+```mermaid
+flowchart LR
+    Prod["producers"] -->|"POST /v1/notifications"| FD["notification-front-door"]
+    Prod -->|"GET /v1/notifications/id"| FD
+    FD --> FDDB["front-door-db"]
+    FD -.->|"notification.ready"| Kafka["kafka"]
+    Kafka -->|"ready"| Brain["notification-core-brain"]
+    Brain --> Recip["recipient-resolution"]
+    Brain --> Tmpl["template-resolution"]
+    Brain --> BrainDB["dispatcher-db"]
+    Brain -.->|"notification.channel"| Kafka
+    Kafka -->|"channel"| Email["email-adapter"]
+    Kafka -->|"channel"| Sms["sms-adapter"]
+    Kafka -->|"channel"| Push["push-adapter"]
+    Email --> EmailP["email-provider"]
+    Sms --> SmsP["sms-provider"]
+    Push --> PushP["push-provider"]
+    Email -.->|"notification.result"| Kafka
+    Sms -.->|"notification.result"| Kafka
+    Push -.->|"notification.result"| Kafka
+    Kafka -->|"result"| Brain
+    Brain -->|"POST /internal/.../results"| FD
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Prod actor
+    class FD gate
+    class Brain,Recip,Tmpl,Email,Sms,Push process
+    class FDDB,BrainDB,Kafka runtime
+    class EmailP,SmsP,PushP action
+```
+<br/>
+
+| Step | What happens | Kind |
+| --- | --- | --- |
+| 1 | Producer calls the front door over REST with a tracking id. The call returns `202` | Synchronous |
+| 2 | Ingestion writes the notification and the outbox row in one transaction | Database |
+| 3 | Outbox claims immediate rows with `SKIP LOCKED` | Database |
+| 3a | Release claims rows whose send time has arrived, with `SKIP LOCKED` | Database |
+| 4 | Outbox puts `notification.ready` on Kafka | Kafka |
+| 4a | Release puts the same event on Kafka for a scheduled notification | Kafka |
+| 5 | Core dispatcher consumes `notification.ready` | Kafka |
+| 6 | Recipient resolution returns the addresses that may be used | Synchronous, inside the core brain |
+| 7 | Template resolution renders the content | Synchronous, inside the core brain |
+| 8 | Dispatcher writes one channel outbox row per channel, in one transaction | Database |
+| 9 | Dispatcher claims those rows with `SKIP LOCKED` | Database |
+| 10 | Dispatcher publishes one channel message | Kafka |
+| 11 | Channel adapter consumes the message for its channel | Kafka |
+| 12 | Adapter submits to the external provider | Synchronous |
+| 13 | Provider delivers to the customer | Provider |
+| 14 | Adapter publishes `notification.result` | Kafka |
+| 15 | Dispatcher consumes the result and calls the front door, which updates the source-of-truth row | Kafka, then synchronous |
+
+### Architecture principles
+
+1. Accept is a database commit. The notification and its outbox row are one transaction. Kafka being down does not lose an accepted notification.
+2. One claim per row. Publishers take work with `FOR UPDATE SKIP LOCKED`. A second instance cannot claim the same row.
+3. The core brain decides the message. It resolves the recipient and renders the template. Producers do not.
+4. One adapter per channel. The adapter speaks to the provider. It does not choose the template, the address, or a fallback channel.
+5. Each part owns its data. The front door database is the producer-facing source of truth. The dispatcher has its own database. Neither reads the other's tables.
+6. Consumers are idempotent. A repeated Kafka record for the same notification id and step does not cause a second provider submit.
+7. Scheduled joins the same path. Steps 3a and 4a only change who publishes `notification.ready`. Step 5 onward does not know which publisher wrote the event.
+8. Status is written by the front door. After step 15 the dispatcher calls the front door. The front door updates the row the producer reads.
+
+### Decisions
+
+| # | Decision | Alternative rejected | Reason |
+| --- | --- | --- | --- |
+| 1 | Commit the notification and the outbox in one transaction | Publish to Kafka inside the ingest request | A failed publish after a successful response loses the notification, or the producer times out on Kafka |
+| 2 | `SKIP LOCKED` as the claim | A single locked publisher, or a poller in each producer | More than one publisher can run, and a row is claimed once |
+| 3 | Release publishes onto the same topic | A separate scheduler and pipeline for future sends | Steps 5 onward would be built twice |
+| 4 | The core brain resolves and renders | Producers send a finished body and a raw address | Preferences, suppression, and the template version would differ in every producer |
+| 5 | One adapter per channel | One process that talks to every provider | A provider outage or a new channel would land in the same process as the others |
+| 6 | The front door database is the status producers read | Producers read the dispatcher database, or Kafka | One source of truth. The dispatcher can fail without hiding an already accepted notification |
+| 7 | Provider idempotency key is the channel message id | Rely on the provider to deduplicate the body | A retried submit must not deliver a second message |
+
+### Runtime and cloud mapping
+
+| Building block | Choice | Constraint |
+| --- | --- | --- |
+| Runtime | Kubernetes | A conformant distribution, in the required region. Front door, core brain, and each adapter scale on their own |
+| Notification store | PostgreSQL | `SKIP LOCKED` for the ingest outbox. One database for the front door. Highly available in the region |
+| Dispatcher store | PostgreSQL | A second database. Same claim pattern for the channel outbox. A failure here stops new dispatch. Already accepted notifications stay readable |
+| Event backbone | Apache Kafka | The three topics below. A broker loss does not roll back an accepted notification |
+| Producer ingress | REST | Returns `202` and the tracking id once the outbox row is committed |
+| Recipient resolution | Inside the core brain | Addresses, preferences, and suppression. Called only by the dispatcher |
+| Template resolution | Inside the core brain | Versioned renders. Called only by the dispatcher |
+| Channel providers | Contracted email, SMS, and push providers | Behind the adapter. Replaceable. Outside the platform |
+| Secrets | Enterprise secrets manager | Provider credentials and API client secrets. An adapter cannot read another channel's provider secret |
+| Observability | OpenTelemetry | One trace per tracking id. Traces, metrics, and logs leave each service |
+
+Managed equivalents keep the same services. Use them through the PostgreSQL wire protocol, the Kafka protocol, and OpenTelemetry. The outbox claim depends on `SKIP LOCKED`, which these PostgreSQL services provide.
+
+| Building block | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| Kubernetes | Amazon EKS | Azure Kubernetes Service | Google Kubernetes Engine |
+| PostgreSQL | Amazon Aurora PostgreSQL or RDS | Azure Database for PostgreSQL | Cloud SQL or AlloyDB |
+| Kafka | Amazon MSK | Event Hubs (Kafka endpoint) or Confluent Cloud | Managed Service for Apache Kafka |
+| Secrets | AWS Secrets Manager | Azure Key Vault | Secret Manager |
+| Observability | CloudWatch, or an OpenTelemetry backend | Azure Monitor | Cloud Monitoring |
+
+Recovery is restore the front door database and the dispatcher database, then let the outbox and release drain pending rows. Replay is idempotent.
+
+The front door is an internal API for product systems. It is not a public customer edge, so this design does not put a public CDN or a paid DDoS subscription in front of it.
+
+## Per-service role, APIs, and store keys
+
+### producers
+
+**Role.** Product systems. Submit a notification and read status by tracking id. They do not render content, resolve an address, or call a provider.
+
+**APIs.** None exposed. They call the notification front door.
+
+**Store keys.** None.
+
+### notification-front-door
+
+**Role.** Only writer of the producer-facing notification. Holds ingestion, outbox, and release. Authenticates the producer and deduplicates on tracking id. Does not resolve a recipient, render a template, or call a provider.
+
+The claim is `FOR UPDATE SKIP LOCKED` in one statement. A second instance of the outbox, or of release, cannot take the same row. Wait for the Kafka acknowledgement, then mark the row published. A crash before that mark publishes again. The core dispatcher ignores a repeated `notification.ready`.
+
+| Part | Build it to | It must not |
+| --- | --- | --- |
+| Ingestion | Authenticate the producer, validate the body, and commit the row plus the outbox | Resolve a recipient, render a template, or call a provider |
+| Outbox | Claim rows in `RECEIVED` with no future send time, publish, then mark the row published | Select a `SCHEDULED` row |
+| Release | Claim rows in `SCHEDULED` whose send time is due, then publish the same event | Run a second path through the core brain |
+| Status | Read the row for a tracking id the caller owns | Compute status by asking the core brain or a provider during the read |
+| Idempotency | Treat the tracking id as the key. Store it unique | Generate a second notification when the producer retries a timed-out call |
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/v1/notifications` | producers | `202` with `trackingId` and `RECEIVED` or `SCHEDULED`. Repeat tracking id returns `200` with current status and does not write a second outbox row |
+| `GET` | `/v1/notifications/{trackingId}` | producers | Status, `sendAt`, and one entry per channel once dispatched. The channel list is empty until the core brain has dispatched |
+| `POST` | `/internal/notifications/{trackingId}/results` | notification-core-brain | Applies channel, status, provider reference, and error to the row in one transaction. Producers cannot call this path. A status update does not insert another outbox row |
+
+<Details summary="POST /v1/notifications (fields)">
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `trackingId` | No | Producer key. Generated when omitted. Unique |
+| `customerId` | Yes | Who to resolve in step 6 |
+| `templateId` | Yes | What to render in step 7 |
+| `data` | Yes | Template values, not a finished body |
+| `channels` | No | Requested channels. Omit to follow preferences |
+| `sendAt` | No | Future UTC instant. Omit for immediate. A time in the past is immediate |
+
+</Details>
+
+If Kafka is down, the claim returns to pending and ingestion still commits. Status stays `RECEIVED` or `SCHEDULED`. When Kafka returns, the outbox and release drain their rows. The producer does not send the request again.
+
+**Store keys** (front-door PostgreSQL).
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `notification` | table | Tracking id, producer, customer, template, data, channels, send time, status | Insert on ingest; update on result. Writer is ingestion and the result update |
+| `outbox` | table | Pending publish for that notification | Insert with the notification in the same transaction. Outbox and release claim disjoint rows. Mark published after Kafka ack |
+
+### kafka
+
+**Role.** Event backbone between outbox, core brain, and adapters. Replay window, not system of record. Partition key is notification id so one notification's records stay ordered on that topic. Schemas are versioned and change in backward-compatible ways.
+
+`notification.ready` may carry a flag so a consumer can see that release published it. The dispatcher treats both flags the same. A failed status update retries from the result event. It does not submit to the provider again.
+
+**APIs.** None public. Topics only.
+
+| Topic | Producer | Main consumers | Key |
+| --- | --- | --- | --- |
+| `notification.ready` | Front-door outbox and release | Core dispatcher | Notification id |
+| `notification.channel` | Core brain outbox | Channel adapter for that channel | Notification id |
+| `notification.result` | Channel adapter | Core brain | Notification id |
+
+**Store keys.** Broker log only. Durable state stays in the two PostgreSQL databases and provider references.
+
+### notification-core-brain
+
+**Role.** Turns `notification.ready` into one channel message per channel, then applies the result. Three parts: core dispatcher, recipient resolution, and template resolution. Recipient resolution and template resolution live here. They are not a separate product, and producers do not call them.
+
+The dispatcher has its own database and its own outbox, so a channel dispatch commits even if Kafka is briefly down. It never writes front-door tables except by calling the front door result API. It does not submit to a provider.
+
+A second delivery of the same notification id is ignored once the dispatch row exists. A scheduled event uses steps 5 onward unchanged. If recipient resolution returns no usable address, the dispatcher fails the notification and does not render. If template resolution fails for one channel, that channel fails. Another channel that rendered is still dispatched.
+
+After the resolution retry budget, the dispatcher marks the notification failed and calls the front door. It does not leave the producer on `RECEIVED` after a permanent failure. The status call is retried until the front door accepts it. A retry of that call does not create a channel message.
+
+| Part | Build it to | It must not |
+| --- | --- | --- |
+| Core dispatcher | Create one dispatch row per notification id, write the channel outbox, publish, and apply results | Render in the producer, trust an address on the request, or call a provider |
+| Recipient resolution | Return allowed contacts, and the channels it refused, with a reason | Accept a notification, store a template, or call a provider |
+| Template resolution | Return the rendered subject and body, plus the template version | Choose the recipient, or send the message |
+| Channel outbox | One row per channel, claimed with `SKIP LOCKED` | Publish to Kafka inside the same transaction as the row, without an outbox |
+| Failure | Retry resolution. After the retry budget, mark the notification failed and call the front door | Leave the producer on `RECEIVED` after a permanent failure |
+
+**APIs.**
+
+| Method / call | Path or contract | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| Consume | `notification.ready` | kafka | Creates dispatch once per notification id |
+| Internal | recipient resolution (`customerId`, requested channels) | dispatcher | Allowed `{channel, destination}` plus refused `{channel, reason}` |
+| Internal | template resolution (`templateId`, channel, locale, data) | dispatcher | `templateVersion` plus rendered payload |
+| Publish | `notification.channel` | dispatcher via channel outbox | One message per remaining channel |
+| Consume | `notification.result` | kafka | Records channel outcome; calls front door |
+| Call | `POST /internal/notifications/{trackingId}/results` | dispatcher | Retried until the front door accepts. Does not create a channel message |
+
+Recipient resolution reasons are `suppressed`, `missing`, and `not-requested`. The destination is an email address, a phone number, or a device token. It is not returned to the producer. It travels only as far as the channel adapter. Recipient resolution is the customer master for contact. This platform does not keep a second copy to send from. A stale extract in a producer is not an input. The request's `customerId` is.
+
+Template resolution refuses an unknown template or a channel the template does not support. Email has a subject and a body. SMS and push have a body. `data` is the producer's values. The template defines which values are required. A missing required value is a failed render, not a blank message. Templates are approved before a producer can name them. The version on the response is what the dispatcher stores, so a later edit does not rewrite history.
+
+Partial success is normal. Two channels mean two outbox rows. One can be `SENT` while the other is still retrying. The front door is told `IN_PROGRESS` until every channel has a terminal result, then `SENT` or `FAILED`.
+
+**Store keys** (dispatcher PostgreSQL).
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `dispatch` | table | Notification id, tracking id, template version, resolve outcome | Insert once; ignore duplicate ready events |
+| `channel_message` | table | Channel message id, channel, destination, status, provider reference | Insert per channel; `id` is the provider idempotency key |
+| `outbox` | table | Pending `notification.channel` publishes | Claim with `SKIP LOCKED`; mark published after Kafka ack |
+
+Recipient contacts and approved templates stay in their own stores behind the resolution parts. They are not copied into the front door database.
+
+### email-adapter / sms-adapter / push-adapter
+
+**Role.** One adapter per channel. Adding a channel adds an adapter. It does not add a path through the core brain. Each consumes its own messages, submits to its provider, and publishes the result. It does not choose the address, render the template, fall back to another channel, or call the front door.
+
+A second delivery of the same channel message id does not submit again if the first submit was acknowledged. If the adapter crashes after the provider accepts and before it publishes `notification.result`, it submits again with the same idempotency key and then publishes the result.
+
+Each adapter scales on the lag of its own consumer group. An email incident does not stop the SMS adapter. Provider credentials are per adapter and come from the secrets manager.
+
+| Adapter | Submits | `SENT` means | Later receipt |
+| --- | --- | --- | --- |
+| Email | Rendered subject and body | The provider accepted the message | A bounce is a further `FAILED` result |
+| SMS | Rendered body | The provider accepted the message | A delivery report can update the result. No fallback to email |
+| Push | Rendered body, for the device token | The provider accepted the message | A rejected token is `FAILED`. It is not dropped |
+
+**APIs.** None public. Consume `notification.channel` for that channel. Publish `notification.result`.
+
+| Field on result | Meaning |
+| --- | --- |
+| `notificationId` | The notification |
+| `channelMessageId` | The idempotency key |
+| `channel` | `email`, `sms`, or `push` |
+| `status` | `SENT` or `FAILED` |
+| `providerReference` | Provider id when returned. Not a second tracking id for the producer |
+| `error` | Present when `FAILED` |
+
+The dispatcher consumes this event and tells the front door. That is the only writer path for status.
+
+Some providers report delivery or bounce after accept. That report re-enters through the same adapter, which publishes another `notification.result`. The dispatcher applies it when it is newer than the accept. A receipt is not a new submit.
+
+**Store keys.** None owned.
+
+### notification external channel providers
+
+**Role.** Bought email, SMS, and push services. Accept the rendered payload and deliver to the customer. Reached only from their adapter. They do not see the producer, the front door, or the core brain.
+
+| Provider | Accepts | Deliver means | Receipt |
+| --- | --- | --- | --- |
+| Email | A rendered subject and body, to one address | The provider accepted the message for delivery | A later bounce can return `FAILED` |
+| SMS | A rendered body, to one phone number | The provider accepted the message | A later delivery report can update the result |
+| Push | A rendered body, to one device token | The provider accepted the message | A token rejection is a `FAILED` result |
+
+| Rule | What it means |
+| --- | --- |
+| Replaceable | Swapping an email provider changes that adapter's client. It does not change the dispatcher, the front door, or the other adapters |
+| Credentials | Each provider's credentials live in the secrets manager for that adapter |
+| No fan-out | A provider is not asked to try another channel when its channel fails |
+| No content choice | The provider receives the rendered payload. It does not look up the customer or the template |
+
+**APIs.** Provider-specific submit behind the adapter. The adapter sends the channel message id as the idempotency key. A repeated submit with the same key is the same send. Delivery to the customer is the provider's work. This platform's job ends at accept, plus any receipt the provider later returns through the same adapter.
+
+**Store keys.** None in this platform.
+
+### Security
+
+| Control | Design |
+| --- | --- |
+| Producer identity | Each producer authenticates. Customers have no credential on this API |
+| Authorisation | A producer may submit and read the tracking ids it owns |
+| Recipient | Recipient resolution applies preferences and suppression. The dispatcher sends only to an address that part returned |
+| Content | Templates are approved in template resolution. The render stores the version on the dispatcher row |
+| Data | TLS in transit. Encryption at rest. The channel message carries the rendered destination only as far as the adapter |
+| Provider | Credentials live in a secrets manager. An adapter cannot read another channel's provider secret |
+| Audit | The request, the caller, the template version, the channel results, and the provider reference are kept with the tracking id |
+
+### Priority lanes
+
+The single path above is the default. This split is adopted on top of it when a daytime backlog must not hold an OTP or a fraud alert behind marketing. High and bulk stay separate through to the provider. The other contracts stay as written until this split is turned on.
+
+| Lane | What it carries | What it is for |
+| --- | --- | --- |
+| `high` | OTP, fraud, card block, auth, alerts | A time-sensitive message that must leave while a campaign is in progress |
+| `bulk` | Marketing, statements, servicing, consent, and the daytime backlog | Volume that can wait minutes |
+
+Producers do not send `lane`. Ingestion derives it once from `classification` and stores it on the notification and the outbox row. Later steps read `lane`. They do not derive it again.
+
+| Classification | Lane |
+| --- | --- |
+| `FRAUD`, `OTP`, `CARD_BLOCK`, `AUTH`, `ALERT` | `high` |
+| `MARKETING`, `STATEMENT`, `SERVICING`, `CONSENT` | `bulk` |
+| Missing, or any other value | `bulk` |
+
+A missing classification is bulk. Unknown traffic does not enter the high lane. A producer may send a high classification only when that producer and that template are on the high allow-list. Anything else is stored as bulk.
+
+1. Ingestion writes the notification, the outbox row, and `lane` in one transaction.
+2. The outbox claims immediate rows with `SKIP LOCKED`, one claim for `high` and one claim for `bulk`. Release does the same when a send time falls due. A due bulk row stays on the bulk lane.
+3. The claim publishes `notification.ready.high` or `notification.ready.bulk`. Partition by notification id inside the lane.
+4. The dispatcher consumes the lane it is assigned, calls recipient resolution and template resolution, and publishes `notification.channel.<channel>.high` or `notification.channel.<channel>.bulk`.
+5. The adapter for that channel and lane submits to the provider.
+6. The result returns on `notification.result.high` or `notification.result.bulk`, and the dispatcher updates the front door.
+
+High and bulk are not ordered against each other. A bulk message accepted earlier can leave after a high message accepted later. That reordering is the point of the lane.
+
+A lane only works if it survives to the provider. If the two streams share a queue, a thread pool, or a rate limit at any hop, the high message waits behind bulk.
+
+| Hop | High | Bulk |
+| --- | --- | --- |
+| Ingestion | Reserved share of front-door capacity | Capped so a campaign cannot take every connection |
+| Outbox and release | Own claim, own publisher, `notification.ready.high` | Own claim, capped, `notification.ready.bulk` |
+| Core dispatcher | Own consumer, always running. Own concurrency limit on recipient and template resolution | Own consumer, capped. Does not borrow the high consumer's threads |
+| SMS and push adapters | Own deployment and consumer group | Own deployment and consumer group. Bulk cannot use the high pods' threads or CPU |
+| Email adapter | Same deployment as bulk for that channel. That process drains high before it takes bulk | Same deployment |
+| Provider | Reserved rate, or its own sender id or sub-account | The remaining rate, or its own sender id or sub-account |
+
+The provider split is required for every channel, including email. A high email submitted through the bulk sender's rate limit waits at the provider. Example quota, to be set in the provider contract: 200 messages a second reserved for high, 50 a second for bulk. Separate sender ids or sub-accounts are the alternative when the provider will not share one account fairly.
+
+The producer still reads status by tracking id. High and bulk use the same status values. The tracking id is still the idempotency key. The channel message id is still the key the adapter sends to the provider. Lanes change who goes first. They do not add capacity. The provider quota is the ceiling. A high lane with no reserved provider rate is the shared queue again, one hop later.
+
+Rollout order: topics and provider quotas, then ingestion stores `lane`, then outbox and release publish to the lane topic, then the dispatcher consumes and publishes per lane, then adapters (separate SMS and push deployments, email draining high first), then observability per lane. A high outbox older than its target is the alert. Bulk lag is not that alert.
+
+## Swim lanes per interaction
+
+### Status and where a caller waits
+
+| Status | Meaning |
+| --- | --- |
+| `RECEIVED` | Committed. The outbox has not finished |
+| `SCHEDULED` | Committed with a future send time. Waiting for release |
+| `IN_PROGRESS` | The core brain has taken it, or a channel has been handed to an adapter |
+| `SENT` | Every requested channel was accepted by its provider |
+| `FAILED` | A channel failed and will not be retried, or the recipient or template could not be resolved |
+
+A notification with two channels stays `IN_PROGRESS` until each channel has a result. One failed channel and one sent channel is `FAILED`, and the status body shows both channel results.
+
+| Caller | Waits until | Does not wait for |
+| --- | --- | --- |
+| A producer ingesting | The notification and the outbox row are committed | Kafka, the core brain, or the provider |
+| A producer reading status | The current row | A provider call made during the read |
+| The outbox, inside the front door | The row is claimed and the Kafka ack is back, then the row is marked published | The core dispatcher |
+| The dispatcher on steps 6 and 7 | Recipient resolution and template resolution respond | The provider |
+| The channel adapter | The provider accepts or rejects the submit | The customer opening the message |
+
+| Step | If it does not answer | What the producer sees |
+| --- | --- | --- |
+| Ingest, before commit | The call fails. Nothing is stored | The producer retries with the same tracking id |
+| Ingest, after commit, before the response | The row exists | The retry returns the original notification |
+| The outbox cannot reach Kafka | The row stays claimed, then returns to pending | `RECEIVED`. Nothing is lost |
+| Recipient or template resolution | The dispatcher retries, then fails the notification | `FAILED`, with the reason |
+| Provider | The adapter retries with backoff, then publishes a failed result | `IN_PROGRESS`, then `FAILED` or `SENT` |
+| Status call from the core brain | The core brain retries. The result event remains the record | Status catches up. The provider is not called again |
+
+A claim that crashes after the Kafka ack and before the row is marked published will publish again. Consumers ignore a duplicate `notification.ready` for a notification they have already taken.
+
+### Ingest immediate notification
+
+```mermaid
+sequenceDiagram
+    participant P as producers
+    participant FD as notification-front-door
+    participant DB as front-door-db
+    participant OB as outbox
+    participant K as kafka
+    participant B as notification-core-brain
+    participant R as recipient-resolution
+    participant T as template-resolution
+    participant BDB as dispatcher-db
+    participant A as channel-adapter
+    participant X as external-provider
+
+    P->>FD: POST /v1/notifications
+    FD->>DB: insert notification + outbox
+    FD-->>P: 202 trackingId RECEIVED
+    OB->>DB: SKIP LOCKED claim
+    OB->>K: notification.ready
+    K->>B: consume ready
+    B->>R: resolve customerId
+    B->>T: render template
+    B->>BDB: dispatch + channel outbox
+    B->>K: notification.channel
+    K->>A: consume channel
+    A->>X: submit (channelMessageId)
+    X-->>A: accept
+    A->>K: notification.result
+    K->>B: consume result
+    B->>FD: POST /internal/.../results
+    FD->>DB: update status
+```
+<br/>
+
+1. **Accept.** Producer calls `POST /v1/notifications`. Front door authenticates, validates, and commits notification plus outbox in one transaction. Client sees `202` and `RECEIVED`. Skip this and nothing is durable.
+2. **Publish ready.** Outbox claims the immediate row with `SKIP LOCKED`, publishes `notification.ready`, then marks published. Kafka down leaves the row pending. Status stays `RECEIVED`.
+3. **Resolve and render.** Core dispatcher consumes ready once, asks recipient and template resolution, writes dispatch and channel outbox rows. No usable address fails the notification without a render and without a provider call. A template failure on one channel fails that channel. A channel that rendered is still dispatched.
+4. **Channel submit.** Adapter consumes `notification.channel`, submits with channel message id as idempotency key, publishes `notification.result`. A second delivery does not submit again when the first submit was acknowledged. A crash after provider accept and before the result publishes submits again with the same key, then publishes the result.
+5. **Status write.** Dispatcher calls the front door result API and retries until the front door accepts. That retry does not create a channel message. Client sees `IN_PROGRESS`, then `SENT` or `FAILED`.
+
+### Repeat of the same tracking id
+
+```mermaid
+sequenceDiagram
+    participant P as producers
+    participant FD as notification-front-door
+    participant DB as front-door-db
+
+    P->>FD: POST /v1/notifications same trackingId
+    FD->>DB: read existing notification
+    FD-->>P: 200 current status
+    Note over FD: no second notification and no second outbox row
+```
+<br/>
+
+1. **Retry after commit.** The producer timed out after the row was stored, or it retried on purpose. Front door finds the tracking id and returns `200` with the current status.
+2. **No second write.** Ingestion does not insert another notification or another outbox row. A producer that mints a new tracking id on retry still creates a second send.
+
+### Read status by tracking id
+
+```mermaid
+sequenceDiagram
+    participant P as producers
+    participant FD as notification-front-door
+    participant DB as front-door-db
+
+    P->>FD: GET /v1/notifications/trackingId
+    FD->>DB: read notification row
+    FD-->>P: status sendAt channel results
+```
+<br/>
+
+1. **Read.** Producer calls `GET /v1/notifications/{trackingId}` for an id it owns. Front door reads its row only. It does not call the core brain or a provider during the read.
+2. **Channel list.** Channel entries are empty until the core brain has dispatched. After results land, each channel shows status, provider reference, and last error.
+
+### Scheduled send via release
+
+```mermaid
+sequenceDiagram
+    participant P as producers
+    participant FD as notification-front-door
+    participant DB as front-door-db
+    participant Rel as release
+    participant K as kafka
+    participant B as notification-core-brain
+
+    P->>FD: POST /v1/notifications sendAt
+    FD->>DB: insert SCHEDULED + outbox
+    FD-->>P: 202 SCHEDULED
+    Rel->>DB: SKIP LOCKED due rows
+    Rel->>K: notification.ready
+    K->>B: same path as immediate
+```
+<br/>
+
+1. **Accept scheduled.** Ingest stores `sendAt` in UTC and returns `SCHEDULED`. Outbox must not claim that row while it is future-dated. A send time in the past is stored as immediate.
+2. **Release publish.** Release claims due rows with `SKIP LOCKED` and publishes the same `notification.ready` event. From the core brain onward the path matches immediate sends.
+3. **Flag only.** The ready event may carry a release flag for observability. The dispatcher treats both publishers the same.
+
+### No usable address
+
+```mermaid
+sequenceDiagram
+    participant K as kafka
+    participant B as notification-core-brain
+    participant R as recipient-resolution
+    participant FD as notification-front-door
+
+    K->>B: notification.ready
+    B->>R: resolve customerId
+    R-->>B: no usable address
+    B->>FD: POST /internal/.../results FAILED
+    Note over B: do not render and do not publish a channel message
+```
+<br/>
+
+1. **Resolve.** Dispatcher consumes `notification.ready` and asks recipient resolution.
+2. **Fail closed.** No usable address fails the notification. The dispatcher does not call template resolution and does not publish `notification.channel`.
+3. **Status.** Dispatcher calls the front door with `FAILED` and the reason. The row moves from `RECEIVED` to `FAILED`.
+
+### Provider result and partial channel failure
+
+```mermaid
+sequenceDiagram
+    participant A as channel-adapter
+    participant X as external-provider
+    participant K as kafka
+    participant B as notification-core-brain
+    participant FD as notification-front-door
+
+    A->>X: submit
+    X-->>A: fail or accept
+    A->>K: notification.result
+    K->>B: consume result
+    B->>FD: POST /internal/.../results
+    Note over FD: IN_PROGRESS until every channel terminates
+```
+<br/>
+
+1. **Per-channel result.** Each adapter publishes its own result. One channel can be `SENT` while another retries.
+2. **Aggregate status.** Front door stays `IN_PROGRESS` until every requested channel has a terminal result, then `SENT` (all accepted) or `FAILED` (any terminal failure). The status body shows both channel outcomes.
+3. **Receipts.** A later bounce or delivery report re-enters through the same adapter as another `notification.result`. The dispatcher applies it when it is newer than the accept. It is not a new submit.
+
+## Failure points
+
+What melts the protected path is unbounded producer traffic into a shared claim, a publish that is not tied to the accept commit, or a consumer that treats a replay as a new send. Load, outbox age, release lag, and shed live in these tables too.
+
+### Kill the protected path
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Publish Kafka inside the ingest request | Producer times out or accepts without a durable outbox | Commit notification and outbox first; return `202`; outbox publishes after | Outbox age grows if Kafka stays down. Accept and status continue. New publishes wait |
+| Uncapped campaign RPS on one shared queue | OTP and fraud sit behind marketing | Priority lanes (`high` / `bulk`) with separate claims, topics, and a reserved provider rate. Single path until that split is adopted | Lane split must survive every hop or high waits again. Lanes do not add provider capacity |
+| One giant consumer for all channels | Email incident stalls SMS | One adapter deployment per channel, scaled on that consumer group's lag | Provider rate limits still bound each channel |
+| Status computed by calling providers on read | Status RPS becomes provider RPS | Front door reads its row only | Stale status until the result update catches up |
+| Recipient resolution down | New dispatch stops | Accept, status reads, and messages already at the provider continue. Dispatcher retries, then fails the notification | Producer stays `RECEIVED` until the fail call lands |
+| One channel provider down | That channel stops | Other channels and ingest continue. Adapter retries with backoff, then publishes `FAILED` | The failed channel is visible on the status body |
+| The region cannot commit | New accepts stop | Restore both PostgreSQL databases, then drain pending outbox and release rows. Replay is idempotent | Nothing is accepted in a region that cannot commit |
+| One API instance dies | That pod | Load balancer drains it | Other instances keep accept and status |
+
+### Freeze the scarce pool
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Outbox claim without `SKIP LOCKED` | Double publish or a single locked publisher | `FOR UPDATE SKIP LOCKED` in one statement; mark published after Kafka ack | Crash after ack before mark republishes. Consumers must ignore a duplicate ready event |
+| Shared thread pool between high and bulk | High lane waits on bulk backlog | Separate consumers and concurrency limits per lane. SMS and push use separate deployments. Email drains high before bulk | A misconfigured allow-list still stores high traffic as bulk |
+| Provider shared rate for high and bulk | High email waits behind the bulk sender quota | Reserved provider rate, or separate sender ids or sub-accounts, on every channel including email | The contract must reserve the high share. Example to set with the provider: 200 per second high, 50 per second bulk |
+| Shared claim for immediate and scheduled | A future row publishes early, or a due row waits behind immediate backlog | Outbox selects `RECEIVED` with no future send time. Release selects `SCHEDULED` rows that are due. A row is in only one set | A send time in the past is immediate, so it joins the outbox set |
+
+### Desync two planes
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Front door and dispatcher share tables | Dispatcher outage hides accepted notifications | Separate PostgreSQL databases. Status only on the front door | Result API retries until the front door accepts. The provider is not called again |
+| Producer-held address or finished body | Preferences and template version diverge per product | Recipient and template resolution only inside the core brain. Destination is not returned to the producer | A finished-body exception needs its own audit |
+| Kafka as system of record | Replay without durable rows invents state | Topics are a replay window. Rows and provider references are the record. Schemas change in a backward-compatible way | A failed status update retries from the result event, never re-submits |
+| Later template edit rewrites history | A sent message no longer matches the version that rendered | Dispatcher stores `templateVersion` from the render response | An unapproved template id is refused. A missing required value fails the render |
+| Receipt older than accept overwrites `SENT` | Status moves backward | Dispatcher applies a receipt only when it is newer than the accept | A provider that omits ordering still needs the adapter to send one result stream |
+
+### Fairness
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Retry after timeout creates a second notification | Customer gets two messages | Tracking id unique. Repeat returns `200` and the original row. No second outbox row | A producer that mints a new tracking id on retry still doubles |
+| Duplicate channel event double-sends | Two provider submits | Channel message id is the provider idempotency key. Ignore a duplicate ready event once the dispatch row exists. A second delivery does not submit again after the first ack | A provider that ignores the key still double-delivers. A crash after accept and before the result submits again with the same key |
+| Dispatcher invents an address when resolution is empty | A suppressed customer is contacted | No usable address fails the notification. No render. No provider call | Wrong data in recipient resolution still sends to a bad address |
+| Partial channel success hidden as overall success | Producer thinks all channels sent | Aggregate `FAILED` if any channel fails. Body shows both. SMS does not fall back to email. A rejected push token is `FAILED`, not dropped | Producer must read per-channel results |
+| Unknown classification enters the high lane | Marketing consumes the reserved rate | Missing or unknown classification is bulk. High requires the producer and the template on the allow-list | A producer allowed for one template can still mis-label another until the allow-list is per template |
+
+### Clocks
+
+| Clock | Owner | If the loop dies |
+| --- | --- | --- |
+| Ingest outbox age | Front door outbox | Alert when the oldest pending row is older than 30 seconds. Accepted notifications are waiting on publish |
+| Release lag | Release | Alert when a due row is still unpublished more than 2 minutes past its send time |
+| Provider error window | Channel adapter | Alert when provider errors stay above target for 10 minutes |
+| `FAILED` share | Front door status | Alert when `FAILED` rises against accepted volume |
+| Lane outbox age | Per-lane outbox, once the split is on | A high outbox older than its target is the alert. Bulk lag is not that alert |
+
+Ingest error rate or latency above target, and recipient or template errors above target, page on the same trace. The tracking id is on every OpenTelemetry span.

@@ -23,6 +23,8 @@ Two-phase workflow. **Phase 1 proposes only — no files created.** Phase 2 runs
 
 **Companion skills:** `@remove-draft` to publish and add inbound links from **other insights** after the article is ready. Never add links from G.A.I.N, blueprints, or playbooks. `@high-level-architecture` writes an unlisted companion under `docs/architecture/` (APIs, store keys, swim lanes) for a System Design insight. Do not put that packet in the essay.
 
+**Deep dives:** a component-by-component walkthrough (what each part is, what happens behind the scenes, the call that matters) is `@write-deep-dive`. Do not classify it as an explainer or write it with this skill.
+
 ## Invoke
 
 - **`@write-insight`** — attach this skill, then describe the topic or paste a brief

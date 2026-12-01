@@ -1,0 +1,227 @@
+---
+slug: embedding-models-for-rag
+title: "Embedding Models for RAG: Choose the Map, Then Freeze It"
+description: "An embedding model maps text to one vector so RAG can find. Hosted and open models differ in window, dimensions, prefixes, and residency. Pick on your corpus, then freeze model, dim, metric, and tokenizer as one key."
+image: ./embedding-models-for-rag.png
+tags:
+  - ai-intelligence
+  - arch
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-07
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![An embedding model cube feeding a vector index, with cards for context window, dimensions, hosted versus open weights, and a re-embed warning](./embedding-models-for-rag.png)
+
+# Embedding Models for RAG: Choose the Map, Then Freeze It
+
+Teams pick a chat model in week one and an embedding model from a dropdown in week two. The dropdown is the map the whole index lives on. Window, dimension, metric, prefixes, and tokenizer are not vendor trivia. They decide what a chunk is allowed to be, how large the index is, and whether next quarter's model swap silently ranks the wrong neighbours.
+
+A companion primer (coming soon) already owns **what an embedding model is**: a frozen encoder, one vector per input, compare not generate. This is a **decision guide** for **which map to buy**, how it is used in RAG, and what the 2026 market actually offers. Specs below are a snapshot for November 2026. Re-read the vendor card before you pin a production key. [RAG Is Not a Database](/insights/rag-is-not-a-database) is still the pipeline around the map.
+
+:::tip[THE CLAIM]
+**Choose the embedding model as an index contract, not as a benchmark trophy.** The job is place this corpus and this question in one space. Context window, dimensions, prefixes, metric, and residency are the contract. MTEB is not your corpus. Freeze the key. Swap means re-embed everything.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **This model finds. The chat model writes.** Wrong neighbours plus a stronger LLM is a more fluent wrong cite.
+- **The embedder's context window is not the LLM's window.** 128k on Cohere does not mean "stop chunking." One vector still compresses the whole string.
+- **Pin one key:** model id, dimension (including Matryoshka shorten), metric, pooling, prefixes, tokenizer. Ingest and query must match.
+- **Hosted vs open is a residency and ops choice**, then a quality choice. Eval on *your* paraphrases and ids.
+- **Long window, multilingual, code, and multimodal are different jobs.** Do not buy 128k for a 400-token handbook chunk.
+- **Re-embed on any key change.** There is no cheap upgrade path between spaces.
+
+## What it is, and what it does
+
+Three objects get called "embeddings." Only the middle row is this page.
+
+| Object | Output | Job |
+| --- | --- | --- |
+| **Token table inside a chat model** | A *sequence* of vectors, one per token | Generation. [Before Training an LLM](/insights/before-training-an-llm) |
+| **Embedding model** | **One** dense vector per string (sometimes image or audio) | Compare: search, RAG find, cluster, dedup, cheap labels |
+| **Chat / completion model** | Next tokens | Write the answer from a pack |
+
+Forward pass: tokenize with **this** model's tokenizer, encode, pool to one point, usually L2-normalize. Nearby points were trained as similar. That is the whole product. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is a different machine.
+
+A cosine-vs-IP-vs-L2 guide is coming soon. Default for these models: **L2-normalize, then cosine or inner product rank the same.**
+
+## How RAG uses it
+
+Two clocks, one `M`.
+
+```mermaid
+flowchart LR
+  Chunk["Chunk text"] --> EmbI["Embed with M"]
+  EmbI --> Idx["Index"]
+  Q["Question"] --> EmbQ["Embed with the same M"]
+  EmbQ --> Find["ANN + BM25"]
+  Idx --> Find
+  Find --> Pack["Filter, rerank, pack"]
+  Pack --> LLM["Generate"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Chunk,Q actor
+  class EmbI,EmbQ,Find process
+  class Idx shared
+  class Pack,LLM action
+```
+<br/>
+
+| Use | What `M` does | What `M` does not do |
+| --- | --- | --- |
+| **RAG candidate fetch** | Puts question and chunks in one space | ACL, rerank, pack, abstain. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) |
+| **Semantic search** | Paraphrase match | Exact ids. Keep BM25 in hybrid |
+| **Clustering / dedup** | Distance as a grouping signal | Names the cluster |
+| **Cheap routing / labels** | Nearest prototype | Open-ended classification. Embedding-classifier companion is coming soon |
+
+If ingest used `M` at 1024-d cosine with a query prefix, query must do the same. Mix prefixes (E5, Nomic, Voyage `input_type`, Jina `task`, Cohere search vs document) and neighbours rotate.
+
+## What "context window" means here
+
+People hear 128k and stop chunking. That is the wrong read.
+
+| Window | Belongs to | If you overflow |
+| --- | --- | --- |
+| **Embedding input limit** | Model `M` | Truncate (silent if the API defaults to it) or error. The vector is then a prefix, not the chunk you stored |
+| **LLM context window** | The generator | How much *pack* you can offer. Retrieval does not enlarge it |
+
+A 32k embedder can encode a long passage. Pooling still collapses it to **one** point. Mixed topics in that point retrieve as a blur. Chunking strategies (coming soon) still apply. Use a long window for: late chunking, contextual prefixes, unsplit tickets, or rare "whole policy" vectors, not as a substitute for headings.
+
+Also count **prefixes and instructions** against the limit. Voyage `document:` / `query:`, E5 `passage:` / `query:`, and instruction-tuned models all spend tokens before the chunk.
+
+## The market snapshot (November 2026)
+
+Vendor cards move. Treat this as a shortlist, not a procurement appendix. Always confirm max tokens, default dim, and shorten options on the current card.
+
+### Hosted APIs
+
+| Model | Window (tokens) | Default dim (shorten) | Worth knowing |
+| --- | --- | --- | --- |
+| **OpenAI `text-embedding-3-small`** | 8,191 | 1,536 (API `dimensions`) | Cheap English-heavy default. Matryoshka shorten. Normalized for cosine |
+| **OpenAI `text-embedding-3-large`** | 8,191 | 3,072 (API `dimensions`) | Higher recall, 6x the small model's token price class. Shorten to 256-1024 if the store caps dim |
+| **OpenAI `text-embedding-ada-002`** | 8,191 | 1,536 (fixed) | Legacy. Do not start here |
+| **Cohere `embed-v4.0` / `embed-v5.0-*`** | 128k | 1,536 or 2,048 (256-2048 Matryoshka) | Text, images, mixed PDF pages. v3 English/multilingual is still **512 tokens**. Do not confuse the families |
+| **Voyage `voyage-4` / `4-lite` / `4-large`** | 32k | 1,024 (256, 512, 2048) | One space across the 4-series. Use `input_type` query vs document |
+| **Voyage `voyage-code-4`** | 32k | 1,024 (shorten) | Code retrieval, not a handbook embedder |
+| **Voyage `voyage-law-2` / `voyage-finance-2`** | 16k / 32k | 1,024 | Domain maps. Eval before you replace a general model |
+| **Google `gemini-embedding-2`** | 8,192 | 3,072 (128-3072; 768 / 1536 / 3072 recommended) | Multimodal (text, image, audio, video, PDF). `gemini-embedding-001` is **2,048** tokens, text-only |
+| **Amazon Titan `amazon.titan-embed-text-v2:0`** | 8,192 | 1,024 (512, 256) | Bedrock residency. AWS still tells you to segment for retrieval, not dump 8k blobs |
+| **Mistral `mistral-embed`** | 8k | 1,024 | Simple hosted 1024-d map. Check EU residency if that is the reason you picked Mistral |
+
+Cohere v3 at 512 tokens is the classic production foot-gun: a 800-token chunk is silently truncated or rejected depending on the client. If you inherited `embed-english-v3.0`, the window is the first thing to audit.
+
+### Open weights (self-host or via a gateway)
+
+| Model | Window | Default dim | Worth knowing |
+| --- | --- | --- | --- |
+| **BGE-M3** | 8,192 | 1,024 | Dense + sparse + multi-vector from one checkpoint. Strong multilingual hybrid story. MIT |
+| **Qwen3-Embedding 0.6B / 4B / 8B** | 32k | 1,024 / 2,560 / 4,096 (Matryoshka) | Instruction-aware. Apache 2.0. Size is an ops choice, not a quality slogan |
+| **Nomic `nomic-embed-text-v1.5`** | 8,192 | 768 (down to 64) | Task prefixes required. Small enough for CPU |
+| **Jina v3** | 8k | 1,024 (32-1024) | `task` prefixes; late chunking on the API. CC-BY-NC if you self-host |
+| **Jina v4** | 32k | 2,048 (128-2048) | Multimodal. Check the license before you vendor it into a product |
+| **E5 / GTE family** | often **512** on the classic checkpoints; newer GTE/Qwen-class 8k-32k | 384-1024 typical | `query:` / `passage:` prefixes on E5. A 512-window E5 is still in many notebooks. Read the card |
+| **EmbeddingGemma-300M** | 2,048 | 768 (Matryoshka) | Edge / CPU. Not a long-document RAG map |
+
+MiniLM-class 256-token, 384-d models are demo toys. They still show up in tutorials. Do not ship them against policy handbooks.
+
+<Details summary="How to read a vendor card in five fields">
+
+```text
+1. max_input_tokens     # embedder window, not the LLM
+2. output_dim           # default and legal shorten list
+3. metric + normalize   # cosine vs IP; do they L2-norm for you?
+4. prefixes / input_type / task
+5. residency, license, truncation default (silent clip vs error)
+```
+
+If truncation defaults to on, an oversize chunk becomes a different string than the one you pack. Log it.
+
+</Details>
+
+## Other details that decide the choice
+
+**Matryoshka / shorten.** OpenAI, Cohere v4+, Voyage 4, Gemini, Titan v2, Qwen3, Nomic, Jina let you store fewer dimensions. You must shorten **the same way at ingest and query**. Naive slice-then-forget-to-renormalize breaks cosine.
+
+**Asymmetric query vs document.** Dual encoders trained for retrieval want a query prefix on the question and a passage prefix on the chunk. Voyage `input_type`, E5 prefixes, Jina `retrieval.query` / `retrieval.passage`, some instruction embedders. Symmetric "just embed the string" models (many OpenAI calls) do not.
+
+**Multilingual.** English-only cards (old Cohere English v3, some MiniLM) collapse other languages toward a centroid. BGE-M3, Cohere v4+, Voyage 4, Qwen3, Gemini are the usual shortlist. Eval on *your* languages, including code-mix.
+
+**Code and tables.** Use a code embedder (`voyage-code-4`, Jina code) for repos. Tables still want row-as-chunk or structured retrieve; a 32k window will not make a shredded grid retrievable.
+
+**Multimodal.** Cohere v4/v5, Gemini embedding 2, Jina v4 put images (and sometimes PDF pages) in the same space as text. That is a different ingest pipeline, not a bigger text window.
+
+**Residency and license.** Titan and Azure-hosted OpenAI for boundary. Open weights for air-gap, with a license check (Jina NC vs BGE MIT vs Qwen Apache). [LLM hosting](/insights/model-hosting-options-regulated-industries) is the generator ladder; the embedder still crosses the same data boundary, usually with the full corpus on the wire at ingest.
+
+**Cost is ingest-dominated.** First load and every re-embed dwarf per-query embed cost. A "better" model you will swap in three months is more expensive than a slightly weaker map you can live on for a year.
+
+**MTEB is not an SLA.** Leaderboard English retrieval is not your policy corpus, your tickets, or your mix of ids and paraphrases. Run a golden set: paraphrase, exact id, table, multilingual if you have it. [Hallucinations](/insights/hallucinations-is-a-system-design-problem-not-model-problem) start when the map is wrong and generate is still allowed.
+
+## How to choose
+
+```mermaid
+flowchart TB
+  Q["Where must the corpus live?"] --> Bound{"Residency / air-gap?"}
+  Bound -->|yes| Open["Open weights in your boundary"]
+  Bound -->|no, hosted OK| Host["Hosted API in-region"]
+  Open --> Job{"What is the find job?"}
+  Host --> Job
+  Job -->|English prose FAQ| Gen["General 8k map, 768-1536-d"]
+  Job -->|Mixed language| ML["Multilingual 8k+ map"]
+  Job -->|Code| Code["Code embedder"]
+  Job -->|Images / PDF pages| MM["Multimodal embedder"]
+  Job -->|Legal / finance domain| Dom["Domain model, A/B vs general"]
+  Gen --> Pin["Pin key, eval, freeze"]
+  ML --> Pin
+  Code --> Pin
+  MM --> Pin
+  Dom --> Pin
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Bound,Job gate
+  class Open,Host,Gen,ML,Code,MM,Dom process
+  class Pin action
+```
+<br/>
+
+| Situation | First shortlist (Nov 2026) | Avoid |
+| --- | --- | --- |
+| Hosted English text, cost matters | `text-embedding-3-small`, `voyage-4-lite` | ada-002, MiniLM |
+| Hosted, need more recall | `text-embedding-3-large` (optionally shortened), `voyage-4` / `4-large` | Jumping to 128k Cohere "because bigger" |
+| Need 128k or PDF-page vectors | Cohere `embed-v4.0` / v5 | Using that window to skip chunking |
+| Bedrock / AWS boundary | Titan v2, Cohere on Bedrock | A second map in a public API for the same corpus |
+| Open weights, hybrid lexical | BGE-M3 | 512-token E5 without reading the card |
+| Open weights, long context, Apache | Qwen3-Embedding (size by GPU) | Treating 4,096-d as free |
+| Code RAG | `voyage-code-4` or a code checkpoint, **plus** a prose model for READMEs | One model for Java and HR policy |
+| Multimodal search | Gemini embedding 2, Cohere v4/v5 | Text-only `M` plus "we will OCR later" with no plan |
+
+Default for a first enterprise text index, hosted, in-region: **8k-class general model, 768-1536-d, cosine, hybrid BM25, eval on your golden set, then freeze.** Climb window and dim only when that set says you must.
+
+## Key takeaways
+
+- **Buy a map for find, not a leaderboard row.** Window, dim, prefixes, metric, tokenizer, residency are the contract.
+- **Do not confuse embedder window with LLM window, or with "we can stop chunking."** One vector still pools the whole string.
+- **Cohere v3 is 512 tokens. Classic E5 often is too.** Audit inherited notebooks before you blame the generator.
+- **Same `M` on ingest and query, including shorten and prefixes.** A swap without re-embed is a silent wrong index.
+- **Eval on your paraphrases, ids, and languages.** Then freeze the key until you are willing to rebuild.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [Before Training an LLM](/insights/before-training-an-llm) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries)
+:::

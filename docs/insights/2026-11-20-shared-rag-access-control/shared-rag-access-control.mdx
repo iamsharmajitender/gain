@@ -1,0 +1,311 @@
+---
+slug: shared-rag-access-control
+title: "Securing Data Access in a Shared Enterprise RAG Platform"
+description: "How a shared enterprise RAG platform limits retrieval to documents the caller may see: index split, metadata filters, document ACLs, and a check before the model."
+image: ./shared-rag-access-control.png
+tags:
+  - governance-trust
+  - arch
+  - rag
+  - policy
+  - compliance
+  - system-design
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-20
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Shared enterprise RAG index with an identity and policy gate admitting only authorised chunks before the model](./shared-rag-access-control.png)
+
+# Securing Data Access in a Shared Enterprise RAG Platform
+
+A shared vector index is an operational win. Human Resources, Finance, Risk, Customer Operations, Technology, and Legal can live in one platform, with one ingest path and one on-call rota. The security question arrives with the first real user: which of those chunks may this caller retrieve, on this question, before any text is placed in the model context?
+
+[RAG Is Not a Database](/insights/rag-is-not-a-database) names the failure. The index returns neighbours. Neighbours are candidates. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) names the control. A policy decision runs before search, and the context pack is an audit artifact. This guide is the layout underneath that control when many domains share the platform.
+
+This is a **decision guide**: when to split indexes, when a metadata filter holds the boundary, when a document ACL is required, and when the store itself must be physically separate.
+
+:::tip[THE CLAIM]
+**Authorisation runs on the retrieval path, before any chunk enters the model context.** Separate indexes, metadata filters, document ACLs, and a retrieval-time check are layers of one shared control. The model generates from a pack the platform has already authorised.
+:::
+
+**Full architecture:** [services, APIs, store keys, and the request path](/architecture/shared-rag-access-control-architecture)
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Split indexes** when domain, tenant, residency, or retention must have a different blast radius. A domain index still mixes documents that two colleagues may not both see.
+- **Push a fail-closed filter into every search** on a shared index. Tenant, domain, and classification are predicates on the query. A missing predicate searches the next corpus.
+- **Keep document ACLs** when two people in the same domain have different document rights. Group membership is the coarse gate. The ACL is the document gate.
+- **Re-check returned ids against the source ACL** before rerank, pack, or any log that stores chunk text. Metadata on the chunk is a copy. The source list is the record.
+- **Segregate the store** when a shared query role, a shared key, or a shared backup is unacceptable. Namespaces are still one failure domain.
+- **Build the filter, the policy decision, and the audit once.** Each RAG application inherits that control. It does not invent a second one.
+
+## The boundary a shared index does not draw
+
+Semantic search ranks by similarity. It has no department. An HR question about parental leave can sit near a finance board pack that uses the same words for "leave", "approval", and "policy". The store did the job it was built for. The architecture has to do a different job.
+
+| Caller | May retrieve | Stays in the index |
+| --- | --- | --- |
+| HR employee | HR material for their population | Finance packs, risk assessments, performance records outside their list |
+| Finance manager | Finance documents on their ACL | Employee performance records |
+| Risk manager | Risk policies, reports, and assessments | Unrelated legal matter files |
+| Executive | Several domains, still only documents on their ACL | A file in an allowed domain that names someone else |
+| Two people, one team | Domain intersected with each person's document list | Each other's restricted files |
+
+```mermaid
+flowchart LR
+    Caller["HR analyst"] --> Question["Leave-policy question"]
+    Question --> Embed["Embed the question"]
+    Embed --> Store["Shared vector index"]
+    Store --> HrChunk["HR policy chunk"]
+    Store --> FinChunk["Finance board pack"]
+    Store --> RiskChunk["Risk assessment"]
+    HrChunk --> Pack["Top-k context pack"]
+    FinChunk --> Pack
+    RiskChunk --> Pack
+    Pack --> Model["Model writes the answer"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Question,Embed,Pack,Model process
+    class Store runtime
+    class HrChunk source
+    class FinChunk,RiskChunk gate
+```
+
+<br/>
+
+Orange nodes are the leak. They matched the question. Nobody asked whether this caller may see them. Once they sit in the pack, the model can quote them, and the trace can store them.
+
+A separate index per business domain reduces that cross-domain hit. It leaves the last row of the table open. Two employees in Finance do not share one document list. Domain separation and document permission solve different rows.
+
+## What every approach assumes
+
+Three facts have to be true before the layout matters.
+
+**Identity is settled before search.** The platform knows the caller: tenant, roles, groups, clearance, and any document list the identity system will vouch for. [Agent Identity](/insights/agent-identity) splits who is asking from which software is acting. Both belong on the audit record. The bearer token stays in the application. It does not travel into the model prompt.
+
+**Every chunk inherits the document.** Security metadata is written at ingest, onto each chunk, from the source document's domain, classification, and ACL. A chunk without that metadata is invisible to a fail-closed filter. The RAG ingest pipeline (coming soon) is the place that stamp belongs. Re-embed when the embedding model changes. Re-stamp when the ACL changes, or re-check the source list at query time so a stale stamp cannot admit a revoked file.
+
+**The policy decision sits outside the model.** Role-based access control names roles. Attribute-based access control compares attributes: clearance to classification, employment type, geography, purpose. A document ACL names people or groups on that file. Those are inputs to a decision. The decision is allow, deny, or step-up, made by a policy point the model cannot edit. [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) is that shape for tool calls. Retrieval is one of those calls.
+
+## Separate indexes, collections, or namespaces
+
+Give each domain, tenant, or classification its own index, collection, or namespace. The orchestrator asks which of those targets this caller may search, then queries only those targets.
+
+```mermaid
+flowchart LR
+    Caller["HR analyst"] --> Gate["Policy gate"]
+    Gate -->|allow| HrIndex["HR index"]
+    Gate -->|deny| FinIndex["Finance index"]
+    Gate -->|deny| RiskIndex["Risk index"]
+    HrIndex --> Hits["Search results"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Gate gate
+    class HrIndex runtime
+    class FinIndex,RiskIndex source
+    class Hits process
+```
+
+<br/>
+
+| | What you gain | What remains open |
+| --- | --- | --- |
+| **Boundary** | A query role that cannot read the Finance index cannot retrieve Finance chunks, whatever the similarity score | Two HR documents in the HR index still need an ACL |
+| **Operations** | Retention, residency, and backup can follow the domain | More indexes, more re-embed jobs, more freshness clocks |
+| **Cross-domain questions** | An executive query is an explicit fan-out across allowed indexes, with a merged pack | A silent "search everything" client puts the leak back |
+| **Best fit** | Distinct security, residency, or retention boundaries | Document-level rights inside one domain |
+
+Treat the router as a policy gate. A client that can name an index and call it directly has walked around the gate. The application holds the map from caller to legal targets. The index credentials do not.
+
+## Metadata filters on the search
+
+When several domains must share an index, stamp security attributes on every chunk and compile the caller's identity into a filter the store evaluates during the search. Unauthorised chunks never become candidates.
+
+<Details summary="Chunk security metadata (shape)">
+
+Illustrative payload. Field names follow your store. The point is that the chunk carries the document's boundary, copied at ingest.
+
+```json
+{
+  "document_id": "DOC123",
+  "domain": "finance",
+  "classification": "confidential",
+  "tenant_id": "bank_01",
+  "allowed_roles": ["finance_manager", "cfo"],
+  "allowed_groups": ["finance_team"]
+}
+```
+
+</Details>
+
+<Details summary="Search filter compiled from the caller (shape)">
+
+The store applies this predicate while it searches. Confirm that the engine combines these fields with AND. An OR across domains reunites the leak. A missing field fails closed: no tenant, no groups, no search.
+
+```python
+security_filter = {
+    "tenant_id": principal.tenant_id,
+    "domain": {"$in": principal.allowed_domains},
+    "classification": {"$in": principal.allowed_classifications},
+    "allowed_groups": {"$in": principal.groups},
+}
+
+hits = vector_index.search(
+    vector=query_embedding,
+    filter=security_filter,
+    limit=20,
+)
+```
+
+</Details>
+
+```mermaid
+flowchart LR
+    Claims["Caller claims"] --> Policy["Compile security filter"]
+    Question["Question vector"] --> Search["Vector search"]
+    Policy --> Search
+    Chunks["Chunks with security metadata"] --> Search
+    Search --> Hits["Hits inside the filter"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Claims actor
+    class Policy gate
+    class Question,Search process
+    class Chunks runtime
+    class Hits source
+```
+
+<br/>
+
+Use an allow-list of classification labels the caller may see. A "less than or equal" operator only works when the store orders that field. Most engines compare enums as strings, and string order is not a clearance ladder.
+
+`allowed_groups` matching "any overlap" admits a chunk when the caller holds one listed group. Matching "caller holds every listed group" locks out a CFO who is not also in the working team. Write down which predicate you shipped. Empty `allowed_groups` is deny. A chunk that omitted the field is deny.
+
+Metadata filters fit attributes the store can evaluate: tenant, domain, classification label, group, role. They go thin when the rule is "manager of the subject", "this purpose, today", or "step-up if the file is restricted". Those rules belong in the policy decision, which then narrows the filter or refuses the search before the query runs.
+
+## Document ACLs and a second check
+
+Group metadata answers "which population". A document ACL answers "which file". The finance manager and the finance analyst can share a domain and a group and still differ on a single pack, a draft, or a named employee's record.
+
+Stamp a stable document id and the allowed principals or groups on each chunk. Prefer groups and role links over a long list of user ids, so a joiner or leaver does not require a re-write of every vector. Keep the source ACL in the system that already owns the file. The copy on the chunk will lag.
+
+The search filter is what keeps unauthorised chunks out of the candidate set. After the store returns hits, and before rerank, pack, or a trace that stores text, compare each document id with the source ACL for this caller. Drop, and do not log the text of, anything the source list refuses.
+
+That second check catches a stale stamp: access revoked at 09:00, chunk metadata still listing the group at 09:05. It is the wrong place to discover a missing filter. A search with no security predicate, followed by a drop of the awkward hits, has already handed those chunks to the retriever, the reranker, and often the log. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) puts the ACL filter on the gateway before candidate generation for that reason. The re-check is defence on the hits you already scoped. It is the backstop for drift, revocation, and a filter bug.
+
+## Logical split and physical segregation
+
+Logical separation is a namespace, a collection, a payload filter, or an index alias inside one cluster. One query role, one key, and one backup can still see every namespace if the role is broad. That is a useful operating model for business domains inside one tenant. It is a weak model for a boundary a contract or a regulator treats as isolation.
+
+Physical segregation gives that boundary its own cluster, its own key, its own network path, and its own backup domain. Choose it when a shared administrator, a shared query credential, or a shared disk is itself the finding. Customer tenants with a contractual isolation clause, classifications that must not be co-resident, and residency rules that forbid a region all sit here. You pay a second ingest path and a second freshness clock. Cross-boundary questions become an explicit, audited fan-out, or they do not run.
+
+| Signal | Stay logical | Split the store |
+| --- | --- | --- |
+| Domains inside one tenant, one residency, one backup policy | Yes | |
+| Two staff, different documents, same domain | Yes, with ACLs | |
+| Contract says this tenant's vectors are isolated | | Yes |
+| A platform admin of index A must be unable to read index B | | Yes |
+| The query credential is shared across applications | Fix the credential first | Then split if the credential cannot be narrowed |
+
+## How to combine them
+
+The approaches stack. Each one holds a row. The next row is why you add the next control.
+
+| Boundary | Control that holds it | If you stop there |
+| --- | --- | --- |
+| HR corpus vs Finance corpus | Separate index, or a domain predicate inside the search | Two HR staff still see each other's restricted files |
+| Tenant | `tenant_id` on the filter, or a separate store when the contract requires it | A missing tenant predicate searches the next tenant |
+| Classification | Clearance compiled to an allow-list of labels | A numeric comparison on a string field admits the wrong band |
+| Named document | ACL copied onto the chunk, then a source re-check | Group metadata stays stale after a revocation |
+| Rule the index cannot evaluate | Policy decision before search: time, purpose, relationship, step-up | The filter looks strict and the exception path is open |
+| Shared admin or shared key | Physical segregation, separate credentials | A namespace is one backup and one query role |
+
+Role-based and attribute-based access control name the inputs. They are not a storage layout. An index per role explodes, then still fails the document row. Compile roles and attributes into the filter and the policy decision. Store documents with the ACL they already have.
+
+## Recommended design
+
+Run one enterprise control, and let every RAG application call it.
+
+**At ingest.** Read the source ACL, domain, tenant, and classification. Write them onto every chunk. Fail the write when any of those fields is absent. Record the source system and the policy version that produced the stamp.
+
+**At query.** Resolve the caller. Ask the policy point whether this search may run, and which domains, classifications, and groups are in scope. Compile that verdict into a fail-closed filter. Search only the indexes the verdict allows, with the filter pushed into the store. Re-check returned document ids against the source ACL. Rerank and pack only what survives. Hand that pack to the model.
+
+**At audit.** Log the caller, the agent identity if a tool proposed the search, the policy version, the filter that actually ran, and the document ids admitted. Leave the text of refused chunks out of the trace. The RAG retrieval pipeline (coming soon) is this path in sequence. [G.A.I.N RAG](/frameworks/gain-rag) is the same boundary stated as platform principles: policy before search, validation before the user sees the answer.
+
+```mermaid
+flowchart TB
+    SourceDoc["Source document and ACL"] --> Ingest["Ingest copies the ACL onto each chunk"]
+    Ingest --> Index["Shared index"]
+    Caller["Caller"] --> IdP["Identity"]
+    IdP --> PDP["Policy decision"]
+    PDP --> Filter["Fail-closed search filter"]
+    Filter --> Index
+    Index --> Recheck["Re-check hits against the source ACL"]
+    Recheck --> Pack["Authorised context pack"]
+    Pack --> Model["Model"]
+    Recheck --> Audit["Audit: policy version and admitted ids"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Caller,IdP actor
+    class PDP,Filter,Recheck gate
+    class Ingest,Pack,Model process
+    class Index,Audit runtime
+    class SourceDoc source
+```
+
+<br/>
+
+The model sees the question and the authorised pack. It does not see the token, the role list, or the ACL. A system prompt that says "do not reveal Finance" is a wish. The filter is the control.
+
+## Controls that do not hold
+
+**Asking the model to refuse.** The model will often comply, and it will sometimes quote the chunk it was told to hide. The examiner question is which policy version allowed this document into the pack. "We instructed the model" does not answer it.
+
+**Filtering the finished answer.** By then the unauthorised chunk has entered the prompt, the provider log, and the reranker. Redacting a sentence in the reply leaves the retrieval leak intact.
+
+**An index per domain as the only control.** Cross-domain accidents drop. Same-domain document leaks remain. The executive who may query three indexes still needs an ACL inside each one.
+
+**A filter applied in application code after an unfiltered top-k.** The store already chose neighbours from the whole collection. Application code can discard some of them. It cannot unsee them in the query metrics, the slow log, or a debug trace that stored the raw hits.
+
+**A client-supplied filter.** The caller, or a prompt injection riding with the caller, will widen it. The platform compiles the filter from the identity token and the policy point. The request body does not get to name `tenant_id`.
+
+## Key takeaways
+
+- Pick the control from the boundary you must hold, then add the next control for the row that one misses.
+- A domain index separates domains. A document ACL separates two people inside a domain.
+- Push the security predicate into the search. Re-check the source ACL so a stale stamp cannot survive a revocation.
+- Give a hard isolation boundary its own store, key, and credential. A namespace shares the failure domain of the cluster.
+- One platform owns identity, the policy decision, the filter, and the audit. RAG applications call that control.
+- The model writes from an authorised pack. Access is decided before that pack exists.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) · [Agent Identity](/insights/agent-identity) · [G.A.I.N RAG](/frameworks/gain-rag)
+:::

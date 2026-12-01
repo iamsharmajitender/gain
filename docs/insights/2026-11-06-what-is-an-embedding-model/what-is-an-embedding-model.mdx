@@ -192,6 +192,15 @@ flowchart TB
 
 **Query** is a latency path: embed one (or a few) strings, search the index, return ids. Tens of milliseconds is typical for the embed plus ANN hop if the model is local or pooled. Paying a generative API to "search" is the anti-pattern this model exists to avoid.
 
+**ANN / kNN** is that search, with two methods. Both take the query vector and return the nearest stored chunk ids. **kNN** compares the query to every vector in the set you are allowed to see and returns the true top-k. **ANN** asks the same question of an index (HNSW, IVF, DiskANN) that skips most vectors, so the hop stays fast as the corpus grows.
+
+| | Use it when | Leave it when |
+| --- | --- | --- |
+| **kNN** (exact) | The set you actually score is small: a label list, a tenant or ACL slice of thousands, a golden eval set, a test that the index is honest. You need the true neighbours. | A full compare no longer fits the query budget. Cost grows with every vector you score. |
+| **ANN** (approximate) | Production search over a large index, and the query path has to stay in milliseconds. You have a recall target measured against exact kNN on your own paraphrases. | The slice is already small after filters, or you are scoring the index itself. Approximate neighbours are the wrong ground truth. |
+
+If identity or tenant scope already cut the search to a small slice, run exact kNN on that slice. Keep ANN for the unfiltered corpus. A fast top-k is not a pass until you have checked how many of the exact neighbours it still returns.
+
 The embedding model does **not** sit inside decode. It does not occupy the KV cache. It does not see the tokens the chat model is about to write, unless you deliberately embed the conversation and search again (query rewrite, HyDE, follow-up retrieval). That second hop is still this model, still one vector, still candidates.
 
 Same weights on both paths. If ingest used `model M, dim 768, cosine, mean-pool` and query uses anything else, you are comparing maps of different cities.

@@ -1,0 +1,522 @@
+---
+id: context-packing-service-architecture
+slug: /context-packing-service-architecture
+title: "Context Packing Service: High-level architecture"
+description: "Services, APIs, store keys, technology choices per packing engine, and the request path from rerank to evidence package."
+draft: true
+pagination_prev: null
+pagination_next: null
+---
+
+import Details from '@theme/Details';
+
+# Context Packing Service: High-level architecture
+
+![Service map of context packing between reranker and generation LLM with stores and optional compression model](./context-packing-service-architecture.png)
+
+Detailed architecture for [Context Packing Service: Fitting Evidence Into the Token Budget](/insights/context-packing-service-system-design): services, APIs, store keys, and the request path. The parent insight keeps the claim and the tradeoffs.
+
+**Parent insight:** [Context Packing Service: Fitting Evidence Into the Token Budget](/insights/context-packing-service-system-design)
+
+## Problem statement
+
+After hybrid retrieval and rerank, the orchestrator holds dozens of authorised chunks. Many overlap across Confluence, SharePoint, and wiki mirrors. Some are thin children without the parent heading that defines the rule. The generation model has a fixed context window that must also hold system instructions, history, the query, and room for the answer.
+
+The scarce resource is **useful, attributable tokens inside that window**. If every ranked chunk is pasted, duplicates and boilerplate crowd out the clause that answers the question. If packing depends on a generative LLM for every request, latency and cost spike and the path fails when that model is unavailable. If packing expands parents without rechecking ACL, compression becomes a permission bypass.
+
+The Context Packing Service sits between rerank and generate. It turns a ranked list into a budget-compliant evidence package with citations intact.
+
+## Assumptions
+
+- Input is already filtered and reranked. Packing does not search the corpus for new documents except selective parent or sibling expansion by known chunk ids.
+- Chunks arriving at packing are authorised for the calling principal. Packing revalidates ACL on any expansion fetch.
+- Documents were ingested with hierarchical parent-child chunk links and stable chunk ids.
+- The target generation model's context window, max output tokens, and tokenizer are known per request.
+- Deterministic packing (count, exact dedupe, greedy budget select, order, assemble) always produces a valid pack without a generative LLM.
+- Abstractive compression and map-reduce are optional, gated by volume and complexity flags from the orchestrator.
+- Azure is the preferred hosting plane, subject to enterprise standards. Substitutes are listed per engine where they matter.
+- Packed contexts that contain sensitive passages are not shared across users via a hot cache.
+- Token budgets reserve instructions, history, query, evidence, expected output, and a safety margin.
+
+### Decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| ADR-001 | Independent logical service after rerank | Relevance scores exist; packing before rerank optimises noise |
+| ADR-002 | Deterministic path is mandatory | Availability and cost must not depend on a compression LLM |
+| ADR-003 | Modules first, not one microservice per engine | Same deployable, clearer ops, engines still swappable |
+| ADR-004 | Greedy relevance-under-budget selection in Phase 1 | Simple, explainable; knapsack later if constraints multiply |
+| ADR-005 | ACL recheck on every expansion | Parent fetch must not widen the caller's grant set |
+| ADR-006 | Model-specific tokenizer for budget math | Character proxies drift from the generation model's real cost |
+
+## Service diagram
+
+Query path after rerank. Sources and indexes stay on the retrieval platform. Packing consumes ranked chunks and returns an evidence package.
+
+```mermaid
+flowchart LR
+    Orch["rag-orchestrator"] --> Pack["context-packing-service"]
+    Pack --> Meta["chunk-metadata-store"]
+    Pack --> Emb["embedding-service"]
+    Pack --> Tok["tokenizer"]
+    Pack --> ACL["acl-store"]
+    Pack -.-> CompLLM["compression-llm"]
+    Pack --> Gen["generation-llm"]
+
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Orch gate
+    class Pack,Emb,CompLLM,Gen process
+    class Meta,Tok,ACL runtime
+```
+<br/>
+
+Internal engines inside `context-packing-service` (same process unless later split):
+
+```mermaid
+flowchart TB
+    In["reranked chunks"] --> Dedup["dedupe-engine"]
+    Dedup --> Comp["compression-engine"]
+    Comp --> Exp["expansion-engine"]
+    Exp --> Group["grouping-engine"]
+    Group --> Budget["budget-engine"]
+    Budget --> Order["ordering-engine"]
+    Order --> Asm["assembly-engine"]
+    Asm --> Out["evidence package"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class In actor
+    class Dedup,Comp,Exp,Group,Budget,Order,Asm process
+    class Out runtime
+```
+<br/>
+
+## Per-service role, APIs, and store keys
+
+Preferred platform, subject to enterprise standards:
+
+| Layer | Choice |
+| --- | --- |
+| Hosting | Azure Container Apps or AKS |
+| API | Internal only, behind the RAG orchestrator / API Management |
+| Identity | Microsoft Entra ID (service-to-service) |
+| Metadata | Azure SQL or Cosmos DB (same store as document-processing) |
+| Embeddings | Azure OpenAI embeddings (same model generation as ingest) |
+| Optional compression LLM | Azure OpenAI small chat model, or a dedicated small open model |
+| Tokenizer | Model-matched library (`tiktoken`, Hugging Face tokenizer, provider SDK) |
+| Telemetry | Azure Application Insights + OpenTelemetry spans per engine |
+
+### rag-orchestrator
+
+**Role.** Coordinates query understanding, retrieval, rerank, packing, generation, and guardrails. It decides when to enable compression, parent expansion, grouping, or map-reduce. It must not invent a second packing path that bypasses this service.
+
+**APIs.** Owns the agent-facing knowledge API. Calls packing internally.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| internal | `PackContext` | after rerank | Invokes context-packing-service, then generation |
+
+**Store keys.** Conversation and instruction tokens for budget reservation. Not owned by packing.
+
+### context-packing-service
+
+**Role.** Transforms authorised, reranked chunks into a compact evidence package within the available token budget. It may call embeddings, metadata, ACL, and an optional compression LLM. It does not run corpus search, change ACLs, or generate the user-facing answer.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/v1/context/pack` | rag-orchestrator | Evidence package, token stats, drop reasons |
+| `POST` | `/v1/context/pack:map-reduce` | rag-orchestrator (optional) | Consolidated pack from batched intermediates |
+| `GET` | `/v1/health` | platform | Liveness; reports whether compression-llm is optional and reachable |
+
+<Details summary="POST /v1/context/pack request (JSON)">
+
+```json
+{
+  "query": "What are our API security requirements?",
+  "principal_id": "user-or-agent-oid",
+  "target_model": {
+    "provider": "openai",
+    "model": "configured-generation-model",
+    "context_window": 32000,
+    "max_output_tokens": 4000
+  },
+  "token_budget": {
+    "reserved_for_instructions": 2000,
+    "reserved_for_history": 3000,
+    "reserved_for_query": 500,
+    "reserved_for_output": 4000,
+    "safety_margin": 2500
+  },
+  "packing_strategy": {
+    "deduplication": true,
+    "contextual_compression": true,
+    "compression_mode": "extractive",
+    "parent_expansion": true,
+    "semantic_grouping": true,
+    "preserve_citations": true
+  },
+  "retrieved_chunks": [
+    {
+      "chunk_id": "chunk-001",
+      "document_id": "doc-001",
+      "parent_chunk_id": "chunk-parent-auth",
+      "content": "API authentication requirements...",
+      "rerank_score": 0.94,
+      "token_estimate": 180,
+      "source_url": "https://internal.example/document",
+      "document_title": "API Security Standard",
+      "document_version": 12,
+      "acl_fingerprint": "acl-hash-…"
+    }
+  ]
+}
+```
+
+</Details>
+
+<Details summary="POST /v1/context/pack response (JSON)">
+
+```json
+{
+  "status": "success",
+  "context_tokens": 11200,
+  "available_token_budget": 12000,
+  "compression_applied": true,
+  "deduplicated_chunks": 8,
+  "selected_chunks": 24,
+  "expanded_chunks": 5,
+  "drops": [
+    { "chunk_id": "chunk-040", "reason": "dropped_as_duplicate" },
+    { "chunk_id": "chunk-033", "reason": "dropped_for_budget" }
+  ],
+  "context": [
+    {
+      "topic": "Authentication",
+      "content": "OAuth 2.0 requirements...",
+      "source_document": "API Security Standard",
+      "source_chunk_id": "chunk-001",
+      "source_url": "https://internal.example/document",
+      "document_version": 12
+    }
+  ]
+}
+```
+
+</Details>
+
+**Store keys.** Stateless request path. Optional short-lived per-request scratch only.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `pack:scratch:{requestId}` | hash / TTL | Intermediate selections during map-reduce | Create for the request, delete on complete. Never cross-user |
+
+### Technology choices per engine
+
+Each engine lists options. **Default** is the Phase 1 or Phase 2 recommendation. Substitutes are acceptable when an existing investment or evaluation set wins.
+
+#### Deduplication engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Exact hash (default Phase 1)** | SHA-256 of normalised text; drop identical `chunk_id` or content hash | Cheap, deterministic, catches republished pages |
+| **B: Near-duplicate LSH** | MinHash / SimHash / locality-sensitive hashing | High copy-paste across spaces with small edits |
+| **C: Embedding similarity** | Cosine on existing chunk vectors; keep highest rerank or authority | Paraphrase duplicates; needs embedding-service |
+| **D: Hybrid A then C** | Exact first, then semantic among survivors | Usual production path for Phase 2 |
+
+**Default:** A, then D when semantic dedupe is enabled. Prefer keeping the higher `rerank_score`, then newer `document_version`, then configured source authority order.
+
+#### Contextual compression engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: None (default Phase 1)** | Pass full chunk text into budget select | Lowest risk; rely on budget cuts |
+| **B: Extractive sentence scoring** | Split sentences; score vs query with embeddings or a cross-encoder; keep top sentences | Preserve original wording; regulated cites |
+| **C: Cross-encoder span extract** | Reuse rerank cross-encoder on sentence pairs | Already operate a cross-encoder fleet |
+| **D: Abstractive small LLM** | Query-focused summary with strict "no new facts" instructions | Long sections; must keep source ids on every claim |
+| **E: LLMLingua / prompt compression** | Learned or rule-based prompt compressors | Research / specialised stacks; evaluate faithfulness |
+
+**Default:** A in Phase 1; B in Phase 2; D only behind a strategy flag with faithfulness eval. Compression must never invent numbers or drop exceptions without labeling conflict.
+
+#### Parent-child expansion engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Parent section fetch (default Phase 2)** | Load `parent_chunk_id` text from chunk-metadata-store after ACL check | Child hit lacks definition or heading context |
+| **B: Adjacent sibling window** | Fetch previous/next children under the same parent | Procedures and numbered requirements |
+| **C: Full document expand** | Pull all children for a document | Rare; usually blows the budget |
+| **D: Score-gated expand** | Expand only if `rerank_score` ≥ threshold and child tokens &lt; floor | Avoid expanding every hit |
+
+**Default:** D with A. Cap expansions per request. Recalculate tokens after each expand. Deny expand if ACL post-check fails.
+
+#### Semantic grouping engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Skip (default Phase 1)** | Order by score only | Small packs; clustering adds little |
+| **B: Agglomerative / hierarchical clustering** | Cosine distance on embeddings | Topic blocks without fixing k |
+| **C: HDBSCAN** | Density clustering | Variable cluster count; noisy sets |
+| **D: K-means** | Fixed k topics | Known topic cardinality; simpler ops |
+| **E: LLM topic labels** | Name clusters after grouping | Optional polish; not required for packing correctness |
+
+**Default:** A, then B when `semantic_grouping` is true and candidate count exceeds a threshold (for example 15).
+
+#### Token budget optimisation engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Greedy by rerank score (default Phase 1)** | Walk ranked list; add if fits; skip if not | Explainable; good first cut |
+| **B: Value density** | Maximise `score / tokens` under budget | Long low-value chunks compete with short high-value ones |
+| **C: Knapsack / ILP** | Exact or approx under multiple constraints | Need diversity, conflict slots, authority quotas |
+| **D: Diversity-aware greedy** | Greedy plus max-per-document and min-source-diversity | Stop one policy page from filling the window |
+
+**Default:** A plus D caps. Move to C when evaluation shows systematic coverage failures. Always use the **target model's tokenizer**, not a character heuristic.
+
+Illustrative budget (dynamic per request):
+
+| Component | Example tokens |
+| --- | ---: |
+| System and developer instructions | 2,000 |
+| Conversation history | 3,000 |
+| User query | 500 |
+| Retrieved context (packing fills this) | 12,000 |
+| Expected response | 4,000 |
+| Safety margin | 2,500 |
+| **Total window** | **24,000** |
+
+#### Context ordering engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Score descending (default Phase 1)** | Highest rerank first | Simple; models often attend well to early evidence |
+| **B: Topic then score** | After grouping, emit clusters then scores inside | Multi-aspect questions |
+| **C: Document hierarchy** | Parent then children | Policy trees and nested requirements |
+| **D: Authority then support** | Standards before guides before wiki notes | Conflicts across document classes |
+| **E: Keep exceptions with requirements** | Sticky adjacency for "except when" clauses | Safety-critical rules |
+
+**Default:** A; switch to B or D when grouping or document-class metadata is present. Prefer not to split an exception from its requirement.
+
+#### Assembly and citation engine
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Delimited text pack (default)** | Clear section markers + citation footer per passage | Works with every chat API |
+| **B: Structured JSON pack** | Array of `{topic, content, source_*}` | Orchestrator or tool-calling models that consume JSON |
+| **C: Provider citation objects** | Map into OpenAI / Anthropic / Azure citation fields | When the generation API supports native citations |
+
+**Default:** B for the packing API response; A or C at the generation boundary depending on the provider. Every selected passage must retain `document_id`, title, source system, URL, chunk id, version, and timestamp when available.
+
+#### Map-reduce packing (optional)
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: Off (default)** | Single-pass packing | Normal enterprise questions |
+| **B: Map extractive / Reduce merge** | Batch extractive summaries, then deterministic merge | High volume, stay LLM-light |
+| **C: Map abstractive / Reduce abstractive** | Small LLM both stages | Broad synthesis questions; higher cost |
+| **D: Hierarchical tree reduce** | Multi-level reduce for hundreds of docs | Very large corpora; latency budget allows it |
+
+**Default:** A. Orchestrator enables B or C when candidate count or question class crosses a configured gate.
+
+### chunk-metadata-store
+
+**Role.** Source of parent and sibling chunk text and hierarchy links for expansion. Same store written by document-processing on ingest. Packing is a reader.
+
+**APIs.** Internal get-by-id only.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `doc:{documentId}:chunk:{chunkId}` | hash | Text, parent id, siblings, tokens, version, source URL | Read on expand |
+| `doc:{documentId}:tree` | hash / adjacency | Parent-child map | Resolve expansion candidates |
+
+### embedding-service
+
+**Role.** Vectors for semantic dedupe, extractive scoring, and clustering. Prefer reusing ingest embeddings stored on the chunk when present. Re-embed only when the packing path needs sentence-level vectors the store does not have.
+
+**APIs.** Internal embed. No public client API.
+
+**Store keys.** None owned here.
+
+### tokenizer
+
+**Role.** Counts tokens for the target generation model. Wrong tokenizer under- or over-fills the window.
+
+**APIs.** Library call inside the service (not a network hop unless centralised).
+
+**Store keys.** None.
+
+### acl-store
+
+**Role.** Grant rows used on expansion post-check. Packing never invents grants.
+
+**APIs.** Internal allow/deny for `(principal, documentId)`.
+
+**Store keys.** Owned by the retrieval platform (`acl:{documentId}:{principalId}`). Packing only reads.
+
+### compression-llm
+
+**Role.** Optional small generative model for abstractive compression and map-reduce. Must not be on the critical path for a valid pack.
+
+**APIs.** Provider chat completions with constrained prompts.
+
+**Store keys.** None. No cross-user prompt cache of sensitive packs.
+
+### generation-llm
+
+**Role.** Produces the user-facing answer from the evidence package. Outside packing's write path; shown for sequence clarity.
+
+**APIs.** Called by the orchestrator after packing returns.
+
+**Store keys.** None on packing.
+
+## Swim lanes per interaction
+
+### Pack evidence (happy path)
+
+Client-visible effect: the orchestrator obtains a budget-compliant pack and may call generation.
+
+```mermaid
+sequenceDiagram
+    participant Orch as rag-orchestrator
+    participant Pack as context-packing-service
+    participant Meta as chunk-metadata-store
+    participant Emb as embedding-service
+    participant Tok as tokenizer
+
+    Orch->>Pack: POST /v1/context/pack
+    Pack->>Pack: exact dedupe
+    opt semantic dedupe or extractive compress
+        Pack->>Emb: similarity or sentence scores
+        Emb-->>Pack: scores
+    end
+    opt parent expansion
+        Pack->>Meta: get parent or siblings
+        Meta-->>Pack: text and hierarchy
+    end
+    Pack->>Tok: count candidates
+    Tok-->>Pack: token costs
+    Pack->>Pack: budget select, order, assemble
+    Pack-->>Orch: evidence package and drops
+```
+<br/>
+
+1. **Receive ranked chunks.** Orchestrator posts query, budget, strategy flags, and authorised chunks. Failure if skipped: generation sees an ad-hoc paste.
+2. **Dedupe.** Exact hash first; optional semantic near-dupes via embeddings. Failure if skipped: duplicate policies burn the budget.
+3. **Compress selectively.** Extractive or none by default. Abstractive only if flagged and the model is healthy. Failure if skipped under a forced-LLM design: packing fails closed when the model is down.
+4. **Expand thinly.** Fetch parent or siblings when gated; otherwise skip. Failure if skipped when children are fragments: generation misses the controlling heading.
+5. **Count and select.** Tokenizer prices each candidate; greedy plus diversity caps fill the available evidence budget. Failure if skipped: overflow truncates mid-clause inside the provider.
+6. **Order and assemble.** Emit structured passages with citations and drop reasons. Failure if skipped: citations are lost and audit cannot replay the pack.
+
+### Parent expand with ACL
+
+```mermaid
+sequenceDiagram
+    participant Pack as context-packing-service
+    participant ACL as acl-store
+    participant Meta as chunk-metadata-store
+
+    Pack->>Pack: candidate child exceeds expand gate
+    Pack->>ACL: allow principal on parent document
+    alt denied
+        ACL-->>Pack: deny
+        Pack->>Pack: skip expand, keep child or drop
+    else allowed
+        ACL-->>Pack: allow
+        Pack->>Meta: load parent chunk text
+        Meta-->>Pack: parent passage
+        Pack->>Pack: merge and recount tokens
+    end
+```
+<br/>
+
+1. **Gate on score and size.** Only high-relevance, short children expand. Failure if skipped: every hit pulls a section and the budget collapses.
+2. **Recheck ACL.** Same principal, parent document. Failure if skipped: a child grant is used to read a restricted parent.
+3. **Fetch and merge.** Load parent text, attach citations, recount. Failure if skipped after allow: expand was a no-op and the thin child remains.
+
+### Optional map-reduce pack
+
+```mermaid
+sequenceDiagram
+    participant Orch as rag-orchestrator
+    participant Pack as context-packing-service
+    participant LLM as compression-llm
+
+    Orch->>Pack: POST /v1/context/pack:map-reduce
+    Pack->>Pack: split into batches
+    loop each batch
+        Pack->>LLM: map extract with source ids
+        LLM-->>Pack: intermediate with citations
+    end
+    Pack->>Pack: reduce merge, conflicts, exceptions
+    Pack->>Pack: budget select and assemble
+    Pack-->>Orch: consolidated evidence package
+```
+<br/>
+
+1. **Orchestrator opts in.** Volume or question class crosses the gate. Failure if skipped on huge sets: single-pass packing starves coverage. Failure if always on: latency and cost for ordinary questions.
+2. **Map with provenance.** Each batch returns intermediates that still name source chunk ids. Failure if skipped: reduce invents a blended claim with no citation.
+3. **Reduce and pack.** Merge, label conflicts, then run budget and assembly. Failure if skipped: intermediates are dumped unbudgeted into generation.
+
+## Failure points
+
+The protected path is a **valid, attributable, ACL-safe evidence package** that fits the generation budget. It dies if packing requires a generative LLM to return anything, if expansion reads a document the caller cannot open, or if the tokenizer disagrees with the model that will bill the tokens. Load and cost rows live in these tables.
+
+### Melt the packing path
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Abstractive compression mandatory on every query | Every RAG answer waits on compression-llm | Deterministic pack always available; LLM path optional | A buggy greedy select can still drop the best chunk |
+| Uncapped parent expansion | One query pulls whole documents into the window | Score gate, per-request expand cap, recount after each expand | A mis-set floor still expands too often |
+| No tokenizer match to target model | Pack "fits" then provider truncates or refuses | Model id selects tokenizer; integration test on window edges | New models need a tokenizer entry before cutover |
+| Packing timeout under load | Orchestrator falls back to raw top-k paste | Fail closed to a smaller deterministic pack, not an unbounded paste | Shed flag must be wired in the orchestrator |
+| Synchronous map-reduce on interactive SLA | p95 latency blows the chat budget | Gate on volume; async or refuse map-reduce for interactive tier | Broad questions may get a thinner pack |
+
+### Freeze the scarce pool (token budget)
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Reserved blocks wrong (history / output) | Evidence starves or answer truncates | Budget fields required on the API; defaults per model profile | Callers that lie about history length still skew the pool |
+| One document fills the window | No diversity; conflicting sources omitted | Max-per-document and min-source-diversity caps | Caps can drop a second authoritative source if set too tight |
+| Compression removes exceptions | Fluent but incomplete policy answers | Extractive preferred; abstractive prompts ban dropping conditions | Eval must score exception recall, not only compression ratio |
+| Drop reasons not logged | Cannot tune budget or dedupe | Emit `drops[]` and metrics (input tokens, output tokens, ratios) | Metrics without faithfulness eval optimise for shrink alone |
+
+### Desync two planes
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Expand without ACL recheck | Disclosure via parent text | ACL allow before metadata read; deny skips expand | Stale ACL rows still a retrieval-platform problem |
+| Citations stripped in compression | Unauditable answers | Every retained span keeps source chunk and document ids | Generator may still omit a cite in prose |
+| Intermediate map summary cached across users | Cross-principal leakage | No shared pack cache for sensitive content; scratch TTL per request | Operator mistakes enabling a global cache |
+| Chunk tree missing after re-ingest | Expansion fails silently | Treat missing parent as skip + metric; do not invent context | Temporary quality dip until reprocess finishes |
+
+### Fairness and integrity
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Always keep highest score only | Systematic bias to one verbose space | Diversity caps and optional authority ordering | Authority tables can encode old politics |
+| Mixing draft and approved without labels | Draft quoted as standard | Preserve `document_status` into the pack | Generator instructions must honour the label |
+| Conflict folded into one sentence | Contradictions hidden | Reduce stage labels conflicts; reserve a conflict slot in budget | Users may still need a second hop |
+| Empty retrieval passed to packing | Model invents from memory | Return empty pack + `status: empty`; orchestrator abstains | Upstream retrieve bugs still look like packing |
+
+### Observability metrics
+
+| Metric | Purpose |
+| --- | --- |
+| Input / output tokens | Budget efficiency |
+| Compression and dedupe ratios | Tuning, not success alone |
+| Context utilisation | % of available evidence budget used |
+| Packing and compression latency | SLA and optional-path cost |
+| Source diversity | Distribution across documents and systems |
+| Citation coverage | % of passages with source references |
+| Expand allow / deny | ACL behaviour on parent fetch |
+| Faithfulness / relevance (offline eval) | Quality vs shrink |
+
+**Parent insight:** [Context Packing Service: Fitting Evidence Into the Token Budget](/insights/context-packing-service-system-design)

@@ -1,0 +1,187 @@
+---
+slug: what-is-an-open-model
+title: "What Is an Open Model: Weights, Source, and the Licence"
+description: "Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have."
+image: ./what-is-an-open-model.png
+tags:
+  - ai-intelligence
+  - exp
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-29
+---
+
+<br/>
+
+![Openness ladder from a closed API to downloadable weights to open-source AI, with the licence as the gate](./what-is-an-open-model.png)
+
+# What Is an Open Model: Weights, Source, and the Licence
+
+A team says it will "use an open model," and three different commitments hide inside that sentence. One person means weights they can download. Another means a build they could reproduce. A third means they can leave a vendor API later. Those are different contracts, and they fail in different places.
+
+An **open model** is an artificial intelligence model whose core components, most often its trained parameters (weights) and its architecture, are publicly released so others can download, run, customise, or build on it. A closed model stays on the provider's servers. You reach it through an API.
+
+This is a **concept primer**: what "open" actually releases, and what a download link still leaves behind the vendor's wall.
+
+:::tip[THE CLAIM]
+**Open weights give you the trained model. Open-source AI gives you enough of the build to understand, modify, and reproduce it.** The licence, and the components the creator actually shipped, decide which one you have. A download link is not a reproducibility claim.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Open means you can take the model off the vendor's API and run it yourself.** The usual artifact is the trained weights.
+- **Open-weight publishes the trained parameters and shares the architecture so the model can be fine-tuned.** Training code, training data, and the training method often stay private.
+- **Open-source AI aims at the preferred form for modification:** weights, architecture, the code to train and run the system, and enough information about the data to recreate a substantially equivalent system.
+- **The licence is the gate.** A custom licence can allow download and fine-tuning while restricting uses an Open Source Initiative (OSI) licence would allow.
+- **Self-hosting is an operations decision.** GPUs, serving, scaling, monitoring, security, and support stay with you. Where the model is allowed to run is a separate choice.
+
+## What an open model is
+
+A closed model is accessible through a company's API or hosted service. An open model gives you more control over how the system is deployed, hosted, and customised, because the artifact sits in your environment.
+
+Organisations use open models to:
+
+- Self-host on private infrastructure
+- Fine-tune for a specific business task
+- Run applications with less dependence on an external API
+- Build custom solutions on a model they can version
+- Keep a tighter hold on data residency, privacy, and where inference runs
+
+The file you download is the result of training. [After Training an LLM](/insights/after-training-an-llm) is that frozen-weight story: once training stops, those parameters are what inference uses. An open release hands you that artifact, plus enough architecture and inference code to load it.
+
+## Open-weight is not open-source
+
+"Open model" and "open-source model" get used as one phrase. They describe different releases.
+
+### Open-weight models
+
+An **open-weight model** publishes the final weights and biases of the trained network, and the architecture those numbers fit. Sharing that shape is what lets you load the checkpoint and fine-tune it. Those values decide how the model reads an input and produces the next token. The [Open Source Initiative](https://opensource.org/ai/open-weights) pictures that release under an OSI-approved licence, which would allow fine-tuning, adaptation, and deployment. Many widely used checkpoints ship under a custom licence instead. That is a separate gate, covered below.
+
+With an open-weight release you can usually:
+
+- Download and run the model
+- Host it on your own infrastructure
+- Fine-tune it
+- Integrate it into your applications
+
+On the OSI's account, the public checkpoint still leaves three things out:
+
+- **Training code.** The scripts that curated the dataset and ran the training.
+- **The training dataset,** when the law allows it to be shared.
+- **A full account of the data,** when the dataset itself cannot be shared: source domains, how it was cleaned, and how the mix was balanced.
+
+[During Training an LLM](/insights/during-training-an-llm) is the loop those missing pieces would have to expose: the forward pass, the loss, backpropagation, and the optimizer writing into the tensors. The same account treats that missing record as four limits.
+
+- **Reproducibility.** Training code and intermediate checkpoints stay with the creator. An auditor can load the checkpoint and still cannot place when a bias or a vulnerability entered the weights.
+- **Data opacity.** The weights do not record whether the data was representative, where it came from, or how it was cleaned. Anyone outside the original team is judging outputs without the dataset behind them.
+- **Regulation.** Rules aimed at finance, healthcare, and public administration ask for evidence of fairness, privacy, and explainability. Disclosing only the final weights can fall short of that, because the review is of the training record, not only the checkpoint.
+- **Collaboration.** A released checkpoint supports fine-tuning. Repairing the training run, auditing the data mix, and improving the pipeline need the pieces the release withheld.
+
+The complaint is older than the current argument. In 2023 Heather Meeker published an [Open Weights Definition](https://github.com/Open-Weights/Definition/blob/main/Definition.md) for how the final parameters may be used and shared. The OSI cites that work for the gap it leaves in view: the process that produced the weights can stay private.
+
+### Open-source models
+
+An **open-source AI model** aims at a broader release: the components required to understand, modify, and recreate the system.
+
+Those components may include:
+
+- Model weights
+- Model architecture
+- Source code
+- Training and evaluation code
+- Training data, or detailed documentation of the data
+- Development and deployment tools
+
+How open a given model is depends on what was released and on the licence.
+
+An open-source AI release, on the OSI's account, grants four freedoms. You can use the system for any purpose without asking permission. You can study how it works and how a given result was produced. You can modify it for any purpose, including its outputs. You can share it, changed or unchanged. Those freedoms need the preferred form for making modifications. The [Open Source AI Definition](https://opensource.org/ai) names that form: the weights, the code used to train and run the system, and enough information about the training data that a skilled person can recreate a substantially equivalent system. A weights file does not meet that bar. Where the law blocks release of the dataset, the substitute is that full account of composition. Intermediate checkpoints help a rebuild. The definition treats them as a useful extra, beyond the test for the label.
+
+## What each release actually includes
+
+[Before Training an LLM](/insights/before-training-an-llm) fixes the shape. Vocabulary, depth, width, and the context window are design choices made before a single weight is learned. An architecture release is that shape. A weights release is the numbers that later filled it. Training code and data notes are a third release. Many models sold as "open" ship the first two and withhold the third.
+
+```mermaid
+flowchart LR
+    Closed["① Closed API"] --> Weights["② Open weights"]
+    Weights --> Licence["③ Licence"]
+    Licence --> Source["④ Open-source AI"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Closed actor
+    class Weights process
+    class Licence gate
+    class Source runtime
+```
+<br/>
+
+| Feature | Open-weight model | Open-source AI model |
+| --- | --- | --- |
+| Weights and biases | Usually available | Available |
+| Model architecture | Usually available | Available |
+| Inference code | Usually available | Available |
+| Training code | May be withheld | Expected |
+| Intermediate checkpoints | Usually withheld | A useful extra, beyond the test for the label |
+| Training data | May be withheld | Released when the law allows it, or enough information to recreate a substantially equivalent system |
+| Training data composition | Often partial or undisclosed | Disclosed: sources, selection, cleaning, and balancing |
+| Self-hosting | Usually possible | Possible |
+| Fine-tuning | Usually possible | Possible |
+| Reproducibility | Often limited to inference and fine-tuning | Broader: the build can be studied and recreated |
+
+**Public weights and an open-source release are different contracts.** Training data, training code, and the licence can remain closed after the weights are on a download page. The OSI's own comparison is stricter than the "may" in this table: an open-weight release does not share training code, does not share or disclose the dataset, and withholds intermediate checkpoints. A full dataset is expected for open-source AI only when the law allows the data to be shared.
+
+## Families people mean when they say open
+
+Widely known open-weight families include:
+
+- Meta Llama
+- Mistral
+- Qwen
+- DeepSeek
+
+Weights, source code, training information, and permitted use change by model and by version. Several of these families ship under a custom licence rather than an unrestricted open-source licence. Read the licence for the checkpoint you intend to run. The family name is not the licence.
+
+## Open models versus closed models
+
+| Area | Open-weight models | Closed models |
+| --- | --- | --- |
+| Access | Downloadable weights | Usually an API or a hosted service |
+| Hosting | Self-hosted or cloud-hosted by you | Primarily provider-hosted |
+| Customisation | Fine-tuning and modification are often possible | Usually limited to options the provider supports |
+| Data control | Stronger when you self-host: prompts and documents stay on your side of the boundary | Data is processed on the provider's infrastructure |
+| Infrastructure | You supply compute and operations | The provider runs the stack |
+| Cost model | Infrastructure and operational cost | API usage or a subscription |
+| Transparency | Varies by model and licence | Generally limited to what the provider documents |
+
+## When an open model is the right call
+
+Open models earn their place when the organisation needs:
+
+- Data residency and privacy control
+- Deployment inside its own cloud or data centre
+- Customisation for a domain-specific task
+- Less dependence on a single AI provider
+- Control over model version and the inference stack
+- A cost shape that follows infrastructure, which can be lower at large, predictable workloads
+
+The OSI treats a weights release as the lesser step: more visibility than a closed model, and enough for some low-stakes uses. Healthcare, autonomous vehicles, and financial underwriting need the build as well as the checkpoint. Fairness and accountability reviews look at the data, the training code, and where the run left accepted practice. A downloadable file of parameters does not carry that record. Residency, version control, and a lower API bill do not answer that review.
+
+Self-hosting still needs GPU capacity, a model server, scaling, monitoring, security controls, and people to run them. Where that model is allowed to sit, from a public API to an air-gapped deployment, is the decision in [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries). How the process, the files, and the GPU serve a request is Inside an LLM Inference Server (coming soon).
+
+## Key takeaways
+
+- An open model gives you important components, above all the trained weights, so you can download, host, customise, and integrate the model in your own applications.
+- An open-weight model gives you the trained parameters and the architecture, so you can run and fine-tune it. An open-source AI model aims to give you the components required to understand, modify, and reproduce the system.
+- **Open weights are access to the trained model. Open-source AI is access to how that model was built.**
+- **The four freedoms (use, study, modify, share) need the training record.** Weights support running and fine-tuning. Study and a rebuild need the code and the data account.
+- The level of openness is whatever the licence permits and whatever components the creator released.
+
+:::info[Builds on]
+[How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [After Training an LLM](/insights/after-training-an-llm) · [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries)
+:::

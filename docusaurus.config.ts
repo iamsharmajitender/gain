@@ -179,7 +179,6 @@ const config: Config = {
             froms.push('/blueprints/pgar-blueprint');
           }
           if (existingPath === '/blueprints/agents-blueprint') {
-            froms.push('/blueprints/autonomy-blueprint');
             froms.push('/blueprints/router-blueprint');
           }
           return froms.length > 0 ? froms : undefined;
@@ -312,7 +311,13 @@ const config: Config = {
           position: 'left',
           label: 'Playbooks',
         },
-
+        {
+          type: 'doc',
+          docId: 'index',
+          docsPluginId: 'architecture',
+          position: 'left',
+          label: 'Architecture',
+        },
         {
           to: '/insights',
           label: 'Insights',
@@ -348,6 +353,7 @@ const config: Config = {
           items: [
             {label: 'Blueprints', to: '/blueprints'},
             {label: 'Playbooks', to: '/playbooks'},
+            {label: 'Architecture', to: '/architecture'},
             {label: 'Insights', to: '/insights'},
           ],
         },

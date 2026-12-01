@@ -1,0 +1,559 @@
+---
+slug: rag-ingest-pipeline
+title: "RAG Ingest Pipeline: Place Meaning on a Map Before Anyone Asks"
+description: "Ingest is the write path of RAG: parse, chunk, attach ACL, embed with model M, index dense and sparse. Retrieve can only find what this pipeline stored, under the keys you stored."
+image: ./rag-ingest-pipeline.png
+tags:
+  - ai-intelligence
+  - exp
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-06
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Parse, chunk with metadata and ACL, embed with model M, then index, with a re-embed loop back from the index](./rag-ingest-pipeline.png)
+
+# RAG Ingest Pipeline: Place Meaning on a Map Before Anyone Asks
+
+Retrieve cannot find a paragraph you never stored, a tenant flag you never attached, or a vector you embedded with a different model than the question will use. Ingest is the write path. It runs offline. It is where most "RAG does not work" bugs are born, then blamed on the chat model.
+
+This is an **explainer** of that write path. What RAG is sits in a companion primer (coming soon). What happens at question time sits in a retrieval-pipeline explainer (coming soon). Query-time governance is already [RAG Is Not a Database](/insights/rag-is-not-a-database).
+
+<!-- truncate -->
+
+## The write path
+
+```mermaid
+flowchart LR
+  Src["Sources"] --> Parse["Parse"]
+  Parse --> Clean["Clean / classify"]
+  Clean --> Chunk["Chunk"]
+  Chunk --> Meta["Metadata + ACL"]
+  Meta --> Emb["Embed with model M"]
+  Emb --> Idx["Dense + sparse index"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class Src actor
+  class Parse,Clean,Chunk,Emb process
+  class Meta gate
+  class Idx shared
+```
+<br/>
+
+Owners usually split: data / knowledge owns sources and freshness; platform owns the embedder and the index contract; security owns what ACL is allowed to mean. If those three never meet, you get a shared index and a prompt that says "do not search HR."
+
+## 1. Source and parse
+
+Start from systems of record, not from a folder of leftover PDFs. Tickets, policies, wikis, CMSs, object stores. Each source needs a **stable document id**, a **version**, and a **connector** you can re-run.
+
+Parse is lossy. Scanned PDFs, tables, headers, and "page 3 of 40" footers become junk chunks unless you choose a parser on purpose. HTML and Markdown keep structure you will want at chunk time (headings). Binary slides often do not.
+
+Track lineage: source system, URI, ingested_at, parser version. When a wrong paragraph hits the pack, you need that chain, not an index row count.
+
+:::tip[TAKEAWAY]
+**Ingest from identified sources with lineage.** A drag-and-drop corpus is a demo. A connector with document ids is a pipeline.
+:::
+
+## 2. Clean and classify
+
+Strip nav chrome, repeated headers, and boilerplate that will otherwise become the nearest neighbour to every question. Decide what must **never** be embedded: secrets, raw PII, credentials, data classified above the corpus.
+
+Classification belongs here, not in the chat prompt. If a document is out of scope for this index, drop it at write. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) still filters at read. Write-time drop is cheaper and safer.
+
+:::tip[TAKEAWAY]
+**Do not embed what retrieve must never see.** Cleaning is a quality step. Classification is a control.
+:::
+
+## 3. Chunk
+
+The embedding model takes **one** string and returns **one** vector. Chunking is how a document becomes those strings.
+
+| Choice | What it controls | Typical failure |
+| --- | --- | --- |
+| **Size** | How much meaning sits in one vector | Too big: mixed topics, weak match. Too small: no context, noisy neighbours |
+| **Boundary** | Headings vs tokens vs sentences | Mid-sentence splits; tables shredded |
+| **Overlap** | Whether a fact on a boundary is lost | Zero overlap drops the sentence the question needs |
+| **Parent / child** | Small child for find, larger parent for pack | Finding a 200-token child and packing it without the section that makes it true |
+
+There is no universal token count. Policy handbooks like heading boundaries. Logs and tickets like whole records. Tables often need a special path (row-as-chunk, or do not embed the table at all and retrieve it as structured data).
+
+A types-of-RAG guide (coming soon) is where parent-child and hierarchical indexes belong as a retrieve *shape*. This stage only needs: **chunk for the embedder you will query with**, and keep enough metadata to reconstruct the parent at pack time.
+
+:::tip[TAKEAWAY]
+**Chunk for find, keep enough to pack.** Size is a retrieval decision, not a tokenizer default.
+:::
+
+## 4. Metadata and ACL at write
+
+If retrieve must filter on tenant, doc type, language, product, or clearance, that field has to exist on the chunk **before** embed. Cosine cannot see a tenant you did not store.
+
+Minimum useful payload:
+
+| Field | Why |
+| --- | --- |
+| `doc_id`, `chunk_id`, `version` | Replay and de-dupe |
+| `source`, `uri`, `title` | Citations in the pack |
+| `tenant` / `acl` | [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) |
+| `doc_type`, `product`, `locale` | Metadata filters |
+| `updated_at` | Freshness and rank |
+
+Write ACL as data, not as a comment in the text. "Confidential" in the first sentence is not an enforcement point.
+
+:::tip[TAKEAWAY]
+**Filter keys are ingest keys.** Query-time ACL cannot invent a tenant id the index does not have.
+:::
+
+## 5. Embed with model M
+
+This is the geometry under find. An embedding model maps each chunk to one dense vector. Nearby vectors were trained to mean "similar." It does not write the answer. A dedicated embedding-model primer is coming soon. Here you only need the **contract**.
+
+### Pin one deployable key
+
+Treat the embedder like a street map. Ingest draws every chunk as a point on that map. Query embeds the question with the **same** map, then asks "who is nearby?" Mix two maps and the API still returns 200. The neighbours are from a different city.
+
+Those settings are **one key** `K`. There is not a separate search key. You freeze `K` when you write the index. Search copies it. You do not pick a new metric per question, and you do not "upgrade the embedder" in the query path.
+
+| Field | What you freeze at ingest | What search must copy |
+| --- | --- | --- |
+| **Model id and version** | Which encoder produced the numbers (`text-embedding-3-small`, `e5-base-v2`, …) | The same id and version, not a "better" sibling |
+| **Dimension** | Width of the vector (384, 768, 1536, 3072, …) | Same width. The index column cannot hold a different `D` |
+| **Pooling** | Squash many token vectors into **one** chunk vector (usually the average) | Same squash. Same sentence, different squash, different point |
+| **L2-normalize or not** | Scale each vector to length 1 **before** you store it. Not the L2 search metric | Do the same to the question, or skip on both sides |
+| **Similarity metric** | The ruler at search: cosine, inner product (IP), or L2 distance | Query with that ruler. Do not cosine-ingest and L2-query |
+
+Write it as a string you can grep in logs and in the index metadata:
+
+`e5-base-v2 | dim=768 | pool=mean | l2=true | metric=cosine`
+
+Read that example left to right. Each piece is one field of `K`.
+
+| Piece | What it fixes |
+| --- | --- |
+| `e5-base-v2` | Which encoder. Intfloat E5 **base**, version **v2**. `e5-large-v2` is a different model. |
+| `dim=768` | Each stored vector is 768 numbers wide. The index column is that wide. |
+| `pool=mean` | Average the per-token vectors into **one** vector for the chunk. |
+| `l2=true` | Shrink that vector to length 1 before you store it. Not the search ruler. |
+| `metric=cosine` | Rank neighbours by cosine. Do not query this index with inner product or L2 distance. |
+
+One chunk with this key: encode, mean-pool to 768, L2-normalize, store. Query embeds the question the same way and ranks by cosine.
+
+Change any field and every stored vector is in the wrong coordinate system. Re-embed the corpus. There is no cheap "flip the model" migration. The chat LLM is irrelevant to this step. Swapping GPT for Claude does not move a single stored vector.
+
+```mermaid
+flowchart LR
+  Ingest["Ingest: embed chunks with key K"] --> Store["Index stores vectors + K"]
+  Query["Query: embed the question with key K"] --> Find["ANN search"]
+  Store --> Find
+  Find --> Hits["Top-k ids"]
+
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Ingest,Query process
+  class Store shared
+  class Find,Hits action
+```
+<br/>
+
+##### What happens when you pass a chunk
+
+The **ingest orchestrator** calls embedder `M`. `M` does not parse, chunk, or write the index. It takes one string (or a batch of them) and returns one vector per string.
+
+Walk for `policy-12::c3`, key `e5-base-v2 | dim=768 | pool=mean | l2=true | metric=cosine | prefix=e5-query-passage`:
+
+1. **Already done.** Chunk text and ACL sit on the row: `Invoice INV-4821 is overdue. Please pay within 5 business days.` `tenant=acme`. `M` never sees the tenant field.
+2. **Prefix.** Ingest string actually sent: `passage: Invoice INV-4821 is overdue...` (E5 wants `passage:` on chunks).
+3. **Tokenize with `M`'s tokenizer.** String → ids. Count them. That count is this chunk's sequence length.
+4. **Window T.** If the count is over `M`'s context window (e5-base-v2 is often 512), the **tail is truncated**. Those tokens never enter the vector. That is why you chunk *before* this call. **B** is how many chunks you stack in this GPU/API call. It does not enlarge T. Other rows do not attend into this chunk.
+5. **Forward pass.** Encoder `M` emits one small vector per token. Shape for this chunk: `(1, T, 768)`. For a batch: `(B, T, 768)`.
+6. **Pool.** Mean of the token vectors → **one** 768-vector for this chunk. You do not store the token list.
+7. **L2-normalize.** Shrink that one vector to length 1. This is what the dense index will store.
+8. **Hand back.** Orchestrator writes `vector` next to `chunk_id`, text, ACL, and `model_key`. Sparse BM25 is a **separate** path on the same text, not a second call to `M`. The chat LLM is not in this loop.
+
+```mermaid
+flowchart LR
+  Ch["Chunk text"] --> Pref["passage: prefix"]
+  Pref --> Tok["Tokenizer of M"]
+  Tok --> Enc["Encoder M<br/>T tokens, D each"]
+  Enc --> Pool["Mean pool"]
+  Pool --> N["L2-normalize"]
+  N --> Vec["One vector"]
+  Vec --> Idx["Orchestrator writes index"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Ch actor
+  class Pref,Tok,Enc,Pool,N process
+  class Vec shared
+  class Idx action
+```
+<br/>
+
+**Who:** ingest orchestrator. **Not** HNSW. **Not** the chat model. `M` returns numbers. The index write is the next step.
+
+:::tip[TAKEAWAY]
+**One chunk in, one vector out.** Prefix, tokenize, encode, pool, maybe L2. Truncation at T is silent. B is only how many chunks share the call.
+:::
+
+#### Model id and version
+
+"Reset my password" and "I forgot my login" are near each other **only** in the space that model was trained for. Ingest with OpenAI `text-embedding-3-small`. Query with `text-embedding-3-large`, or with an open E5 checkpoint, and you are comparing Melbourne streets to a Sydney map. Both are "embedding APIs." They are not the same `M`.
+
+Version is part of the id. `e5-base-v2` is not `e5-large-v2`. A silent vendor bump behind the same product name is a new key. Pin the version in config, store it on every row, and refuse query if the serving embedder does not match.
+
+#### Dimension
+
+`M` emits `D` numbers. The index column is `D` floats wide.
+
+Ingest 1536-d `text-embedding-3-small`, then query with a 3072-d model, and the insert or the search fails (or a client truncates, which is worse: it looks like it worked). Do not pad, slice, or PCA your way into the old column. That is a new map. New `D` means new key, full re-embed.
+
+#### Pooling
+
+The model does not emit one vector for the chunk. It emits **one small vector per token** (per word-piece). Search needs a **single** point to store.
+
+**Pooling** is the squash: turn that list into one vector. **Each chunk gets one pool, so each chunk stores one vector.** For almost all RAG embedders that squash is **the average** of the token vectors (mean pool). Some model cards say "use the first token" or "use the last token" instead. You copy the card. You do not invent a squash.
+
+##### Example: one chunk, three tokens, one vector
+
+A 2-wide toy. Real models use hundreds of tokens and hundreds of dimensions. The squash is the same idea.
+
+Chunk text: `refunds five days`.
+
+| Token | Vector | Read it as |
+| --- | --- | --- |
+| `refunds` | `[6, 0]` | About money-back |
+| `five` | `[3, 3]` | Mix of money and time |
+| `days` | `[0, 6]` | About time |
+
+```mermaid
+flowchart LR
+  T1["refunds<br/>[6, 0]"] --> Mean["Mean pool: add, divide by 3"]
+  T2["five<br/>[3, 3]"] --> Mean
+  T3["days<br/>[0, 6]"] --> Mean
+  Mean --> One["One vector for this chunk<br/>[3, 3]"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class T1,T2,T3 actor
+  class Mean process
+  class One shared
+```
+<br/>
+
+**Mean pool** (the usual RAG default): add them, divide by 3.
+
+`([6, 0] + [3, 3] + [0, 6]) / 3` → **`[3, 3]`**
+
+That `[3, 3]` is the only vector this chunk stores. You do not index the three token vectors. Next you may L2-normalize this one point (below).
+
+Same sentence, other squashes, different stored points:
+
+- **Last-token pool:** keep only `days` → `[0, 6]`
+- **First-token pool:** keep only `refunds` → `[6, 0]`
+
+| Squash at ingest | Squash at query | What happens |
+| --- | --- | --- |
+| Mean `[3, 3]` | Mean `[3, 3]` | Same map. This is the contract |
+| Mean `[3, 3]` | Last token `[0, 6]` | You search a time-arrow against a mixed-arrow. Neighbours rotate. The text did not change |
+
+You almost never pick a squash to "tune retrieval." You read the model card, freeze `pooling: mean` (or whatever it says), and copy it on the question.
+
+#### L2-normalize or not
+
+Pooling gave you **one** vector per chunk. L2-normalize is a shrink-to-fit step on that vector **before you store it**. It is not the L2 search metric.
+
+Think of the vector as a walk on a grid: **3 steps east, 4 steps north**. That is `[3, 4]`.
+
+How far did you walk from the start? The straight-line distance is **5** (the 3-4-5 triangle). That 5 is the **length**.
+
+**L2-normalize** = keep walking the **same direction**, but make the walk exactly **1** long. Divide every number by 5:
+
+`[3, 4] / 5` → **`[0.6, 0.8]`**
+
+Same meaning. Smaller numbers. Length is now 1.
+
+| | Before | After L2-normalize |
+| --- | --- | --- |
+| Vector | `[3, 4]` | `[0.6, 0.8]` |
+| Direction | east and north | still east and north |
+| Length | 5 | 1 |
+
+##### Real example with numbers
+
+Question: **"How long do refunds take?"**  
+Pretend the embedder (2-d toy, same 3-4-5 walk) returns query vector **`[3, 4]`**, length 5.
+
+Two chunks in the index. **A** is the short, right paragraph. **B** is the same meaning padded (repeated text, long chunk), so the numbers are ten times bigger. Same direction, different length.
+
+| | Text | Vector | Length |
+| --- | --- | --- | --- |
+| **Query** | How long do refunds take? | `[3, 4]` | 5 |
+| **A** (right) | Refunds take 5 days. | `[3, 4]` | 5 |
+| **B** (long) | Refunds take 5 days. (same sentence, ten times as loud) | `[30, 40]` | 50 |
+
+Score = inner product (multiply matching numbers, add). Higher looks "closer."
+
+**Without L2-normalize:**
+
+- A vs query: `3×3 + 4×4` = `9 + 16` = **25**
+- B vs query: `30×3 + 40×4` = `90 + 160` = **250**
+
+**B wins.** The long chunk looks ten times more similar. It is not. It is only louder.
+
+**With L2-normalize** (divide each vector by its own length):
+
+- Query: `[3, 4] / 5` → `[0.6, 0.8]`
+- A: `[3, 4] / 5` → `[0.6, 0.8]`
+- B: `[30, 40] / 50` → `[0.6, 0.8]`
+
+Now both scores are `0.6×0.6 + 0.8×0.8` = **1.0**. Same meaning, same score. Size cannot cheat.
+
+Do this to **every chunk and the question**, or to **neither**. Default text RAG: `l2_normalize: true`. That still does not choose `metric: l2`.
+
+#### Similarity metric (cosine, IP, L2)
+
+This is the **ruler at search**, after the vector already exists. It is how the ANN decides "near": which graph edges [HNSW](/insights/how-vector-indexes-work#hnsw-hop-a-graph) draws, which [IVF](/insights/how-vector-indexes-work#ivf-probe-a-few-lists) lists a vector joins.
+
+It is not L2-normalize. One is "make this arrow length 1." The other is "how do I score two arrows."
+
+| Name in the key | When it runs | What it does |
+| --- | --- | --- |
+| **`l2_normalize: true`** | Prep, on each vector, ingest and query | Divide by length. Output is still one vector |
+| **`metric: cosine` / `ip` / `l2`** | Search, comparing two vectors | A score. Cosine = angle. IP = angle and length. L2 = straight-line distance |
+
+| Metric | What it scores | Closer means |
+| --- | --- | --- |
+| **Cosine** | Angle between vectors | Higher score |
+| **Inner product (IP / dot)** | Angle and length | Higher score |
+| **L2 / Euclidean** | Straight-line distance | **Lower** distance |
+
+On **unit vectors** (you already L2-normalized), cosine and IP rank the same, and L2 distance does too. That is why the default text key is: `l2_normalize: true`, then cosine **or** IP. The metric dropdown is then a storage detail, not a tuning knob.
+
+They disagree when length is left in. They also disagree if ingest built HNSW for cosine and query asks for L2 **distance**. The graph was not drawn for that ruler. You still get a top-k. It is the wrong neighbourhood.
+
+Exception: a model card that says unnormalized inner product / MIPS. Then `l2_normalize: false` and `metric: ip` are the key. Do not "fix" it by normalizing away the magnitude the model learned.
+
+#### Prefixes (same key, extra field)
+
+Asymmetric embedders (E5-style) train two views of the same space. Ingest must prefix passages. Query must prefix questions.
+
+- Ingest: `passage: Refunds are processed within 5 business days.`
+- Query: `query: How long do refunds take?`
+
+Use `passage:` on both sides, or skip prefixes on one side, and neighbours rotate even though `M`, `D`, pooling, and metric match. Put the prefix recipe in the key: `prefix=e5-query-passage`.
+
+| What you changed at query only | What the user sees |
+| --- | --- |
+| Different model or version | Paraphrases miss; random-looking neighbours |
+| Different dimension | Errors, or silent truncate into a nonsense space |
+| Different pooling | Same policy text, different rank |
+| Normalize on one side only | Long chunks dominate, or scores look "too small" |
+| Cosine ingest, L2 query | Top-k still returns. The wrong paragraph is rank one |
+| Forgot query vs passage prefix | Recall falls. Team blames chunk size |
+
+<Details summary="What ingest must store per chunk">
+
+The row is useless at query time unless it remembers the key that produced `vector`.
+
+```text
+chunk_id
+text
+vector            # output of model M
+sparse_terms      # for BM25 / learned sparse, if hybrid
+metadata + acl
+model_key         # M, dim, pool, metric, normalize, prefix
+source lineage
+```
+
+</Details>
+
+<Details summary="Example frozen key (config, not a prompt)">
+
+Pin this next to the index name. Query serving must load the same object. A new embedder is a new index, or a dual-write rebuild, not a config flip.
+
+```yaml
+model_key:
+  model_id: intfloat/e5-base-v2
+  dimension: 768
+  pooling: mean
+  l2_normalize: true
+  metric: cosine          # or ip; same ranking on unit vectors
+  prefix: e5-query-passage
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**The embedder is the map.** Model, dimension, pooling, normalize, metric, and prefix are one key. Freeze it at ingest. Copy it at search. Change any field, rebuild.
+:::
+
+## 6. Index dense and sparse
+
+The pooled, maybe L2-normalized vector is only **one** find structure. Write **two** when you can, from the **same chunk**:
+
+| Structure | What you store | What it finds | Misses |
+| --- | --- | --- | --- |
+| **Dense** | The vector, in an ANN (HNSW, IVF, DiskANN, pgvector). Metric must match the embedder | Paraphrase: "I forgot my login" → password-reset article | Exact IDs, SKUs, error codes, names the embedder never treated as meaning |
+| **Sparse** | Token postings (BM25) or learned-sparse terms | Exact tokens: `INV-4821`, `ECONNRESET`, `SAP-FI` | "reset my password" when the chunk says "forgot my login" |
+
+Dense is the map from section 5. Sparse is a **word index**: which chunks contain which tokens. [Inverted-index search](/insights/music-search-inverted-index) is that layout for catalogs. Same idea here, on chunk text.
+
+**HNSW, IVF, and pgvector are not three vendors.** They are how (or where) the dense vector is indexed:
+
+| Name | What it is | When you pick it |
+| --- | --- | --- |
+| **HNSW** | A **graph**. Each vector is a node with links to nearby nodes. Search hops a few links instead of scoring every row | Default for most RAG. Fast in RAM. pgvector, Pinecone, Weaviate, Milvus all speak it |
+| **IVF** | **Buckets**. Cluster the vectors, put each in a list. Search probes a few lists | Cheaper RAM than HNSW at huge `n`. Needs a train step (centroids). Stale if the corpus drifts |
+| **DiskANN** | HNSW-like graph on **SSD** | When the graph will not fit in memory |
+| **pgvector** | A **Postgres extension**, not an algorithm. Vectors sit in a table column. You `CREATE INDEX ... USING hnsw` or `ivfflat` on that column | You already have Postgres, payload, and ACL in SQL. One operational plane |
+
+Pick **one** dense ANN for this index (usually HNSW). pgvector is the store that can run HNSW. You still write sparse terms beside it.
+
+Hybrid retrieve (the retrieval-pipeline explainer, coming soon) only works if ingest wrote both. Query time cannot invent a BM25 posting you never stored.
+
+##### Example: one chunk, two indexes
+
+Chunk text: `Invoice INV-4821 is overdue. Please pay within 5 business days.`
+
+Ingest writes:
+
+```mermaid
+flowchart LR
+  Chunk["One chunk"] --> Dense["Dense: vector [0.71, 0.71, ...]<br/>in HNSW"]
+  Chunk --> Sparse["Sparse: invoice, INV-4821,<br/>overdue, pay, days"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class Chunk actor
+  class Dense process
+  class Sparse shared
+```
+<br/>
+
+| Question | Dense (meaning) | Sparse (tokens) | What you need |
+| --- | --- | --- | --- |
+| "How long do I have to pay?" | Hits. Paraphrase of the SLA | Weak. No shared rare ID | Dense |
+| "Where is INV-4821?" | Often **misses**. The model never learned that ID as a meaning | **Hits.** The token is in the posting list | Sparse |
+
+A cosine-only index cannot recover `INV-4821`. The vector is sitting in HNSW. The ID never appeared in the embedding training pairs, so "near" does not mean "same invoice number."
+
+If ingest stored only the vector, hybrid at query time has nothing to fuse. You cannot "turn on BM25" later without going back to the chunk text and writing postings.
+
+Residency and tenancy of the index are platform choices, not later prompts. [G.A.I.N RAG](/frameworks/gain-rag) treats pipelines as Native: freshness SLAs and lineage, not a manual re-index when someone notices drift.
+
+:::tip[TAKEAWAY]
+**Index for the retrieve you will run.** Dense for paraphrase. Sparse for IDs. Hybrid at query time needs both written at ingest.
+:::
+
+## Worked example: one policy through ingest
+
+One source document, one child chunk, every freeze from this page. Numbers after embed are toy 2-d so you can see pooling and L2. Production is 768 or 1536 dimensions. The steps do not change.
+
+**Source.** Finance wiki page `https://wiki.acme.internal/policies/refunds`, `doc_id: policy-12`, `version: 4`. Connector, not a drag-and-drop folder.
+
+**Parse.** HTML to Markdown. Keep the heading `Refunds and invoices`. Drop the "page 3 of 40" footer.
+
+**Clean / classify.** Strip site nav. This page is `finance`, not HR. Secrets and raw card numbers never enter embed.
+
+**Chunk.** Heading boundary. Child for find (this paragraph). Parent for pack (the whole Refunds section).
+
+Child text:
+
+`Invoice INV-4821 is overdue. Please pay within 5 business days.`
+
+**Metadata and ACL** on that child, before embed:
+
+| Field | Value |
+| --- | --- |
+| `chunk_id` | `policy-12::c3` |
+| `doc_id` / `version` | `policy-12` / `4` |
+| `tenant` / `acl` | `acme` / `finance.read` |
+| `doc_type` / `product` | `policy` / `billing` |
+| `parent_id` | `policy-12::refunds` |
+
+**Embed key** (frozen, copied at query):
+
+`e5-base-v2 | dim=768 | pool=mean | l2=true | metric=cosine | prefix=e5-query-passage`
+
+Ingest string actually sent to the model:
+
+`passage: Invoice INV-4821 is overdue. Please pay within 5 business days.`
+
+**Pooling** (toy). Three token vectors → one chunk vector:
+
+`([6, 0] + [3, 3] + [0, 6]) / 3` → `[3, 3]`
+
+**L2-normalize:** shrink that one vector to length 1 (the 3-4-5 walk above). That is what the dense index stores.
+
+**Index both** on `chunk_id policy-12::c3`:
+
+- **Dense:** HNSW in pgvector (`CREATE INDEX ... USING hnsw`, cosine / IP). Metric matches the key.
+- **Sparse:** BM25 postings `invoice`, `INV-4821`, `overdue`, `pay`, `days`.
+
+<Details summary="What landed in the store for this chunk">
+
+```text
+chunk_id:     policy-12::c3
+text:         Invoice INV-4821 is overdue. Please pay within 5 business days.
+vector:       [0.71, 0.71, ...]     # mean pool, then L2-normalize, model e5-base-v2
+sparse:       invoice, INV-4821, overdue, pay, days
+tenant/acl:   acme / finance.read
+parent_id:    policy-12::refunds
+model_key:    e5-base-v2 | 768 | mean | l2 | cosine | e5-query-passage
+```
+
+Query "How long do I have to pay?" uses the **same** key, `query:` prefix, mean pool, L2, cosine HNSW: dense hit.
+
+Query "Where is INV-4821?" uses sparse: token hit. Dense alone would often miss.
+
+Filter `tenant = acme` and `acl` works because ingest wrote those fields. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+
+</Details>
+
+**Freshness.** If the wiki edits the paragraph, re-ingest this document (new version, new vector, new postings). If you change `M`, re-embed the **corpus**. Those are different jobs.
+
+:::tip[TAKEAWAY]
+**One chunk, one key, two indexes, ACL on the row.** That is a complete ingest. Retrieve can only find what this walk stored.
+:::
+
+## 7. Freshness, lineage, re-embed
+
+Documents move. The index is wrong the moment the source moves and ingest has not. Define:
+
+- **Trigger:** event from the source, schedule, or both
+- **Unit of update:** document, not "rebuild the world" unless `M` changed
+- **Deletes:** tombstones. A removed policy must leave the index
+- **Eval gate:** a golden question set before the new vectors serve production. [RAG Is Not a Database](/insights/rag-is-not-a-database) calls this out as a demo-vs-production split
+
+Re-embed the whole corpus when the model key changes. Re-ingest a document when its bytes or ACL change. Those are different jobs. Do not use "we re-ran the notebook" as the freshness story.
+
+:::tip[TAKEAWAY]
+**Stale is a pipeline bug, not a model bug.** Deletes, versions, and an eval gate on index change are part of ingest.
+:::
+
+## Final takeaway
+
+Ingest is where you decide what retrieve is even allowed to see. Parse and chunk shape the text. Metadata and ACL shape the filters. The embedding model `M` is the map. Dense plus sparse is the index. Freshness is whether that map still matches the world.
+
+If find is wrong, generate cannot recover. Fix the write path before you swap the chat model.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood)
+:::

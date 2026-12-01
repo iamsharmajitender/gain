@@ -1,0 +1,326 @@
+---
+slug: inside-an-llm-inference-server
+title: "Inside an LLM Inference Server: Files, Code, CPU, and GPU"
+description: "What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back."
+image: ./inside-an-llm-inference-server.png
+tags:
+  - system-architecture
+  - exp
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-26
+---
+
+import Details from '@theme/Details';
+
+<br/>
+
+![An LLM inference server turning a prompt through a tokenizer into ids, then a CPU scheduler, a GPU prefill and decode step, and a stream of tokens](./inside-an-llm-inference-server.png)
+
+# Inside an LLM Inference Server: Files, Code, CPU, and GPU
+
+The weights are already filled. Inside an LLM Training Job (coming soon) is the process that wrote them. [After Training an LLM](/insights/after-training-an-llm) is the math of a request: prefill, decode, sampling, and the KV cache. This page is the server around that math. It names the files on disk, the code that stays up, and which machine does which work.
+
+The server consumes one prompt at a time and returns tokens. A frozen vocabulary of size V, and the same tokenizer the checkpoint was trained with, sit in front of the GPUs. What Is a Vocabulary (coming soon) and What Is a Tokenizer (coming soon) define those two artefacts. Here they are files the server loads and must not change.
+
+This is a companion to Stage 4 of [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood).
+
+:::tip[THE CLAIM]
+The server loads weights and a tokenizer. It does not load an optimizer. CPUs encode the prompt and schedule the step. GPUs run prefill, then one new token at a time. V never changes.
+:::
+
+<!-- truncate -->
+
+```mermaid
+flowchart LR
+    Prompt["① Prompt"] --> Tok["② Tokenizer<br/>vocabulary V"]
+    Tok --> Ids["③ Token ids"]
+    Ids --> CPU["④ CPU scheduler"]
+    CPU --> GPU["⑤ GPU<br/>prefill, then decode"]
+    GPU --> Stream["⑥ Token stream"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Prompt,Stream actor
+    class Tok,GPU process
+    class Ids source
+    class CPU runtime
+```
+<br/>
+
+The same server in three groups. The weights and the tokenizer stay on disk and are only read. The CPU encodes one prompt. The GPU prefills that prompt once, then decodes one id at a time and keeps a KV cache for that request. The caller receives a stream of pieces. The cache is dropped when the stream ends.
+
+```mermaid
+flowchart LR
+    subgraph frozen["Frozen, read only"]
+        Weights["Weights"]
+        TokF["Tokenizer and V"]
+    end
+    subgraph request["One request"]
+        Enc["CPU encodes the prompt"]
+        Prefill["GPU prefill, once"]
+        Cache["KV cache"]
+        Decode["GPU decode, one id"]
+        Enc --> Prefill
+        Prefill --> Cache
+        Cache --> Decode
+        Decode --> Cache
+    end
+    Stream["Token stream"]
+
+    TokF --> Enc
+    Weights --> Prefill
+    Weights --> Decode
+    Decode --> Stream
+    TokF --> Stream
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Weights,TokF source
+    class Enc runtime
+    class Prefill,Decode process
+    class Cache gate
+    class Stream actor
+```
+<br/>
+
+## 1. What is already frozen
+
+By the time the server process starts, four things are files. A request can choose how many new tokens to ask for. It cannot resize the model.
+
+| Already frozen | Where it lives | What the server does with it |
+| --- | --- | --- |
+| **Model shape** | `config.json`: layers, hidden size, heads, FFN width | Allocates the same tensors training filled |
+| **Context length T** | The same config, as max position embeddings | Caps prompt tokens plus new tokens |
+| **Vocabulary size V** | `config.json` plus the tokenizer files | Sizes the embedding table and the LM head |
+| **Weights** | `model.safetensors`, or a sharded set of them | Loaded into GPU memory and left unchanged |
+
+One example of each, on the same Llama-2-scale 7B from [Before Training an LLM](/insights/before-training-an-llm). The server reads these files. It does not pick new numbers.
+
+<Details summary="Model shape: config.json">
+
+Four fields allocate the tensors. `hidden_size` is D. `intermediate_size` is the FFN width. These match the training job. A server that disagrees with the checkpoint is a different model.
+
+```json
+{
+  "hidden_size": 4096,
+  "num_hidden_layers": 32,
+  "num_attention_heads": 32,
+  "intermediate_size": 11008
+}
+```
+
+</Details>
+
+<Details summary="Context length T: prompt plus new tokens">
+
+```json
+{
+  "max_position_embeddings": 4096
+}
+```
+
+T is 4,096 for the whole sequence, not for the prompt alone. A prompt of 4,000 ids can grow by at most 96 new tokens. A prompt of 5,000 ids is refused before the GPU runs. The remainder is not a second row the way a training shard would slice a long document. This request simply does not fit.
+
+</Details>
+
+<Details summary="Vocabulary size V: the two tensors it sizes">
+
+```json
+{
+  "vocab_size": 32000
+}
+```
+
+| Tensor | Shape this config allocates |
+| --- | --- |
+| **Embedding table** | `(32000, 4096)` |
+| **LM head** | `(4096, 32000)` |
+
+Every id in the prompt, and every id the server samples, must sit in `0 .. 31999`. Decode looks up the piece for that id in the tokenizer files. A different list with the same length is a silent language swap.
+
+</Details>
+
+<Details summary="Weights: the checkpoint, without the optimizer">
+
+Training wrote a bundle so a run could resume. Serving loads the values and leaves the rest on disk, or never ships them.
+
+```text
+model.safetensors              the learned weights
+model.safetensors.index.json   present when the weights are split across files
+config.json                    shape, V, T
+tokenizer.json                 piece to id, or vocab.json + merges.txt
+```
+
+There is no `optimizer.bin` in this picture. Adam moments are how training resumes. They are not how a prompt becomes the next token. If those files rode along in the folder, the server ignores them.
+
+</Details>
+
+## 2. Vocabulary and tokenizer
+
+The vocabulary is the same frozen list of V pieces the training job used. Each piece has an integer id in `0 .. V-1`. The tokenizer encodes the prompt into those ids and decodes each new id back into text. The trainer that built the list is not in this process.
+
+V still shows up in the same two tensors. The first GPU op on the prompt is an embedding lookup. The last op of every step is the LM head, scores over all V ids. Sampling reads one of them. [After Training an LLM](/insights/after-training-an-llm) is how that score becomes the next id.
+
+Special tokens are ordinary rows. On a request they mark the turn, not a packed corpus:
+
+| Id role | What it marks on a request |
+| --- | --- |
+| **bos** | Start of the prompt, when the chat template adds one |
+| **eos** | Stop. The server ends the stream when it samples this id, or when it hits the caller's max new tokens |
+| **role markers** | Where the user turn ends and the assistant turn begins, if the template uses them. They are pieces in V, added before encode |
+| **pad** | Rare on a single request. Continuous batching may pad inside a step so several prompts share one rectangle. Those pad positions are masked. They are not part of the answer |
+
+Toy vocabulary, `V = 8`, so the ids are readable. A real server uses 32,000 to 128,000 rows. The shape of the idea is the same.
+
+<Details summary="One prompt, encoded, then decoded one id at a time">
+
+```text
+id  piece
+0   <pad>
+1   <bos>
+2   <eos>
+3   the
+4   cat
+5   sat
+6   dog
+7   ran
+
+prompt text:  "the cat sat"
+ids to GPU:   1  3  4  5
+              bos the cat sat
+```
+
+Prefill consumes that row. Suppose the next sampled id is `6`. Decode looks it up and appends the piece: `dog`. The following step sends only that new id, attends over the ids already seen, and repeats until `2` (`<eos>`) or the caller's cap.
+
+</Details>
+
+The tokenizer files sit beside the weights. Same integers with a different piece list are a different language. The server should refuse to start when `vocab_size` and the tokenizer length disagree.
+
+## 3. The request, not a dataset
+
+Training read shards of many documents. A server reads one caller at a time. The body is text plus a few dials. It is not a corpus.
+
+| Field | What it is | What it is not |
+| --- | --- | --- |
+| **Prompt** | The text to encode | A path to a shard |
+| **Max new tokens** | How many ids decode may append | A new context length. T is still the config cap |
+| **Temperature** | How sharp the sample is over the V logits | A change to the weights |
+| **Stop** | An extra reason to end, often the eos piece | A second vocabulary |
+
+<Details summary="One request, and the id row it becomes">
+
+```json
+{
+  "prompt": "the cat sat",
+  "max_new_tokens": 4,
+  "temperature": 0,
+  "stop": ["<eos>"]
+}
+```
+
+Temperature 0 takes the top id at each step. The CPU encodes the prompt with the frozen tokenizer before the GPU sees it:
+
+```text
+"the cat sat"  ->  1  3  4  5
+```
+
+The answer is whatever ids come back, decoded one piece at a time, stopped at `<eos>` or at 4 new tokens, whichever arrives first. The prompt tokens are not generated again. They were the input.
+
+</Details>
+
+Many callers at once become a queue of these rows, each with its own length. They are not packed into one training-style document. Each row keeps its own past. Section 6 is how the GPU still runs them in one step.
+
+## 4. The code that serves
+
+The repo is a handful of roles. Names differ by framework. The split of responsibility is stable.
+
+| Role | What it owns |
+| --- | --- |
+| **Config and weights** | Shape, V, T, and the path to `model.safetensors` |
+| **Tokenizer** | Encode the prompt. Decode each new id. Load the same files as the checkpoint |
+| **Model** | Embedding, blocks, LM head. A forward pass only. No loss, no backward, no optimizer |
+| **Scheduler** | Which waiting requests join this step, and how many new tokens each still owes |
+| **Sampler** | Turns the V logits into one id per request, using temperature and the stop rule |
+| **HTTP handler** | Accepts the JSON, streams pieces back, records time to first token |
+
+<Details summary="Repo roles (names vary, jobs do not)">
+
+```text
+model/config.json           shape, V, T
+model/model.safetensors     weights, no optimizer state
+model/tokenizer.json        piece to id
+server.py                   HTTP: read JSON, stream text
+scheduler.py                which requests share this step
+model/forward.py            prefill the prompt, then one id per step
+sampler.py                  logits (V,) -> one id
+```
+
+</Details>
+
+The process stays up. It does not exit when a request finishes, and it does not write a new checkpoint. A restart loads the same files and continues with an empty queue.
+
+## 5. One request, two kinds of machine
+
+A node is a box: host CPUs, host RAM, a NIC, and one or more GPUs. The request splits across those parts.
+
+**CPU and host RAM.** The handler reads the JSON, runs encode, and parks the id row on a queue. The scheduler decides which rows join the next GPU step and copies those ids across. Host RAM holds the queue, the tokenizer, and the text waiting to be streamed. It does not hold the weights of a large model.
+
+**GPU memory.** The device holds the weights and the KV cache of every active request. Prefill walks the prompt ids once and stores cache entries for them. Decode then appends one new id per step and stores one more cache entry. [After Training an LLM](/insights/after-training-an-llm) is that two-phase math, including why decode is one token at a time.
+
+| | **Host (CPU)** | **Device (GPU)** |
+| --- | --- | --- |
+| **Reads** | The JSON prompt, then the tokenizer files | A row of ids, then one new id per step |
+| **Writes** | The decoded text stream, plus logs | Nothing durable. KV cache entries live until the request ends |
+| **Memory** | Queue, tokenizer, pending strings | Weights and the KV cache |
+| **Fails when** | Encode or the queue stalls and the GPU waits | The weights plus the cache of live requests do not fit |
+
+There is no backward pass and no optimizer step. The four-step training loop is a different process.
+
+## 6. How serving is split
+
+One GPU and one request is the picture above. A real server holds many requests, and a large model may not fit on one device.
+
+| Split | What each GPU holds | What it changes | Why it exists |
+| --- | --- | --- | --- |
+| **Continuous batching** | One copy of the weights. Many requests in the step | Which rows are in this step. A finished request leaves. A queued one joins | The GPU stays busy while each caller still receives one token at a time |
+| **Tensor parallel** | A slice of each layer, including the vocabulary matrices | A partial activation, then a partial vector of logits | One copy of the weights does not fit |
+| **KV cache** | The past keys and values for each live request | One new entry per decoded token, dropped when the request ends | Decode would otherwise recompute the whole prompt every step |
+
+The vocabulary tensors are the wide ones, same as training. Embedding is `(V, D)` and the LM head is `(D, V)`. Tensor parallel often cuts them on the V axis, so each GPU stores `V / N` rows and produces a partial logit vector. The sampler still needs a score for every id. The pieces are gathered before the id is chosen.
+
+The cache is the part that grows. A 7B with T of 4,096 can hold the weights and still run out of room because each live request stores a key and a value at every layer for every token so far. Longer prompts and more concurrent callers fill the card before a second copy of the weights would. When a request ends, its cache is freed. The weights stay.
+
+There is no optimizer to shard. Data parallel, as training uses it, is a second full copy of the weights serving a different slice of traffic. That is a routing choice across replicas. It is not a split inside one request.
+
+## 7. What the server writes back
+
+The caller receives text. The disk the weights live on is the same after the request as before it.
+
+| What leaves the process | Why it exists |
+| --- | --- |
+| **A stream of pieces** | Each sampled id, decoded with the tokenizer, sent as soon as it exists. Time to first token is the wait until the first piece |
+| **A stop** | eos, the caller's stop string, or max new tokens. The stream closes |
+| **Logs** | Time to first token, tokens per second, queue depth. They explain a slow request. They are not a checkpoint |
+
+Nothing in that list is a weight update. A crash mid-stream loses that answer. The next request loads the same `model.safetensors` and starts clean. Resume, in the training sense, does not apply.
+
+## 8. Where this hands off
+
+Those files were produced earlier. This process does not go back and edit them.
+
+Inside an LLM Training Job (coming soon) wrote the weights, the optimizer state, and the step. Serving never opens the optimizer state. [During Training an LLM](/insights/during-training-an-llm) is the loop that filled the values. [Aligning an LLM](/insights/aligning-an-llm) may have run a shorter loop on the same vocabulary before the files were copied here. V stayed put.
+
+[After Training an LLM](/insights/after-training-an-llm) is the geometry this server walks: one prefill of the prompt, then a decode step per new id, scores over the same V. The server is the files, the queue, and the machines around that walk.
+
+## Final takeaway
+
+An inference server is a pipeline with a frozen alphabet and frozen weights. The tokenizer turns one prompt into ids. CPUs queue those rows and stream pieces back. GPUs run the prefill and the decode loop that [After Training an LLM](/insights/after-training-an-llm) describes, and they keep a KV cache so each new token does not recompute the prompt. The weight files are the same when the stream closes. Change the piece list and the integers no longer mean what those weights learned.

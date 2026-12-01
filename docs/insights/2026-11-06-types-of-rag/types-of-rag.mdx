@@ -1,0 +1,267 @@
+---
+slug: types-of-rag
+title: "Types of RAG: Choose the Retrieve Shape, Not a Vendor"
+description: "Naive, hybrid, advanced, agentic, graph, and corrective RAG are retrieve shapes. Start hybrid for enterprise text. Add rewrite, rerank, a loop, or a graph only when the question needs that extra machinery."
+image: ./types-of-rag.png
+tags:
+  - ai-intelligence
+  - arch
+  - rag
+  - llm
+  - agents
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-06
+---
+
+<br/>
+![Six retrieve-shape cards: naive, hybrid, advanced, agentic, graph, and corrective](./types-of-rag.png)
+
+# Types of RAG: Choose the Retrieve Shape, Not a Vendor
+
+Teams shop vector databases as if the brand were the architecture. The real choice is the **retrieve shape**: one shot of vectors, hybrid lexical plus dense, a rewrite-and-rerank stack, a loop that can search again, a graph of entities, or a grader that refuses a bad pack.
+
+This is a **decision guide** for that shape. What RAG is sits in a companion primer (coming soon). The write path and read path are ingest and retrieval explainers (coming soon). Query-time governance is [RAG Is Not a Database](/insights/rag-is-not-a-database). A loop that calls retrieve is still [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+
+:::tip[THE CLAIM]
+**Pick the retrieve shape from the question, then pick the store.** Enterprise text defaults to hybrid find plus rerank, with identity on the pack. Add a loop, a graph, or a corrective grader only when one-shot hybrid cannot answer. Naive top-k is a proof, not a production type.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Types of RAG are retrieve shapes**, not vendors and not embedding brands.
+- **Start hybrid** whenever questions mix paraphrase and exact tokens (they will).
+- **Add advanced stages** (rewrite, HyDE, parent-child, rerank) when recall is fine and precision is not.
+- **Add a loop** (agentic) when the question needs more than one search, or a tool besides search.
+- **Add a graph** when the answer is a relationship among entities, not a paragraph.
+- **Add corrective / self-RAG** when you will pay latency to grade the pack and search again or abstain.
+
+## The ladder
+
+Shapes compose. Hybrid sits under advanced. Agentic still needs a find implementation. Corrective wraps any of them with a grade step.
+
+```mermaid
+flowchart TB
+  N["Naive: dense top-k"] --> H["Hybrid: dense + sparse"]
+  H --> A["Advanced: rewrite, parent-child, rerank"]
+  A --> G["Graph: entities and edges"]
+  A --> Ag["Agentic: retrieve in a loop"]
+  A --> C["Corrective: grade, retry, abstain"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class N actor
+  class H,A process
+  class Ag,G shared
+  class C gate
+```
+<br/>
+
+Every shape still needs the same two clocks: ingest wrote the map, retrieve reads it with the **same embedding model**. A types choice does not relax that contract.
+
+## 1. Naive RAG
+
+**What it is:** embed the question, take top-k from a dense index, concatenate, generate.
+
+**When it is honest:** proving that the corpus contains the answer at all. A spike, a prototype, a golden-set smoke test.
+
+**When it fails:** SKUs and error codes, mixed-topic chunks, no ACL, no rerank, always-returning-k. The demo looks like RAG. Production treats it as a missing pipeline. [RAG Is Not a Database](/insights/rag-is-not-a-database) is the write-up of that failure.
+
+Do not ship naive as the enterprise default. Keep it as a baseline in eval: if hybrid and rerank cannot beat naive on your golden set, the corpus or the embedder is the problem, not the shape.
+
+## 2. Hybrid RAG
+
+**What it is:** dense neighbours plus BM25 (or learned sparse), fused (often RRF), then metadata filters.
+
+**When to choose it:** almost all enterprise text. Users ask in paraphrase *and* paste ticket ids.
+
+**What you must have ingested:** sparse terms as well as vectors. Hybrid at query time cannot invent a BM25 index.
+
+This is the **safest first production shape**. The retrieval-pipeline explainer (coming soon) is this path with rerank and pack spelled out.
+
+## 3. Advanced RAG
+
+**What it is:** hybrid, plus one or more of:
+
+| Stage | Job |
+| --- | --- |
+| **Query rewrite / multi-query / HyDE** | Better search string than the raw question |
+| **Parent-child / hierarchical** | Find on a small child, pack the parent section |
+| **Window / sentence expand** | Rebuild context around a hit |
+| **Cross-encoder rerank** | Precision on a shortlist of 20-50 |
+| **Compression** | Fit the pack into the token budget without dropping the cite |
+
+**When to choose it:** hybrid recall is acceptable, users still get the near-miss paragraph, or child chunks are unreadable alone.
+
+**When not to:** you have not pinned the embedding model, ACL, or hybrid yet. Advanced stages will not fix a wrong map.
+
+## 4. Agentic RAG
+
+**What it is:** retrieve is a **tool** (or a named stage) inside a plan-act-observe loop. The model may search more than once, reformulate, or call other tools.
+
+**When to choose it:** multi-hop questions, "compare these two policies," or retrieve plus a transactional tool on the same route.
+
+**When not to:** single-shot FAQ. A loop adds latency, failure modes, and a larger blast radius. [What Is an Intent Router](/insights/what-is-intent-router) should still pick whether this question is allowed to enter a retrieve loop. [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) still gates every search.
+
+Standalone RAG vs agent-driven RAG is already drawn in [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). Agentic is a control-flow type, not a new vector metric.
+
+## 5. Graph RAG
+
+**What it is:** ingest extracts entities and edges (or you already have a knowledge graph). Retrieve walks or queries that graph, then packs neighbourhoods or subgraph summaries, not only text chunks.
+
+**When to choose it:** the answer is "how are these things related" (org, product, claims, lineage) and paragraph search keeps missing the join.
+
+**When not to:** a handbook Q&A. Graph construction is an ingest program of its own. Do not add a graph because a vendor keynote had one.
+
+## 6. Corrective and self-RAG
+
+**What it is:** a grade wrapped around any earlier shape. Find still runs. A grader then looks at the pack, or at a draft written from that pack, and picks one of three outcomes: the pack is enough, search again with a new query, or abstain. Corrective RAG (CRAG) and self-RAG are two ways to build that grader. They sit under this shape. They are not extra rungs on the ladder.
+
+```mermaid
+flowchart TB
+  Find["Find under any earlier shape"] --> Grade["Grade the pack"]
+  Grade -->|"enough"| Gen["Generate with cites"]
+  Grade -->|"wrong, or budget spent"| Abs["Abstain"]
+  Grade -->|"thin, retries left"| Rewrite["Rewrite and search again"]
+  Rewrite --> Find
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Find,Gen,Rewrite process
+  class Grade,Abs gate
+```
+<br/>
+
+Rerank still orders the shortlist underneath. A high rerank score means "best of what came back." The grader is the step that can drop chunks, rewrite, search again, or refuse. A score floor on the reranker can fire abstain, and that floor is worth calibrating. It does not rewrite the query.
+
+### The three outcomes
+
+**Pack is enough.** Kept chunks support an answer and do not contradict each other. Generate from the kept pack, with citations. This needs a relevance bar you calibrated. Top-k always returns k. That count is not the bar.
+
+**Search again.** The pack is off-topic, ambiguous, or too thin, and a retry budget remains. Rewrite so the next search string is different, then find again. This needs a small fixed retry budget and a rewrite that changes the query.
+
+**Abstain.** The pack is wrong, contradictory, or the retry budget is spent. Return a refusal the product shows. Leave generate uncalled on that pack. This needs a visible refusal: a message, a handoff, or a ticket.
+
+A grader whose only outputs are "looks good" and "search again" cannot refuse. Search-again on the same string is a second bill for the same miss.
+
+### Two ways to build the grader
+
+| | **Corrective (CRAG)** | **Self-RAG** |
+| --- | --- | --- |
+| **Who grades** | A separate evaluator on the retrieved documents | The generator, prompted or trained to emit critique tokens beside the text |
+| **What it scores** | Each chunk: correct, incorrect, or ambiguous | Whether to retrieve, whether a chunk is relevant, whether a sentence is supported, whether the reply is useful |
+| **On a bad pack** | Drop incorrect chunks. Strip the rest down to the sentences that bear on the question. If too little remains, rewrite and search again | The same model can skip retrieval, drop a passage, or reject its own sentence |
+| **What you pay** | An extra model call on the critical path, plus another grade on each retry | A model trained to emit those tokens, or a prompt that asks the writer to critique itself |
+| **Choose it when** | Approval of the pack must be a separate decision from the writer, so you can eval the evaluator on its own | You want retrieve-or-not and sentence-level support in one model, and you will score those critique decisions in eval |
+
+**CRAG, one grade at a time.** Correct chunks stay. They can be decomposed into strips so the pack keeps the sentences that answer the question and drops the rest of the hit. Incorrect chunks are removed. If nothing correct remains, rewrite and find again, or abstain once the retry budget is spent. Ambiguous means some signal and some noise: keep the strips that bear on the question, then decide whether a second corpus is allowed to fill the gap.
+
+The CRAG paper's external fallback is web search. On a governed corpus that fallback is a trust-boundary choice. Prefer another index you already operate, under the same identity rules, or abstain. The public web is a different pack.
+
+**Self-RAG, one critique at a time.**
+
+| Critique | The question | If the answer is no |
+| --- | --- | --- |
+| **Retrieve** | Does this turn need a search? | Skip find when the route allows an ungrounded reply. If the route requires evidence, abstain |
+| **Relevance** | Does this chunk help this question? | Drop the chunk before it enters the draft |
+| **Support** | Is this sentence fully supported, partly supported, or unsupported? | Drop an unsupported sentence. If the reply cannot stand without it, abstain |
+| **Utility** | Is the reply useful for this question? | Regenerate inside the retry budget, or abstain |
+
+The published design trains the generator to emit those critiques as tokens, so inference can threshold them. A prompt that says "check your work" is the same control flow with a weaker guarantee: the writer is grading a draft it wants to keep. Keep the prompt as a starting implementation. Promote it after eval shows the critique rejects drafts the golden set marks wrong.
+
+### Where the grade sits
+
+Grade the **pack before generate** when a wrong cite is the incident you are buying latency to avoid. The user never sees a draft built on a bad pack, and generate never runs on garbage. That is the CRAG default.
+
+Grade the **draft after generate** when the remaining failure is a sentence the kept chunks do not support. A relevant paragraph can still be quoted into a claim it does not make. That is the self-RAG default, and it is a valid second check on a CRAG pack.
+
+Run the pack grade first. Add the draft grade when eval still shows unsupported sentences after the pack was marked correct. Both grades on every request, with no measurement that the second one catches a different failure, are two model calls for one decision.
+
+### What you must have before you call it this shape
+
+- An **abstain path** the product shows. Refusal sits in the same family of outcomes as an answer.
+- An **eval on the grader**. Score the grade itself: which chunks were called correct, incorrect, or ambiguous, and whether abstain fired when the golden set has no evidence. Final-sentence accuracy hides a grader that always approves.
+- A **retry cap**, and a rewrite that produces a different query. Search-again with no stop is an unbudgeted loop.
+- A **find that already works**. Grading a naive top-k, then searching that same index again, walks around the original miss.
+
+### When the retry is a grade, and when it is a plan
+
+Agentic RAG searches again because the question needs another hop or another tool. Corrective RAG searches again because this pack failed a grade. An agent loop with no grader writes from a bad pack. A corrective wrapper with no plan does not split "compare these two policies" into two searches. Put a grader on the retrieve tool when the question needs both. That is the two shapes composed.
+
+**When to choose it:** the cost of a wrong cite is higher than the cost of a slower answer or a refusal. Regulated policy answers, clinical or legal lookup, any path where a fluent invention is the incident.
+
+**When not to:** there is no abstain UX, no eval on the grader, or the find underneath is still naive. A second model that always says "looks good" is theatre.
+
+This shape is the natural partner of [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem): the system must be allowed to say it does not know.
+
+## Other shapes, one line each
+
+| Shape | Note |
+| --- | --- |
+| **Multimodal** | Embed images or audio as well as text. Same two clocks, different encoder. Follow that model's metric. |
+| **SQL / structured RAG** | Retrieve is a query over tables, not chunks. Still a pack, still identity. |
+| **Memory** | Session summaries and prefs. Not a corpus index. Do not merge them into one store "for simplicity." |
+
+Late-interaction (ColBERT) and learned-sparse (SPLADE) are **find architectures** under hybrid/advanced, not peer types on this ladder.
+
+## How to choose
+
+| If the question looks like | First shape | Add next |
+| --- | --- | --- |
+| "Can this corpus answer at all?" | Naive baseline | Hybrid |
+| Policy, support, mixed paraphrase and ids | **Hybrid** | Rerank, parent-child |
+| Vague questions, near-miss paragraphs | Advanced | Rewrite / HyDE, then rerank |
+| Multi-hop or retrieve-plus-tools | Agentic | Still hybrid inside the tool |
+| "How is A related to B?" | Graph | Only if entity extraction is owned |
+| Wrong cite is worse than a refusal | Corrective | CRAG (separate grader) or self-RAG (critique tokens), plus a visible abstain, measured |
+
+Regulatory and multi-tenant assistants: hybrid (or advanced) **plus** [governed retrieval](/insights/retrieval-is-a-governed-action), regardless of type. Shape does not replace identity.
+
+```mermaid
+flowchart TB
+  Q["What must retrieve do?"] --> Exact["Paraphrase and exact tokens"]
+  Q --> Hop["Several searches or other tools"]
+  Q --> Rel["Relationships among entities"]
+  Q --> Safe["Refuse a bad pack"]
+  Exact --> Hy["Hybrid + rerank"]
+  Hop --> Ag["Agentic, retrieve as a tool"]
+  Rel --> Gr["Graph RAG"]
+  Safe --> Cr["Corrective / self-RAG"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Exact,Hop,Rel,Safe process
+  class Hy shared
+  class Ag,Gr action
+  class Cr gate
+```
+<br/>
+
+Pin the embedding model before you climb the ladder. A graph on the wrong encoder, or an agent loop on cosine-only find, still returns the wrong neighbours, just with more steps.
+
+## Key takeaways
+
+- **Choose a retrieve shape, then a store.** Naive is a baseline. Hybrid is the default. Everything else is a reason.
+- **Do not skip hybrid** because the vector vendor looks complete. Exact tokens will show up.
+- **Do not skip governance** because the type is advanced. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) applies to every shape.
+- **Agentic and graph are expensive types.** Earn them with question patterns, not with a reference architecture slide.
+- **Corrective is how RAG is allowed to shut up.** If you cannot abstain, you do not have a type. You have a generator.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [What Is an Intent Router](/insights/what-is-intent-router) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime)
+:::

@@ -14,14 +14,14 @@ pagination_prev: null
 pagination_next: null
 ```
 
-Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting, `draft: true` only. At publish, remove `draft` and set `unlisted: true`. Do not add insight `tags`, `authors`, `homepage`, or `date`.
+Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting, `draft: true` only. At publish, remove `draft`. Set `unlisted: true` only when a parent System Design insight exists. A standalone page stays listed on `/architecture`. Do not add insight `tags`, `authors`, `homepage`, or `date`.
 
 ## Open and close
 
 After frontmatter:
 
-1. Hero `![alt](./{companion-slug}.png)`
-2. `# {title}`
+1. `# {title}`
+2. Hero `![alt](./{companion-slug}.png)`
 3. One short paragraph: this page is the detailed architecture for the parent story. Link back:
 
 **Parent insight:** [{parent title}](/insights/{parent-slug})

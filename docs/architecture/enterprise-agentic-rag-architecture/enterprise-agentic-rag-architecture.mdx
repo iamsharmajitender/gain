@@ -1,0 +1,665 @@
+---
+id: enterprise-agentic-rag-architecture
+slug: /enterprise-agentic-rag-architecture
+title: "Enterprise Agentic RAG: High-level architecture"
+description: "Services, APIs, store keys, and the request path for hybrid retrieval across SharePoint, Confluence, and the enterprise wiki."
+draft: true
+pagination_prev: null
+pagination_next: null
+---
+
+import Details from '@theme/Details';
+
+# Enterprise Agentic RAG: High-level architecture
+
+![Service map from SharePoint, Confluence, and the enterprise wiki through connectors, processing, embedding, hybrid indexes, retrieval, and the agentic API](./enterprise-agentic-rag-architecture.png)
+
+Draft for architecture review (version 1.0). Pattern: enterprise hybrid RAG with an agentic API.
+
+This page is the service design for a shared knowledge retrieval platform. SharePoint, Confluence, and the enterprise wiki stay the systems of record. The platform ingests them, chunks them, embeds them, and answers agents through an API that enforces source permissions. It is a governed capability. It is not a vector database wired to a model.
+
+## Problem statement
+
+Agents and enterprise applications need one way to find knowledge that already lives in SharePoint, Confluence, and the internal wiki. A live crawl on every question couples agent traffic to those platforms and still misses conceptual matches. A vector-only index misses exact terms: product names, API identifiers, error codes. A keyword-only index misses the same idea phrased another way.
+
+The scarce thing is an authorised passage. If retrieval returns a chunk the caller cannot open in the source system, the platform has disclosed it, even when the model later "decides" to hide it. If every question hits Graph, Confluence, or the wiki directly, those systems take agent load they were not sized for.
+
+The platform has to:
+
+1. Retrieve across SharePoint, Confluence, and the enterprise wiki through one capability.
+2. Accept natural-language questions from agents.
+3. Keep structure, metadata, ownership, version, and permissions from the source document.
+4. Run semantic search, keyword search, and hybrid retrieval.
+5. Return grounded answers with citations and links to the original document.
+6. Let many agents and applications share the same platform.
+7. Sync content and permissions incrementally.
+8. Meet enterprise security, scale, resilience, and observability expectations.
+
+Latency budgets and availability targets are not set on this page. They come from expected usage and the service-level agreement. Until then, the query path is index-local and must not crawl the source on the user's question.
+
+## Assumptions
+
+- SharePoint Online, Confluence, and the enterprise wiki remain authoritative. The platform stores snapshots and indexes. It does not become the editor of record.
+- Each source has a dedicated connector. A new repository is a new connector mapped onto the same document model, not a fork of the retrieval service.
+- Ingest is asynchronous. A save in SharePoint publishes a change. It does not call the embedder inline.
+- The first load is a full ingest. After that, only changed, deleted, or re-permissioned documents are reprocessed. A scheduled reconciliation catches missed events.
+- Permission changes are a separate, higher-priority stream from content edits. A user who loses access must stop matching before the next content crawl finishes.
+- Chunks are hierarchical and structure-aware. Fixed token windows are not the default. Starting sizes (400-600 tokens, 50-80 overlap, floor 100, ceiling 800) are evaluation knobs, not permanent constants.
+- One embedding model and one preprocessing path serve both documents and queries. A new model or a new dimension is a new index generation and a controlled cutover.
+- Pooling follows the model card. Mean pooling is the default only when the card allows it. The platform does not invent a second squash.
+- Similarity is cosine. Dot product is equivalent only when vectors are normalised. Euclidean distance is not the production metric.
+- Production vector search is approximate nearest neighbour on an HNSW graph. Exact k-nearest neighbour is the recall benchmark, not the serving path.
+- Keyword search is BM25. Fusion is reciprocal rank fusion. A cross-encoder reranks the fused list before context is assembled.
+- Starting retrieval widths: 50 vector candidates, 50 BM25 candidates, fusion, rerank those candidates, return 5-10 authorised chunks. `top_k` on the API is the final set, not the candidate width.
+- Identity comes from Microsoft Entra ID on the server. Groups, roles, and attributes in the request body are ignored.
+- Authorisation is deterministic: role-based, attribute-based, and the source document ACL. The model never allows or denies a document.
+- Index collections (architecture, policy, project, operations, standards) are operational segments. They are not a substitute for the document ACL.
+- Agents call the knowledge API. They do not hold credentials for the vector index, the keyword index, or the source platforms.
+- Retrieved text is untrusted data. A passage cannot grant tools, change policy, or override the system prompt.
+- Azure is the preferred stack, subject to enterprise standards. Elasticsearch, or PostgreSQL with pgvector, is an acceptable index substitute when an existing investment justifies it.
+
+### Decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| ADR-001 | Hybrid retrieval, not vector-only | Enterprise pages mix exact identifiers with conceptual prose. BM25 covers the first. Vectors cover the second |
+| ADR-002 | HNSW for serving. Exact KNN for the benchmark | HNSW is the scale path. Exact search tells us what recall the approximation gave up |
+| ADR-003 | Cosine as the default similarity | Directional similarity, and the usual metric for normalised embedding models |
+| ADR-004 | Hierarchical structure-aware chunking, not fixed windows | Headings, tables, and section links keep citations pointed at the right passage |
+| ADR-005 | One retrieval platform, with optional index segments | Many agents share the capability. Segments are for operations and governance, not for a second security model |
+| ADR-006 | Server-side authorisation, not an LLM judgement | Access is a function of identity and the source ACL. The model only sees chunks that already passed |
+
+## Service diagram
+
+Write path. Sources stay outside the platform. Connectors publish changes. Processing and embedding update stores. The query path is not on this diagram.
+
+```mermaid
+flowchart LR
+    SP["SharePoint"] --> Conn["source-connectors"]
+    CF["Confluence"] --> Conn
+    Wiki["Enterprise wiki"] --> Conn
+    Conn --> Bus["event-bus"]
+    Bus --> Proc["document-processing"]
+    Proc --> Blob["object-storage"]
+    Proc --> Meta["metadata-store"]
+    Proc --> Emb["embedding-service"]
+    Emb --> Vec["vector-index"]
+    Emb --> Lex["keyword-index"]
+
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class SP,CF,Wiki action
+    class Conn,Bus,Proc,Emb process
+    class Blob,Meta,Vec,Lex runtime
+```
+<br/>
+
+Read path. The agent hits `knowledge-api`. Retrieval searches both indexes under a filter built from the token, reranks, then rechecks the ACL. The answer model is called only with chunks that survived that check.
+
+```mermaid
+flowchart LR
+    Agent["AI agents"] --> API["knowledge-api"]
+    API --> IdP["Entra ID"]
+    API --> Retr["retrieval-service"]
+    Retr --> PDP["authorisation"]
+    Retr --> Vec["vector-index"]
+    Retr --> Lex["keyword-index"]
+    Retr --> ACL["acl-store"]
+    Retr --> Rank["reranker"]
+    API --> Model["answer model"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Agent actor
+    class API,IdP,PDP gate
+    class Retr,Rank,Model process
+    class Vec,Lex,ACL runtime
+```
+<br/>
+
+## Per-service role, APIs, and store keys
+
+Preferred platform, subject to enterprise standards:
+
+| Layer | Choice |
+| --- | --- |
+| API gateway | Azure API Management |
+| Authentication | Microsoft Entra ID |
+| SharePoint | Microsoft Graph |
+| Confluence | Atlassian REST API |
+| Events | Azure Event Grid or Service Bus |
+| Object storage | Azure Blob Storage |
+| Metadata | Azure SQL or Cosmos DB |
+| Embeddings | Azure OpenAI |
+| Vector and keyword search | Azure AI Search |
+| Vector algorithm | HNSW |
+| Similarity | Cosine |
+| Keyword | BM25 |
+| Fusion | Reciprocal rank fusion |
+| Rerank | Azure AI Search semantic ranker or a cross-encoder |
+| Agent host | Azure AI Foundry, or orchestration owned by the calling application |
+| Policy | Central policy decision point, or OPA |
+| Telemetry | Azure Application Insights |
+
+### content-sources
+
+**Role.** Systems of record: SharePoint Online, Atlassian Confluence, and the internal wiki. Later repositories plug in the same way. They own the document the human edited, the version history, and the permission that matters in an audit. The retrieval platform must not overwrite them.
+
+**APIs.** None of ours. Connectors call Graph, the Confluence REST API, or the wiki's approved API or crawl.
+
+**Store keys.** None on this platform.
+
+### source-connectors
+
+**Role.** One connector per source. It performs the first full ingest, then incremental sync: change detection, version tracking, permission extraction, deletion detection, attachment discovery, retry, and dead-letter. It maps source-specific fields onto the canonical document. It publishes events. It does not embed, rank, or answer.
+
+SharePoint, via Microsoft Graph: sites and libraries, pages and files, metadata, versions, user and group permissions, sharing, change notifications.
+
+Confluence, via the Atlassian REST API: spaces, pages, hierarchy, body, versions, labels, attachments, user and group permissions.
+
+Enterprise wiki: the platform API or an approved crawl, then the same canonical mapping.
+
+**APIs.** No public client API. Internal work is event publication and a reconciliation job.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| event | `DocumentChanged` | connector to event-bus | Latest document id, version, content pointer, content hash |
+| event | `AclChanged` | connector to event-bus | Document id and the grant set. Higher priority than content |
+| event | `DocumentDeleted` | connector to event-bus | Document id to remove from blob, metadata, chunks, and both indexes |
+| job | reconciliation | scheduler inside the connector | Diff against the source. Republish anything the webhook missed |
+
+**Store keys.** A cursor per source, not the corpus.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `sync:{source}:cursor` | string | Last change token or high-water timestamp | Advance after a successful publish |
+| `sync:{source}:dead:{eventId}` | hash | Payload and attempt count | Retry, then hold for replay |
+
+### document-processing
+
+**Role.** Turns source HTML and files into one internal document, then into parent and child chunks. It parses HTML and office files, extracts text, headings, tables, and code blocks, pulls attachments, normalises metadata, classifies, counts tokens, and hashes content. It does not call the model and it does not decide who may read the page.
+
+The canonical document is the contract every connector must fill: `document_id`, `source_system`, `source_document_id`, `document_title`, `document_content`, `document_url`, `parent_document_id`, `workspace_or_space`, `author`, `owner`, `created_timestamp`, `modified_timestamp`, `version`, `classification`, `document_status`, `access_control_list`, `content_hash`.
+
+Chunking keeps the page as the parent and sections as children. A fixed split by token count will cut a control away from the heading that defines it. Each chunk stores the parent document id, the heading path, the document version, and the source URL, so a hit can be cited as a passage without losing the page.
+
+Example parent, Enterprise API Security Standards:
+
+```mermaid
+flowchart TB
+    Doc["Enterprise API Security Standards"] --> C1["Introduction"]
+    Doc --> C2["Authentication: OAuth 2.0"]
+    Doc --> C3["Authentication: OpenID Connect"]
+    Doc --> C4["Authorisation: RBAC"]
+    Doc --> C5["Authorisation: ABAC"]
+    Doc --> C6["API Gateway Standards"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Doc process
+    class C1,C2,C3,C4,C5,C6 runtime
+```
+<br/>
+
+Starting chunk parameters, to be tuned on the evaluation set:
+
+| Parameter | Start |
+| --- | --- |
+| Chunk size | 400-600 tokens |
+| Overlap | 50-80 tokens |
+| Maximum | 800 tokens |
+| Minimum | 100 tokens |
+| Method | Structure-aware, heading hierarchy |
+| Context prefix | Page title and heading path |
+
+**APIs.** No public client API. Consumes `DocumentChanged` and writes the stores below.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `doc:{documentId}` | hash | Canonical fields, status, owner, classification, version, source URL | Upsert on change. Delete on `DocumentDeleted` |
+| `src:{source}:{sourceDocumentId}` | string | Platform `document_id` | Idempotent lookup so a replay does not fork a second document |
+| `doc:{documentId}:chunk:{chunkId}` | hash | Text, heading, parent section, chunk number, token count, content hash, document version | Replace the whole set for this version. Drop chunks the new version no longer has |
+| `blob:{source}:{documentId}:{version}` | object | Snapshot, extracted text, attachments, parsed form, where retention allows | Write the version. Do not serve it on the query path |
+
+### embedding-service
+
+**Role.** Turns a chunk into one vector with the enterprise embedding model, and turns a query into a vector with that same model and the same preprocessing. It must handle enterprise terms, technical docs, and natural-language questions, at a fixed dimension, under the data-handling standard. It records `embedding_model_id` on every vector. It does not mix generations in one index.
+
+Pooling is whatever the model card specifies. Mean pooling (the average of token vectors) is acceptable when the card says so. Max pooling and CLS pooling are used only when the card says so.
+
+Cosine similarity is the score: the dot product of A and B, divided by the product of their lengths. On normalised vectors, dot-product order matches cosine order. Euclidean distance is recorded as an alternative and is not the serving metric.
+
+HNSW is the approximate nearest-neighbour index. Upper graph layers take long hops. Lower layers walk the neighbourhood. Exact KNN scans stored vectors and is reserved for measuring how much recall HNSW gave up.
+
+```mermaid
+flowchart TB
+    Q["Query vector"] --> Upper["Upper layer: long hops"]
+    Upper --> Mid["Lower layers: neighbourhood"]
+    Mid --> Cand["Candidate set"]
+    Cand --> Score["Cosine rank"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Q actor
+    class Upper,Mid,Score process
+    class Cand runtime
+```
+<br/>
+
+Starting HNSW parameters, to be retuned for corpus size, latency, memory, and recall:
+
+| Parameter | Start | Role |
+| --- | --- | --- |
+| M | 16 | Graph connectivity |
+| efConstruction | 200 | Build quality |
+| efSearch | 100 | Candidates explored at query time |
+| Top K | 50 | Vectors passed to fusion |
+
+| Technique | Role | Decision |
+| --- | --- | --- |
+| Cosine | Similarity | Adopt |
+| Dot product | Similarity | Alternative, when vectors are normalised |
+| Euclidean | Distance | Alternative, not the default |
+| Mean pooling | Squash token vectors | Only if the model card says so |
+| Exact KNN | Full scan | Benchmark |
+| ANN | Candidate subset | Adopt |
+| HNSW | ANN graph | Adopt |
+
+Cosine and HNSW are different layers. Cosine scores a pair. HNSW chooses which pairs get scored.
+
+**APIs.** No public client API. Called by document-processing for chunks and by retrieval-service for the query vector.
+
+**Store keys.** Vectors live in the search index, not in a side cache the agent can read.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `emb:{modelId}:chunk:{chunkId}` | vector | Fixed-dimension embedding | Upsert with the chunk. Delete with the document. Never query across `modelId` |
+
+### search-index
+
+**Role.** Two indexes over the same chunk ids. The vector index answers conceptual similarity. The keyword index answers exact terms. Both carry the same document id, source, title, heading path, version, classification, status, timestamp, and a permission payload the filter can use. The permission payload is a hint for pre-filtering. The ACL store remains the check that must pass.
+
+Logical collections may split architecture, policy, project documentation, operational knowledge, and technical standards. A collection does not grant access.
+
+**APIs.** No public client API. retrieval-service is the only reader. embedding-service and document-processing are the writers.
+
+**Store keys.** One search document per chunk.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `chunk:{chunkId}` | search document | Text, vector, document id, source, title, heading path, classification, status, version, modified time, permission payload, `embedding_model_id` | Vector query and BM25 query, both with a server-built filter. Replace on re-index. Delete with the parent document |
+
+### acl-store
+
+**Role.** The grant set copied from the source, kept current independently of the prose. A SharePoint permission change updates this store even when the bytes of the file did not change. Retrieval fail-closes when a document has no grant row.
+
+**APIs.** No public client API. Connectors write. retrieval-service reads.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| internal | upsert grants | connector on `AclChanged` | Replace the grant set for `document_id` and stamp `last_verified_timestamp` |
+| internal | lookup | retrieval-service | Allow or deny for this principal, including group expansion already resolved |
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `acl:{documentId}:{principalId}` | hash | Principal type (user or group), permission, source system, inheritance flag, last verified time | Upsert on permission sync. Delete when the source revokes. Lookup on the post-check |
+
+### authorisation
+
+**Role.** Builds the filter and answers the post-check. It reads the Entra token (user, tenant, groups, application identity, claims) and document attributes (classification, business unit, owner, tenant). It applies role-based access, attribute-based access, and the source ACL together. It does not embed, rank, or generate prose.
+
+The filter is assembled on the server. A client-supplied filter is not trusted.
+
+**APIs.** Internal only, called by knowledge-api and retrieval-service.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| internal | `POST /authz/filter` | knowledge-api | A filter expression tied to this token |
+| internal | `POST /authz/check` | retrieval-service | Allow or deny per `document_id` after candidates return |
+
+**Store keys.** None of its own. It reads `acl-store` and the token.
+
+### retrieval-service
+
+**Role.** Runs hybrid search for one authorised caller. Order of work: validate identity, resolve permissions, filter, vector search, keyword search, fuse, rerank, validate again, assemble context, attach citations. It never asks the model whether a document is allowed. It never returns a chunk that failed the post-check.
+
+Vector leg: embed the query, HNSW, cosine, 50 candidates, under the filter.
+
+Keyword leg: BM25 over term frequency, inverse document frequency, and length normalisation. Same filter, 50 candidates. This is the leg that finds application names, API ids, and error codes.
+
+Fusion: reciprocal rank fusion. For each document, add `1 / (k + rank)` across the lists it appears in. `k` starts at 60. Ranks do not have to share a unit with raw BM25 or cosine scores.
+
+Rerank: a cross-encoder, or the Azure AI Search semantic ranker, scores query and passage together. A bi-encoder cannot do this step. It already encoded them apart.
+
+| Knob | Start |
+| --- | --- |
+| Vector candidates | 50 |
+| BM25 candidates | 50 |
+| Fusion | Reciprocal rank fusion, `k = 60` |
+| Rerank width | 50 |
+| Final context | 5-10 authorised chunks |
+
+**APIs.** No public client API. knowledge-api is the caller.
+
+**Store keys.** None. It reads the search index and the ACL store. It may cache a filter or a result only when the cache key includes the security context, and only until the next ACL change or an explicit revalidation.
+
+### knowledge-api
+
+**Role.** The only door for agents and applications. Search, fetch a document the caller may see, find related documents, compare standards, summarise, surface conflicts, and produce a grounded answer. It derives the principal from the token. Fields on the body that name a user, a group, or an ACL are ignored. It passes the model only authorised chunks, and it checks that every citation URL is the `source_url` stored on the document.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/knowledge/search` | agent or application | Authorised hits: text, section, source, version, URL |
+| `POST` | `/knowledge/retrieve` | agent or application | Assembled context for a question, already filtered |
+| `GET` | `/knowledge/documents/{id}` | agent or application | Metadata if the ACL allows, otherwise not found |
+| `GET` | `/knowledge/documents/{id}/related` | agent or application | Related documents the caller may also read |
+| `POST` | `/knowledge/answer` | agent or application | Grounded answer plus citations. Refuses if no authorised context |
+| `POST` | `/knowledge/feedback` | agent or application | Relevance judgement for evaluation. Does not change ACL |
+
+Click each block to expand. Collapsed by default.
+
+<Details summary="POST /knowledge/search (JSON)">
+
+`sources` narrows which connectors to read. It does not grant access. `top_k` is the final authorised set. The service still retrieves the wider candidate lists internally.
+
+```json
+{
+  "request": {
+    "method": "POST",
+    "path": "/knowledge/search",
+    "body": {
+      "query": "What are our approved event-driven architecture standards?",
+      "sources": ["confluence", "sharepoint", "wiki"],
+      "search_mode": "hybrid",
+      "top_k": 10
+    }
+  },
+  "response": {
+    "results": [
+      {
+        "document_id": "DOC-1001",
+        "chunk_id": "CHK-1001-4",
+        "source": "confluence",
+        "title": "Enterprise Event Architecture",
+        "section": "Event Design Principles",
+        "content": "The approved event architecture...",
+        "source_url": "https://company.example/wiki/1001",
+        "document_version": 12,
+        "document_status": "approved",
+        "modified_timestamp": "2026-10-02T04:11:00Z"
+      }
+    ]
+  }
+}
+```
+
+</Details>
+
+<Details summary="POST /knowledge/answer (JSON)">
+
+The model sees `results` from search, not the raw index. Citations are copied from `source_url` and `document_version`.
+
+```json
+{
+  "request": {
+    "method": "POST",
+    "path": "/knowledge/answer",
+    "body": {
+      "query": "What are our approved event-driven architecture standards?",
+      "search_mode": "hybrid",
+      "top_k": 8
+    }
+  },
+  "response": {
+    "answer": "Approved events are immutable facts with a named owner and a versioned schema.",
+    "citations": [
+      {
+        "document_id": "DOC-1001",
+        "document_version": 12,
+        "document_status": "approved",
+        "source_url": "https://company.example/wiki/1001"
+      }
+    ]
+  }
+}
+```
+
+</Details>
+
+**Store keys.** Feedback only. Answers are not a system of record.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `fb:{feedbackId}` | hash | Query, chunk ids, judgement, principal, time | Append for evaluation. Never used as an ACL |
+
+### agent-runtime
+
+**Role.** The caller's orchestrator (Azure AI Foundry or the application). It decides that a question needs enterprise knowledge, calls the knowledge API, and may call search again when the first pack is thin. It treats approved standards differently from drafts and from historical versions, using `document_status` and `document_version` from the response. It does not connect to Graph, Confluence, the wiki, or the vector index.
+
+**APIs.** None on this platform. It is a client of knowledge-api.
+
+**Store keys.** None here. Conversation state stays in the agent host.
+
+### Delivery sequence
+
+| Phase | Build |
+| --- | --- |
+| 1. Foundation | Canonical document, SharePoint and Confluence connectors, ingest and parse, metadata and object storage |
+| 2. Search | Chunking, embeddings, HNSW, BM25, hybrid retrieval, reciprocal rank fusion |
+| 3. Security | Entra ID, ACL extract and sync, RBAC and ABAC, pre-filter and post-check, audit |
+| 4. Agentic API | Search and retrieve, orchestration, context assembly, citations, multi-step retrieval |
+| 5. Production | Evaluation set, HNSW and retrieval tuning, security test, load test, dashboards and support |
+
+The wiki connector can follow the same contract as soon as its API or crawl is approved. It should not block the SharePoint and Confluence foundation.
+
+## Swim lanes per interaction
+
+### Incremental synchronisation
+
+A changed page, not a full crawl. Reconciliation uses the same lane when a webhook was missed.
+
+```mermaid
+sequenceDiagram
+    participant Src as content-source
+    participant Conn as source-connector
+    participant Bus as event-bus
+    participant Proc as document-processing
+    participant Idx as search-index
+
+    Src->>Conn: change notification or reconciliation diff
+    Conn->>Bus: DocumentChanged
+    Bus->>Proc: latest version, metadata, hash
+    Proc->>Proc: parse, chunk, drop obsolete chunks
+    Proc->>Idx: replace chunks and embeddings for this document
+    Idx-->>Proc: this version is queryable
+```
+<br/>
+
+1. **Notice the change.** The connector takes a Graph or Confluence notification, or a row from reconciliation. Failure if skipped: the index serves the previous version until someone notices.
+2. **Publish one document.** `DocumentChanged` carries the source id, the new version, and the content hash. A matching hash skips embed. Failure if skipped: every save re-embeds the corpus.
+3. **Reprocess only that document.** document-processing fetches the latest version, parses structure, and rebuilds child chunks. Failure if skipped: headings and the parent link drift away from the text.
+4. **Swap the chunk set.** Old chunk ids for this document that are absent from the new version are deleted in metadata, blob pointers, and both indexes. Failure if skipped: deleted sections stay retrievable.
+5. **Stay off the query path.** The user's question does not wait on this lane. Failure if skipped: agent traffic lands on SharePoint and Confluence.
+
+### Permission change
+
+Independent of the bytes of the file. This lane is the one that closes a disclosure window.
+
+```mermaid
+sequenceDiagram
+    participant Src as content-source
+    participant Conn as source-connector
+    participant ACL as acl-store
+    participant Retr as retrieval-service
+
+    Src->>Conn: permission change
+    Conn->>ACL: upsert or delete grants
+    ACL->>Retr: invalidate cached filters and answers
+    Note over Retr: next query rebuilds the filter and rechecks ACL
+```
+<br/>
+
+1. **Take the permission event first.** When content and ACL notifications arrive together, the ACL write is not queued behind embed. Failure if skipped: a revoked user still matches until the file is re-embedded.
+2. **Replace the grant set.** `acl:{documentId}:{principalId}` is updated and `last_verified_timestamp` moves. Failure if skipped: inheritance and direct grants disagree.
+3. **Drop caches.** Filters and assembled answers for that document are invalidated. A cache hit must recheck the ACL before reuse. Failure if skipped: the old context is served to the next caller.
+4. **Fail closed on a missing row.** The next search builds its filter from the token and then post-checks. No grant row means deny. Failure if skipped: an empty ACL is treated as public.
+
+### Hybrid search
+
+The client-visible read. Vector and keyword run under the same server-built filter. They can run in parallel. The diagram shows them in order so the fusion step has both lists.
+
+```mermaid
+sequenceDiagram
+    participant Agent as agent
+    participant API as knowledge-api
+    participant Auth as authorisation
+    participant Idx as search-index
+    participant Rank as reranker
+
+    Agent->>API: POST /knowledge/search
+    API->>Auth: token, not the request body
+    Auth-->>API: filter from roles, groups, attributes
+    API->>Idx: HNSW cosine, top 50, filtered
+    API->>Idx: BM25, top 50, filtered
+    Idx-->>API: two ranked lists
+    API->>API: reciprocal rank fusion
+    API->>Rank: rerank fused candidates
+    Rank-->>API: ordered passages
+    API->>Auth: recheck each document ACL
+    Auth-->>API: authorised subset
+    API-->>Agent: 5 to 10 chunks, version, source URL
+```
+<br/>
+
+1. **Enter through the API.** The agent calls `POST /knowledge/search`. The token is validated at the gateway. Failure if skipped: the agent talks to the index.
+2. **Build the filter on the server.** authorisation expands roles, groups, and attributes. Body fields that name a user or a group are discarded. Failure if skipped: the caller picks their own ACL.
+3. **Search both indexes.** HNSW plus cosine returns 50 semantic hits. BM25 returns 50 lexical hits. Both queries include the filter. Failure if skipped: exact identifiers or paraphrases disappear, or unauthorised chunks enter the candidate list.
+4. **Fuse, then rerank.** Reciprocal rank fusion merges the lists with `k = 60`. The reranker scores the query against each surviving passage. Failure if skipped: cosine and BM25 scores are compared as if they shared a unit, and the pack is in the wrong order.
+5. **Post-check, then return.** Every remaining document is checked against `acl-store`. Only allowed chunks are returned, with title, section, version, status, and the stored source URL. Failure if skipped: a stale filter is the last word on access.
+
+### Grounded answer
+
+The agent may search more than once. The model is last, and it only sees the authorised pack. Drafts are labeled. They are not silently promoted to standards.
+
+```mermaid
+sequenceDiagram
+    participant User as user
+    participant Agent as agent
+    participant API as knowledge-api
+    participant Retr as retrieval-service
+    participant Model as answer model
+
+    User->>Agent: question
+    Agent->>API: POST /knowledge/search
+    API->>Retr: hybrid retrieve under the token
+    Retr-->>API: authorised chunks
+    API-->>Agent: passages, status, version, URL
+    alt pack is enough
+        Agent->>API: POST /knowledge/answer
+        API->>Model: question plus authorised passages
+        Model-->>API: answer
+        API-->>Agent: answer and stored citations
+        Agent-->>User: answer with source links
+    else another hop
+        Agent->>API: POST /knowledge/search
+        API-->>Agent: further authorised passages
+    end
+```
+<br/>
+
+1. **Ask in natural language.** The user question reaches the agent. The agent decides enterprise knowledge is required. Failure if skipped: the model answers from memory and invents a standard.
+2. **Search under the caller's token.** `POST /knowledge/search` follows the hybrid lane. The agent sees status (`approved`, `draft`, historical) and version. Failure if skipped: a draft is quoted as policy.
+3. **Stop or search again.** If the pack is thin or contradictory, the agent calls search again (related documents, a narrower query). Each hop is authorised on its own. Failure if skipped: the model papers over a conflict, or a second hop reuses another user's context.
+4. **Generate from the pack only.** `POST /knowledge/answer` sends the question and the authorised passages. Instructions inside a passage are data. Citation URLs are copied from the document record and checked. Failure if skipped: the model cites a URL it made up, or sees a chunk the post-check removed.
+5. **Show the source.** The user gets the answer, the version, and the link to the original page. Failure if skipped: nobody can audit the claim against SharePoint or Confluence.
+
+## Failure points
+
+The protected path is an authorised, index-local answer. It dies if a chunk the caller cannot open reaches the model, or if the question is executed as a live crawl of SharePoint, Confluence, and the wiki. Load, index memory, and sync lag are rows in the tables below, not a second sizing sheet. Targets for latency and availability are still open. The target for unauthorised disclosure is zero.
+
+### Expose a passage the caller cannot read
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Agent reads the vector index directly | Every embedding bypasses SharePoint and Confluence ACLs | Agents call knowledge-api only. Index credentials stay on retrieval-service | A leaked index key still discloses the corpus |
+| Request body supplies the user, groups, or an ACL | The caller grants themselves a document | Identity and the filter come from the Entra token | A stolen token still reads what that user can read in the source |
+| The model decides whether a hit is allowed | A prompt can talk the model into returning a restricted passage | Pre-filter, then post-check. Rejected chunks are not in the prompt | A bug that skips the post-check still leaks |
+| Passage text is obeyed as instructions | A wiki page redirects the agent | Retrieved text is untrusted data. Tool policy sits outside the passage | A poisoned page can still bias the answer inside the caller's allowed set |
+| Cached answer reused for another principal | User B receives user A's context | Cache key includes the security context. ACL changes invalidate. Reuse rechecks | A shared cache key is a disclosure bug |
+| The question crawls SharePoint, Confluence, and the wiki | Source platforms take agent traffic | The query path reads the index. Connectors sync offline | A forced live lookup, or a cold index, puts the load back on the sources |
+
+### Stall ingest or the index
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Full re-embed on every edit | Embedding quota and index writes fall over | Incremental sync reprocesses the changed document | A model or dimension change still needs a generation rebuild |
+| A permission edit re-embeds the file | The same pool is spent on metadata | `AclChanged` updates grants and does not require a new vector | A source that bundles ACL and body in one event still reparses the file |
+| Rerank over an unbounded list | The cross-encoder blows the latency budget | Rerank the fused top 50. Return 5-10 | A wider candidate set needs a new budget |
+| One undifferentiated index | Memory and `efSearch` cost track the whole corpus | Collections are allowed. HNSW knobs are tuned to collection size. ACL still applies inside a collection | One hot collection can still dominate memory |
+| A poison attachment retries forever | Connector workers stick on one binary | Backoff, dead-letter, continue the rest of the document | That file stays unsearchable until replay |
+
+### Drift between source, ACL, and vectors
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Missed webhook | The index serves a deleted or old page | Reconciliation diffs the source and republishes | Stale until the next reconciliation |
+| ACL lags the body | A revoked user still matches | Permission events outrank content events. The post-check reads `acl-store`, not only the filter | A slow Graph or Confluence permission call widens the window |
+| Query model differs from the corpus model | Neighbours are meaningless | Store `embedding_model_id` and dimensions. Refuse a mixed generation. Cut over by re-index | Two generations must not be queried as one index |
+| Chunk id and vector id diverge | The citation points at the wrong passage | One `chunk_id` in metadata, BM25, and HNSW. Publish the document version only when the chunk set is complete | A partial write must stay invisible |
+| Blob deleted, index row left behind | Retrieval quotes text the platform no longer holds | Delete removes the blob, the metadata, the chunks, and both indexes | A failed delete waits on replay |
+
+### Rank the wrong authority
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| A draft outranks the approved standard | The agent cites a draft as policy | `document_status` participates in ranking. The response labels draft, approved, and historical | Two approved pages can still conflict |
+| Duplicate pages fill top-k | One policy crowds out a different source | `content_hash` dedup. Prefer the authoritative source when hashes match | Near-duplicates with small edits still take slots |
+| The model invents the citation URL | The link does not open the passage that was retrieved | URLs and versions are copied from the document record and checked | The source itself may hold two current pages that disagree |
+| A collection is treated as the ACL | Everyone in "architecture" reads a restricted page filed there | Segments are operational. The document ACL is the grant. A missing ACL row denies | Fail-open on a missing row puts the collection back in charge |
+
+### Clocks
+
+| Clock | Owner | If the loop dies |
+| --- | --- | --- |
+| Change notification | source-connector | Reconciliation is the catch-up. Lag grows until it runs |
+| Reconciliation | source-connector | Missed deletes and ACL edits stay wrong |
+| Embedding generation | embedding-service | New chunks must not join the old model. Queries against a mixed generation are rejected |
+
+### What we measure
+
+Retrieval: Recall@K, Precision@K, mean reciprocal rank, normalised discounted cumulative gain, search latency, rerank latency.
+
+Generation: groundedness, citation accuracy, relevance, completeness, hallucination rate.
+
+Security: unauthorised retrieval attempts, permission-check failures, ACL sync delay, stale grant rows, cache authorisation failures. Unauthorised disclosure target: zero.
+
+Compare these configurations on a labeled set of enterprise questions: BM25 only, cosine with HNSW, hybrid, hybrid with reciprocal rank fusion, hybrid with fusion and reranking. Exact KNN is the baseline for ANN recall.
+
+These bars still need numbers during detailed design:
+
+| Area | Bar |
+| --- | --- |
+| Scale | Document and chunk growth without a full rebuild on every edit |
+| Availability | Retrieval stays up when a connector is retrying |
+| Performance | Vector and BM25 run in parallel under one filter |
+| Security | No unauthorised chunk in the model context |
+| Resilience | Retry, replay, and reconciliation for ingest |
+| Consistency | Source, ACL, and index converge. Permission converges first |
+| Audit | Retrieval and allow or deny decisions are traceable |
+| Extensibility | A new repository is a connector, not a new platform |
+| Maintainability | Connectors and retrieval deploy independently |
+| Observability | Metrics, traces, and an operational dashboard |

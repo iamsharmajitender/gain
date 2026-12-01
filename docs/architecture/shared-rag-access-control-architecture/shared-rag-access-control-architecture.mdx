@@ -1,0 +1,478 @@
+---
+id: shared-rag-access-control-architecture
+slug: /shared-rag-access-control-architecture
+title: "Shared RAG Access Control: High-level architecture"
+description: "Services, APIs, store keys, and the request path for PEP/PDP-governed retrieval with fail-closed filters, document ACLs, and fine-grained entitlements."
+draft: true
+pagination_prev: null
+pagination_next: null
+---
+
+import Details from '@theme/Details';
+
+# Shared RAG Access Control: High-level architecture
+
+![Service map of PEP and PDP gating shared RAG indexes with entitlement checks before the context pack](./shared-rag-access-control-architecture.png)
+
+Detailed architecture for [Securing Data Access in a Shared Enterprise RAG Platform](/insights/shared-rag-access-control): services, APIs, store keys, and the request path. The parent insight keeps the claim and the tradeoffs.
+
+**Parent insight:** [Securing Data Access in a Shared Enterprise RAG Platform](/insights/shared-rag-access-control)
+
+## Problem statement
+
+A shared enterprise RAG index is one operational plane for HR, Finance, Risk, Legal, and Technology. Semantic search has no department. An HR leave question can sit near a finance board pack that uses the same words. The scarce resource is an **authorised passage**: a chunk this principal may open in the source system, on this purpose, right now.
+
+If every agent talks to the vector index with a broad query role, similarity becomes disclosure. If the only control is a system prompt that says "do not reveal Finance", the model will sometimes quote the chunk anyway. If a metadata filter is missing a tenant or domain predicate, the next corpus is searched. If document ACLs lag a revocation, a stale stamp admits a revoked file into the pack, the provider log, and the audit trace.
+
+The control plane is PEP and PDP on the retrieval path, with fine-grained entitlements feeding the decision, a fail-closed filter pushed into search, and a source ACL recheck before any text is packed for the model.
+
+## Assumptions
+
+- Identity is settled before search. Microsoft Entra ID (or the enterprise IdP) supplies user, tenant, groups, app identity, and claims. Body fields that name a user or group are ignored.
+- Agent identity and user identity both appear on the audit record when a tool proposes retrieve.
+- Every chunk inherits document security metadata at ingest: `document_id`, tenant, domain, classification, ACL principals or groups. A chunk missing those fields is invisible to a fail-closed filter (deny).
+- The Policy Enforcement Point (PEP) sits on every retrieve, search, and answer path. Applications do not hold index credentials.
+- The Policy Decision Point (PDP) returns only **ALLOW**, **DENY**, or **STEP_UP**. The model cannot edit the verdict.
+- Fine-grained entitlements (document ACL, purpose, relationship, time-bound grant, clearance) live outside the prompt. The PDP queries them; it does not invent them.
+- Search filters are compiled on the server from the PDP verdict. Client-supplied filters are rejected.
+- Source ACL recheck runs after hits and before rerank, pack, or any log that stores chunk text.
+- Logical namespaces are one failure domain. Physical segregation is used when contract, residency, or admin isolation requires it.
+- Azure is the preferred plane, subject to enterprise standards. Substitutes are listed where they matter.
+
+### Decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| ADR-001 | knowledge-api is the PEP for retrieval | One enforcement library; no direct index path from agents |
+| ADR-002 | PDP owns ALLOW / DENY / STEP_UP | Boolean authorisation, not fluency in the prompt |
+| ADR-003 | Entitlement service feeds the PDP | Fine-grained rules the index cannot evaluate alone |
+| ADR-004 | Fail-closed filter in every search | Unauthorised chunks must not become candidates |
+| ADR-005 | Source ACL recheck before pack | Catches stale stamps after revocation |
+| ADR-006 | No cross-user pack cache of sensitive text | Packed context is per principal |
+
+## Service diagram
+
+Ingest stamps ACL and attributes onto chunks. Query path never crawls the source on the user's question.
+
+```mermaid
+flowchart LR
+    Src["Source doc + ACL"] --> Conn["source-connectors"]
+    Conn --> Proc["document-processing"]
+    Proc --> Idx["search-indexes"]
+    Proc --> ACL["acl-store"]
+    Conn --> Ent["entitlement-service"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Src,Conn action
+    class Proc process
+    class Idx,ACL,Ent runtime
+```
+<br/>
+
+Read path. The agent hits the PEP. The PDP decides. Entitlements narrow scope. Search runs under a compiled filter. Hits are rechecked before pack.
+
+```mermaid
+flowchart LR
+    Agent["AI agent"] --> PEP["knowledge-api PEP"]
+    PEP --> IdP["Entra ID"]
+    PEP --> PDP["policy-decision-point"]
+    PDP --> Ent["entitlement-service"]
+    PDP --> PEP
+    PEP --> Filt["filter-compiler"]
+    Filt --> Retr["retrieval-service"]
+    Retr --> Idx["search-indexes"]
+    Retr --> ACL["acl-store"]
+    Retr --> Pack["context pack"]
+    Pack --> Model["generation model"]
+    PEP --> Audit["audit-log"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Agent actor
+    class PEP,IdP,PDP,Filt gate
+    class Retr,Pack,Model process
+    class Ent,Idx,ACL,Audit runtime
+```
+<br/>
+
+## Per-service role, APIs, and store keys
+
+Preferred platform, subject to enterprise standards:
+
+| Layer | Choice |
+| --- | --- |
+| API gateway | Azure API Management |
+| Authentication | Microsoft Entra ID |
+| PEP | knowledge-api (library or sidecar shared with other tool PEPs) |
+| PDP | OPA / Azure API Management policies + custom PDP, or enterprise policy engine |
+| Entitlements | Azure SQL or Cosmos DB + IAM group expansion; optional OpenFGA / SpiceDB for relationship tuples |
+| Search | Azure AI Search (vector + BM25) or Elasticsearch / pgvector substitute |
+| ACL store | Same metadata plane as ingest; synced from Graph / Confluence |
+| Audit | Azure Monitor / immutable log store |
+| Telemetry | OpenTelemetry spans: PEP → PDP → filter → search → recheck |
+
+### knowledge-api (PEP)
+
+**Role.** Policy Enforcement Point for retrieval. Receives the proposal (`search`, `retrieve`, `answer`), attaches the validated token, asks the PDP, audits the verdict, then either forwards to retrieval or returns DENY / STEP_UP. It must not call the index on a missing or timed-out PDP response (fail closed). It must not accept a client-built security filter.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/knowledge/search` | agent / orchestrator | Authorised chunks only, or DENY / STEP_UP |
+| `POST` | `/knowledge/answer` | agent / orchestrator | Answer from authorised pack only |
+| internal | `Enforce(proposal)` | every tool path | Ask PDP, audit, allow or stop |
+
+<Details summary="PEP proposal shape (JSON)">
+
+```json
+{
+  "action": "retrieve",
+  "resource": "enterprise-knowledge",
+  "principal": {
+    "oid": "user-oid",
+    "tenant_id": "bank_01",
+    "app_id": "agent-app-id"
+  },
+  "context": {
+    "purpose": "hr_policy_assist",
+    "query_class": "natural_language",
+    "requested_domains": ["hr"]
+  }
+}
+```
+
+</Details>
+
+**Store keys.** None for authorisation state. Short-lived request correlation id only.
+
+### policy-decision-point (PDP)
+
+**Role.** Evaluates versioned policy surfaces against the proposal, token claims, and entitlement answers. Returns ALLOW, DENY, or STEP_UP with a reason code and the **scope** the PEP may search: allowed index targets, domains, classification labels, groups, and any fine-grained constraints (purpose match, relationship, time window). It does not embed, search, or generate prose.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/v1/decide` | PEP | `{ verdict, reason, policy_version, scope }` |
+| `POST` | `/v1/decide:batch-check` | PEP / retrieval post-check | Allow or deny per `document_id` under current entitlements |
+
+<Details summary="PDP decision response (JSON)">
+
+```json
+{
+  "verdict": "ALLOW",
+  "reason": "in_policy",
+  "policy_version": "pgar.retrieval.corpus/v2",
+  "scope": {
+    "indexes": ["hr-index"],
+    "tenant_id": "bank_01",
+    "domains": ["hr"],
+    "classifications": ["public", "internal"],
+    "groups": ["hr_employee"],
+    "purpose": "hr_policy_assist",
+    "require_source_acl_recheck": true,
+    "step_up_attestation_id": null
+  }
+}
+```
+
+</Details>
+
+**Technology choices.**
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: OPA / Rego (default)** | Versioned bundles; SARAC-style input | Portable rules, strong test story |
+| **B: Azure-native policy** | APIM + Entra + custom decision API | Deep Azure ops already |
+| **C: Open Policy / enterprise PDP product** | Vendor PDP with RAG actions | Existing IAM investment |
+| **D: Hard-coded service** | App code ifs | Spike only; fails audit versioning |
+
+**Default:** A or B with pinned `policy_version` on every audit row. Three verdicts only.
+
+**Store keys.** Policy bundles are versioned artifacts, not per-user rows.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `policy:{surface}:{version}` | blob / bundle | Rules for retrieval corpus, classification, purpose | Publish after policy tests; pin from runtime profile |
+
+### entitlement-service
+
+**Role.** Fine-grained entitlement plane the PDP queries. Holds what RBAC groups and coarse ABAC attributes cannot express alone: document-level grants, purpose codes, relationship tuples ("manager of subject"), time-bound access, clearance bands, and step-up requirements for restricted classifications. Source connectors and IAM sync write here. The PDP reads. The model never does.
+
+**APIs.** Internal only.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/v1/entitlements/resolve` | PDP | Effective entitlements for principal + purpose |
+| `POST` | `/v1/entitlements/document-access` | PDP / post-check | Allow or deny for `(principal, document_id, purpose, now)` |
+| `POST` | `/v1/entitlements/requires-step-up` | PDP | Whether classification or action needs attestation |
+
+**Technology choices.**
+
+| Option | Approach | When to choose |
+| --- | --- | --- |
+| **A: ACL + group tables (default Phase 1)** | Mirror source ACL principals/groups; expand groups from Entra | Document ACL is the main fine grain |
+| **B: ReBAC (OpenFGA / SpiceDB)** | Relationship tuples: manager_of, member_of, can_view | "Manager of the subject", nested orgs |
+| **C: Purpose and grant registry** | Purpose codes + time-bound grants in SQL/Cosmos | Purpose limitation, break-glass, contractor windows |
+| **D: Hybrid A + B + C** | ACL for files, ReBAC for relationships, registry for purpose | Full enterprise retrieval policy |
+
+**Default:** A for document ACL parity with SharePoint/Confluence; add C for purpose; add B when relationship rules appear in policy tests.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `ent:doc:{documentId}:{principalId}` | hash | Permission, source, expiry, last verified | Upsert on ACL sync; delete on revoke |
+| `ent:purpose:{principalId}:{purpose}` | hash | Allowed purposes, window, policy surface | Resolve at decide time |
+| `ent:rel:{object}:{relation}:{subject}` | tuple | Relationship for ReBAC checks | Sync from HR/org graph |
+| `ent:clearance:{principalId}` | string / set | Classification labels allowed | Compile into filter allow-list |
+
+### filter-compiler
+
+**Role.** Turns an ALLOW scope into a store predicate. Combines tenant, domain, classification allow-list, and group overlap with AND. Missing required field → empty filter that matches nothing (fail closed). Rejects OR-across-tenants or client-supplied predicates.
+
+**APIs.** Internal function inside PEP or retrieval-service.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| internal | `Compile(scope)` | PEP after ALLOW | Filter expression for vector and BM25 legs |
+
+<Details summary="Compiled filter shape (illustrative)">
+
+```json
+{
+  "tenant_id": "bank_01",
+  "domain": { "$in": ["hr"] },
+  "classification": { "$in": ["public", "internal"] },
+  "allowed_groups": { "$in": ["hr_employee"] }
+}
+```
+
+</Details>
+
+**Store keys.** None.
+
+### retrieval-service
+
+**Role.** Runs hybrid search only under the compiled filter and only on indexes in `scope.indexes`. Fuses, optionally reranks, then asks PDP/entitlement (or acl-store) to recheck each `document_id`. Drops refusals without logging chunk text. Assembles the authorised pack for answer, or returns search hits to the agent.
+
+**APIs.** Internal, called only by the PEP after ALLOW.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| internal | `Search(query, filter, indexes)` | PEP | Ranked authorised chunks |
+| internal | `PostCheck(hits, principal, purpose)` | self | Subset that still passes ACL / entitlements |
+
+**Store keys.** None of its own. Reads indexes and acl/entitlement stores.
+
+### search-indexes
+
+**Role.** Vector and keyword indexes carrying chunk text plus security metadata. Logical collections (HR, Finance, …) reduce blast radius. They are not a substitute for PDP scope or document ACL. Physical segregation when contract or residency requires a separate cluster and key.
+
+**APIs.** No public client API. retrieval-service is the only reader for queries.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `chunk:{chunkId}` | search document | Text, vector, document id, tenant, domain, classification, permission payload, version | Filtered vector + BM25 query |
+
+### acl-store
+
+**Role.** Source-of-truth grant copy for post-check, updated on permission change independently of content re-embed. Fail closed when no grant row exists.
+
+**APIs.** Connector write; retrieval / entitlement read.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `acl:{documentId}:{principalId}` | hash | Permission, inheritance, last verified | Upsert on `AclChanged`; lookup on recheck |
+
+### audit-log
+
+**Role.** Immutable evidence: principal, agent app id, action, PDP verdict, `policy_version`, entitlement version, compiled filter fingerprint, admitted `document_id`s, DENY/STEP_UP reason. Does not store text of refused chunks.
+
+**APIs.** Append from PEP before forward and on deny.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `audit:{eventId}` | append-only | Verdict, versions, admitted ids, correlation id | Insert; query for replay |
+
+### generation model
+
+**Role.** Writes from the authorised pack only. Never receives the bearer token, role list, or raw ACL. Shown for sequence clarity; not an authorisation component.
+
+## Swim lanes per interaction
+
+### Authorised hybrid search
+
+```mermaid
+sequenceDiagram
+    participant Agent as agent
+    participant PEP as knowledge-api PEP
+    participant PDP as policy-decision-point
+    participant Ent as entitlement-service
+    participant Retr as retrieval-service
+    participant Idx as search-indexes
+    participant ACL as acl-store
+
+    Agent->>PEP: POST /knowledge/search
+    PEP->>PDP: decide retrieve proposal
+    PDP->>Ent: resolve entitlements and purpose
+    Ent-->>PDP: effective scope inputs
+    PDP-->>PEP: ALLOW + scope + policy_version
+    PEP->>PEP: compile fail-closed filter
+    PEP->>Retr: search allowed indexes with filter
+    Retr->>Idx: vector + BM25 under filter
+    Idx-->>Retr: candidate hits
+    Retr->>ACL: recheck each document_id
+    ACL-->>Retr: allow or deny
+    Retr-->>PEP: authorised subset
+    PEP->>PEP: audit admitted ids
+    PEP-->>Agent: chunks with citations metadata
+```
+<br/>
+
+1. **Enter through the PEP.** Agent calls search with a token. Failure if skipped: agent holds index credentials and bypasses policy.
+2. **Decide with entitlements.** PDP resolves purpose, clearance, and document-capable scope via entitlement-service. Failure if skipped: coarse roles alone miss document and purpose rows.
+3. **Compile and search.** Filter is server-built; both index legs use it. Failure if skipped: unfiltered top-k then app drop has already seen forbidden neighbours.
+4. **Recheck source ACL.** Drop and do not log text of denials. Failure if skipped: stale stamp after revocation reaches the pack.
+5. **Audit and return.** Record policy version and admitted ids. Failure if skipped: examiner cannot replay who saw what.
+
+### Fine-grained entitlement: purpose, relationship, step-up
+
+```mermaid
+sequenceDiagram
+    participant PEP as knowledge-api PEP
+    participant PDP as policy-decision-point
+    participant Ent as entitlement-service
+    participant Agent as agent
+
+    PEP->>PDP: decide with purpose and resource class
+    PDP->>Ent: purpose allowed? relationship? step-up?
+    alt purpose or entitlement missing
+        Ent-->>PDP: missing
+        PDP-->>PEP: DENY entitlement_missing or purpose_mismatch
+        PEP-->>Agent: refusal + reason code
+    else classification requires step-up
+        Ent-->>PDP: step_up required
+        PDP-->>PEP: STEP_UP classification_requires_supervisor
+        PEP-->>Agent: attestation challenge
+        Note over Agent,PEP: after attestation, PEP re-calls decide
+    else ok
+        Ent-->>PDP: grants
+        PDP-->>PEP: ALLOW narrowed scope
+    end
+```
+<br/>
+
+1. **Purpose on the proposal.** Retrieval states why (for example `hr_policy_assist`). Failure if skipped: purpose limitation cannot be enforced.
+2. **Entitlement resolve.** PDP asks entitlement-service for purpose, relationship, and step-up flags. Failure if skipped: "manager of subject" and time-bound grants never run.
+3. **DENY or STEP_UP.** PEP stops or returns attestation challenge; no search. Failure if skipped: restricted classification is searched on a soft prompt rule.
+4. **Re-eval after attestation.** New decide call with attestation id; then search under narrowed scope. Failure if skipped: step-up is theatre.
+
+### ACL revocation recheck
+
+```mermaid
+sequenceDiagram
+    participant Src as content-source
+    participant Conn as source-connector
+    participant ACL as acl-store
+    participant Ent as entitlement-service
+    participant Retr as retrieval-service
+
+    Src->>Conn: permission change
+    Conn->>ACL: replace grant set
+    Conn->>Ent: revoke document entitlement rows
+    Note over Retr: next query rebuilds filter and rechecks ACL
+    Retr->>ACL: post-check document_id
+    ACL-->>Retr: deny if revoked
+```
+<br/>
+
+1. **Permission event first.** ACL and entitlement updates are not queued behind re-embed. Failure if skipped: revoked user still matches until content sync finishes.
+2. **Replace grants.** Stamp `last_verified_timestamp`. Failure if skipped: inheritance and direct grants disagree.
+3. **Next query rechecks.** Post-check deny drops the hit. Failure if skipped: stale chunk metadata remains the last word.
+
+### Denied search (fail closed)
+
+```mermaid
+sequenceDiagram
+    participant Agent as agent
+    participant PEP as knowledge-api PEP
+    participant PDP as policy-decision-point
+
+    Agent->>PEP: POST /knowledge/search
+    PEP->>PDP: decide
+    PDP-->>PEP: DENY corpus_forbidden
+    PEP->>PEP: audit deny, no chunk text
+    PEP-->>Agent: refusal
+```
+<br/>
+
+1. **PDP denies before search.** No index call. Failure if skipped: "filter later" still loads forbidden candidates into retriever memory and logs.
+2. **Audit the deny.** Reason and policy version only. Failure if skipped: cannot prove the control ran.
+
+## Failure points
+
+The protected path is an **authorised, index-local retrieval** whose pack contains only passages the caller may open for this purpose. It dies if the PEP is bypassed, if the PDP is skipped or timed out into ALLOW, if entitlements are missing for fine-grained rows, or if a stale ACL stamp beats the source recheck. Load and cache rows live here too.
+
+### Expose a passage the caller cannot read
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Agent reads the index directly | Every embedding bypasses ACLs | Index credentials only on retrieval-service; agents call PEP | A leaked index key still discloses the corpus |
+| Client-supplied `tenant_id` / filter | Caller widens scope | Filter compiled from token + PDP scope only | Stolen token still reads that user's grants |
+| PDP timeout treated as ALLOW | Open search under outage | Fail closed: DENY or degrade to empty pack | Availability pressure to "open the gate" |
+| Skip source ACL recheck | Stale stamp after revoke | Mandatory post-check before pack and before logging text | Recheck latency; cache must invalidate on ACL events |
+| Entitlement plane stale | Purpose or relationship wrong | Sync from IAM/HR; version entitlements on audit | Sync lag window until next reconcile |
+
+### Melt the PEP path
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Fast path for "read-only" retrieve | Reads skip PDP | Every retrieve action crosses PEP | Mis-registered tool still a hole |
+| Multiple PEP implementations | Inconsistent verdicts | One enforcement library / sidecar | Sidecar bypass if app uses raw SDK |
+| Unfiltered top-k then drop in app | Forbidden neighbours in logs and rerank | Filter pushed into store query | Engine bugs that ignore filter predicates |
+| Cross-user pack cache | Principal B sees Principal A's pack | No shared sensitive pack cache | Per-user cache still needs TTL and ACL version |
+| Silent search-all indexes | Cross-domain leak | PDP lists allowed indexes; fan-out is explicit and audited | Executive fan-out misconfiguration |
+
+### Freeze or desync the entitlement and ACL planes
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Content sync without ACL sync | Grants lag prose | Separate higher-priority `AclChanged` stream | Dual-write bugs between acl-store and entitlement-service |
+| Chunk missing security metadata | Fail-open if treated as public | Ingest fails the write; query treats missing fields as deny | Repair job for legacy chunks |
+| Classification compared as string order | Wrong clearance band | Allow-list of labels from clearance entitlement | New labels need policy + entitlement update |
+| ReBAC tuple missing | Relationship deny or false deny | Reconcile org graph; metric on `relationship_unresolved` | HR lag becomes retrieval lag |
+| Step-up attestation replay | Old approval reused | Single-use attestation ids; re-eval PDP | Attestation service outage blocks restricted reads |
+
+### Fairness, purpose, and audit
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| No purpose on proposal | Cannot enforce purpose limitation | Require purpose for retrieve in policy surface | Over-broad purposes dilute the control |
+| Draft quoted as standard | Wrong authority | Preserve `document_status` into pack; PDP may exclude drafts | Generator must honour labels |
+| Audit stores refused text | Secondary disclosure | Admitted ids only; refused text omitted | Operators pasting debug dumps |
+| Model told to hide Finance | Examiner finds chunk in pack | Filter and PDP are the control; prompt is not | Residual generation mistakes on authorised text |
+| Policy version not logged | Cannot replay decision | `policy_version` + entitlement version on every event | Bundle pin drift across regions |
+
+### Load and shed (same tables, ops rows)
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| PDP RPS spike from every chat turn | Decision latency melts chat | Cache ALLOW scope briefly per principal+purpose+policy_version; never cache across users | Short TTL vs revocation freshness |
+| Post-check storm on large hit lists | Tail latency | Recheck only fused top-N; keep candidate width bounded | Too-small N hurts recall |
+| Entitlement resolve on every chunk | Amplifies search cost | Resolve once per request into scope; document checks batched | Batch API must stay consistent with single checks |
+
+**Parent insight:** [Securing Data Access in a Shared Enterprise RAG Platform](/insights/shared-rag-access-control)

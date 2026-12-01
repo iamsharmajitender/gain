@@ -1,0 +1,703 @@
+---
+slug: amazon-sagemaker-ai
+title: "Amazon SageMaker AI: From Features to a Served Model"
+description: "SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path."
+image: ./amazon-sagemaker-ai.png
+tags:
+  - platforms-engineering
+  - arch
+  - deep-dive
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-28
+---
+
+import Details from '@theme/Details';
+
+<br/>
+
+![SageMaker AI path from feature store through training, registry, and endpoint](./amazon-sagemaker-ai.png)
+
+# Amazon SageMaker AI: From Features to a Served Model
+
+SageMaker AI is the lifecycle for a model you train and approve. Feature Store holds the feature row. Processing prepares data. Training writes artifacts to S3. Model Registry records a version and an approval status. Real-time inference and batch transform score from a model you have already created. Pipelines run that path as a DAG.
+
+A chat completion against a foundation model AWS already serves is a Bedrock call. A model you must retrain, version, and approve belongs on this path.
+
+The same SageMaker name also covers the data platform around that path. SageMaker Lakehouse unifies Amazon S3 and Amazon Redshift in one catalog. SageMaker Data Processing prepares data on Amazon Athena, Amazon EMR, and AWS Glue. SQL analytics runs on Redshift. SageMaker Catalog, built on Amazon DataZone, is where a project publishes an asset and another project subscribes. SageMaker Unified Studio is the project those tools share. Those parts hold the dataset and the access decision. Approval and serving stay on the lifecycle above.
+
+This is a **deep dive**: what each part is, what happens behind the scenes, and the call that matters.
+
+:::tip[THE CLAIM]
+**SageMaker AI is the lifecycle you operate when the model is yours: features, a training job, a version you approve, then an endpoint or a batch transform. Bedrock is the place you call a model AWS already serves. A chat completion does not belong on a training job, and a model you must retrain does not belong on a Bedrock invoke.**
+:::
+
+<!-- truncate -->
+
+## How to read this
+
+| Section | What it settles |
+| --- | --- |
+| **Feature Store** | Where the feature row lives at train time and at serve time |
+| **Processing** | What runs before the training job sees the data |
+| **Training** | What the training job owns, and where the artifacts land |
+| **Model Registry** | What "approved to deploy" means |
+| **Real-time inference** | What an endpoint invocation does |
+| **Batch transform** | When scoring is a job over a dataset |
+| **Pipelines** | What the DAG sequences, and what it leaves to you |
+| **SageMaker Lakehouse** | Where S3 and Redshift show up as one catalog |
+| **Data and AI Governance** | What a subscription request grants, and what it does not |
+| **SQL Analytics** | What a Redshift statement returns, and what it leaves for later |
+| **Data Processing** | Which job prepares data, and how that differs from a SageMaker processing job |
+| **Unified Studio** | What creating a project gives you, and which calls it does not replace |
+
+---
+
+## Feature Store
+
+Feature Store is the table of features for one entity. A feature group is that table: each column is a feature, and each row is a record identified by a `RecordIdentifier`. The online store keeps the latest row for low-latency reads. The offline store keeps every row, in Parquet in your S3 bucket, for exploration, training, and batch scoring.
+
+People treat the feature group as the training set. It is the feature contract. Training still reads a dataset you point at. Serving still reads one record at a time.
+
+`PutRecord` is a full overwrite of that record. A new record whose `EventTime` is greater is written to both the online store and the offline store. A record with an older `EventTime` is historic and is written only to the offline store. `TargetStores` can limit the write to `OnlineStore`, `OfflineStore`, or both. A record-level `TtlDuration` sets `ExpiresAt` to `EventTime` plus that duration and overrides the feature group's default. Partial updates go through `UpdateRecord`, a different operation.
+
+`GetRecord` reads the online store only. It returns the latest values. If no record matches `RecordIdentifierValueAsString`, the result is empty.
+
+```mermaid
+flowchart LR
+    Writer["Writer"] --> Put["PutRecord"]
+    Put --> Online["Online store<br/>latest row"]
+    Put --> Offline["Offline store<br/>history in S3"]
+    Server["Scoring app"] --> Get["GetRecord"]
+    Get --> Online
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Writer,Server actor
+    class Put,Get process
+    class Online,Offline store
+```
+
+<br/>
+
+<Details summary="GetRecord (online store)">
+
+The serve-time read. No request body. A missing identifier returns an empty record, which is a different outcome from `ResourceNotFound`.
+
+```text
+GET /FeatureGroup/{FeatureGroupName}
+    ?RecordIdentifierValueAsString={id}
+    &FeatureName={feature}
+    &ExpirationTimeResponse=Enabled
+
+200
+{
+  "ExpiresAt": "2026-12-01T00:00:00Z",
+  "Record": [
+    { "FeatureName": "balance", "ValueAsString": "1200" }
+  ]
+}
+```
+
+</Details>
+
+Read the online store at score time with `GetRecord`, and write history with `PutRecord` only when the new `EventTime` should win. A training job that reads the offline store and an endpoint that reads a hand-built cache are two feature definitions. The feature group is the contract that keeps them the same row.
+
+---
+
+## Processing
+
+A processing job runs a container you name over inputs you name. It prepares data, evaluates a model, or lands rows in a feature group. It does not fit model weights. That is a training job.
+
+SageMaker downloads the inputs into the container, runs the image in `AppSpecification.ImageUri`, and writes each output either to S3 or to a feature group named in `FeatureStoreOutput`. The job returns a `ProcessingJobArn` and then runs until it finishes or hits `MaxRuntimeInSeconds`. The caller polls the job. The call itself does not return rows.
+
+```mermaid
+flowchart LR
+    Caller["Caller"] --> Job["CreateProcessingJob"]
+    Job --> Image["Container image"]
+    S3In["S3 input"] --> Image
+    Image --> S3Out["S3 output"]
+    Image --> Group["Feature group"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Job,Image process
+    class S3In,S3Out,Group store
+```
+
+<br/>
+
+<Details summary="CreateProcessingJob">
+
+`AppSpecification`, `ProcessingJobName`, `ProcessingResources`, and `RoleArn` are required. The response is the job ARN.
+
+```text
+{
+  "ProcessingJobName": "prepare-features",
+  "RoleArn": "arn:aws:iam::123456789012:role/SageMakerProcessing",
+  "AppSpecification": { "ImageUri": "123456789012.dkr.ecr.us-east-1.amazonaws.com/prep:latest" },
+  "ProcessingInputs": [
+    { "InputName": "raw", "S3Input": { "S3Uri": "s3://bucket/raw/", "LocalPath": "/opt/ml/processing/input", "S3DataType": "S3Prefix" } }
+  ],
+  "ProcessingOutputConfig": {
+    "Outputs": [
+      { "OutputName": "features", "FeatureStoreOutput": { "FeatureGroupName": "customer-features" } }
+    ]
+  },
+  "ProcessingResources": { "ClusterConfig": { "InstanceCount": 1, "InstanceType": "ml.m5.xlarge", "VolumeSizeInGB": 30 } }
+}
+
+{ "ProcessingJobArn": "arn:aws:sagemaker:us-east-1:123456789012:processing-job/prepare-features" }
+```
+
+</Details>
+
+Use a processing job when the work is a container over a dataset: clean, split, evaluate, or ingest a feature group. The training algorithm, the hyperparameters, and the model artifact belong on `CreateTrainingJob`.
+
+---
+
+## Training
+
+`CreateTrainingJob` starts a training job. When it completes, SageMaker saves the model artifacts to the S3 location in `OutputDataConfig`. Those artifacts are what a later hosting model or a transform job can load. The training API does not create an endpoint.
+
+You name the algorithm image, the hyperparameters, the input channels, the instance count, the role SageMaker assumes, and a `StoppingCondition`. Input must sit in the same Region as the job. On stop, SageMaker sends the algorithm `SIGTERM` and waits 120 seconds so the container can flush artifacts. `TrainingJobName`, `RoleArn`, and `OutputDataConfig` are required. The response is a `TrainingJobArn`.
+
+Distributed jobs set an instance count above one. `EnableNetworkIsolation` blocks network calls from the training container except peer traffic inside the cluster. `EnableManagedSpotTraining` runs the job on Spot capacity and expects a checkpoint config so an interruption can resume.
+
+```mermaid
+flowchart LR
+    Caller["Caller"] --> Train["CreateTrainingJob"]
+    Data["Input channels"] --> Train
+    Train --> Cluster["Training instances"]
+    Cluster --> Artifacts["Model artifacts in S3"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Train,Cluster process
+    class Data,Artifacts store
+```
+
+<br/>
+
+<Details summary="CreateTrainingJob">
+
+The job name is unique in the account and Region. Artifacts land under `S3OutputPath`. Hosting is a later API.
+
+```text
+{
+  "TrainingJobName": "churn-2026-11-28",
+  "RoleArn": "arn:aws:iam::123456789012:role/SageMakerTraining",
+  "AlgorithmSpecification": {
+    "TrainingImage": "123456789012.dkr.ecr.us-east-1.amazonaws.com/train:latest",
+    "TrainingInputMode": "File"
+  },
+  "InputDataConfig": [
+    { "ChannelName": "train", "DataSource": { "S3DataSource": { "S3Uri": "s3://bucket/train/", "S3DataType": "S3Prefix" } } }
+  ],
+  "OutputDataConfig": { "S3OutputPath": "s3://bucket/models/" },
+  "ResourceConfig": { "InstanceType": "ml.m5.xlarge", "InstanceCount": 1, "VolumeSizeInGB": 30 },
+  "StoppingCondition": { "MaxRuntimeInSeconds": 3600 }
+}
+
+{ "TrainingJobArn": "arn:aws:sagemaker:us-east-1:123456789012:training-job/churn-2026-11-28" }
+```
+
+</Details>
+
+A training job produces an artifact in S3. Approval, an endpoint, and a batch score are later decisions. Hyperparameters and environment values are plain fields: keep secrets out of them.
+
+---
+
+## Model Registry
+
+The model registry catalogs versions. A model package group holds the versions of one problem. `CreateModelPackage` with `ModelPackageGroupName` adds a versioned package. The same API without a group creates an unversioned package, including one you can list on AWS Marketplace. Versioned and unversioned are different objects.
+
+For a versioned model, `ModelApprovalStatus` is `Approved`, `Rejected`, or `PendingManualApproval`. The docs require `Approved` before that version can be deployed. `InferenceSpecification` points at the inference image and the S3 model artifacts, and it lists the content types and instance types the package supports. The response is a `ModelPackageArn`. Registration does not start an endpoint.
+
+A pipeline's RegisterModel step is this registration inside a DAG. The API underneath is still `CreateModelPackage`.
+
+```mermaid
+flowchart LR
+    Artifacts["Artifacts in S3"] --> Register["CreateModelPackage"]
+    Register --> Group["Model package group"]
+    Group --> Status["ModelApprovalStatus"]
+    Status --> Deploy["Later: endpoint or transform"]
+
+    classDef store fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+
+    class Artifacts,Group store
+    class Register,Deploy process
+    class Status gate
+```
+
+<br/>
+
+<Details summary="CreateModelPackage (versioned)">
+
+`ModelPackageGroupName` places the package in a group. Deploy only when `ModelApprovalStatus` is `Approved`.
+
+```text
+{
+  "ModelPackageGroupName": "churn",
+  "ModelApprovalStatus": "PendingManualApproval",
+  "InferenceSpecification": {
+    "Containers": [
+      {
+        "Image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/serve:latest",
+        "ModelDataUrl": "s3://bucket/models/churn-2026-11-28/output/model.tar.gz"
+      }
+    ],
+    "SupportedContentTypes": ["text/csv"],
+    "SupportedResponseMIMETypes": ["text/csv"],
+    "SupportedRealtimeInferenceInstanceTypes": ["ml.m5.large"],
+    "SupportedTransformInstanceTypes": ["ml.m5.large"]
+  }
+}
+
+{ "ModelPackageArn": "arn:aws:sagemaker:us-east-1:123456789012:model-package/churn/1" }
+```
+
+</Details>
+
+The registry is the approval record. A training job that finished is a candidate. `PendingManualApproval` is the status to leave in place until a person or a pipeline condition sets `Approved`.
+
+---
+
+## Real-time inference
+
+After a model is deployed to a hosting endpoint, clients call `InvokeEndpoint`. The endpoint name is the one from `CreateEndpoint`. SageMaker authenticates the caller with Signature Version 4, resolves the account from that signature, and passes the body to the model container. Endpoints are account-scoped. The URL does not contain the account id.
+
+The container must respond within 60 seconds. The body is capped at 6,291,456 bytes. `TargetVariant` pins one production variant. `TargetModel` selects a model on a multi-model endpoint. `InferenceComponentName` selects an inference component. `TargetContainerHostname` selects one container when the endpoint is set up for direct invocation. A missing or loading model returns `ModelNotReadyException` (HTTP 429). A 4xx or 5xx from your container returns `ModelError` (HTTP 424).
+
+An inference pipeline is one model made of 2 to 15 containers. You set them with the `Containers` parameter on `CreateModel`, in execution order, instead of a single `PrimaryContainer`. SageMaker runs the containers on the same instance and forwards each container's response as the next container's request. Replacing the chain means deploying a new model and calling `UpdateEndpoint`. The pipeline model is immutable.
+
+The application still owes the feature row. `InvokeEndpoint` does not call Feature Store for you.
+
+```mermaid
+flowchart LR
+    App["Scoring app"] --> Get["GetRecord"]
+    Get --> Invoke["InvokeEndpoint"]
+    Invoke --> Endpoint["Endpoint"]
+    Endpoint --> C1["Container 1"]
+    C1 --> C2["Container 2"]
+    C2 --> App
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class Get,Invoke process
+    class Endpoint,C1,C2 runtime
+```
+
+<br/>
+
+<Details summary="InvokeEndpoint">
+
+`EndpointName` and the body are required. The response body is whatever the container returns, plus the variant that actually ran.
+
+```text
+POST /endpoints/{EndpointName}/invocations
+Content-Type: text/csv
+X-Amzn-SageMaker-Target-Variant: prod
+X-Amzn-SageMaker-Inference-Id: req-1001
+
+customer_id,balance
+c-42,1200
+
+200
+Content-Type: text/csv
+x-Amzn-Invoked-Production-Variant: prod
+
+0.18
+```
+
+</Details>
+
+`InvokeEndpoint` scores one request against a model you deployed. It is the live path. A dataset in S3 is a transform job. A foundation-model conversation, with a guardrail and a knowledge base on the same call, is Bedrock.
+
+---
+
+## Batch transform
+
+`CreateTransformJob` scores a dataset you already have and writes the results to S3. `ModelName` must be an existing SageMaker model in the same account and Region. `TransformInput` is the S3 dataset. `TransformOutput` is the S3 destination. `TransformResources` is the instance type and count. The response is a `TransformJobArn`.
+
+`BatchStrategy` is `SingleRecord` or `MultiRecord`, and it applies when `SplitType` is `Line`, `RecordIO`, or `TFRecord`. `MaxPayloadInMB` defaults to 6 and cannot exceed 100. If you set `MaxConcurrentTransforms`, the product of that value and `MaxPayloadInMB` also cannot exceed 100. The job is done when the objects are in S3. There is no per-request response to return to a user.
+
+```mermaid
+flowchart LR
+    Caller["Caller"] --> Job["CreateTransformJob"]
+    S3In["Dataset in S3"] --> Job
+    Job --> Model["SageMaker model"]
+    Model --> S3Out["Predictions in S3"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Job,Model process
+    class S3In,S3Out store
+```
+
+<br/>
+
+<Details summary="CreateTransformJob">
+
+Required: `TransformJobName`, `ModelName`, `TransformInput`, `TransformOutput`, `TransformResources`.
+
+```text
+{
+  "TransformJobName": "churn-score-2026-11-28",
+  "ModelName": "churn-approved",
+  "TransformInput": {
+    "DataSource": { "S3DataSource": { "S3DataType": "S3Prefix", "S3Uri": "s3://bucket/score/" } },
+    "ContentType": "text/csv",
+    "SplitType": "Line"
+  },
+  "TransformOutput": { "S3OutputPath": "s3://bucket/score-out/", "Accept": "text/csv" },
+  "TransformResources": { "InstanceType": "ml.m5.xlarge", "InstanceCount": 1 },
+  "BatchStrategy": "SingleRecord"
+}
+
+{ "TransformJobArn": "arn:aws:sagemaker:us-east-1:123456789012:transform-job/churn-score-2026-11-28" }
+```
+
+</Details>
+
+Use a transform job when the unit of work is a dataset and the result can wait for S3. Use `InvokeEndpoint` when a person or a service is waiting on one response. Both require a model that already exists. The transform job does not train, and it does not register a version.
+
+---
+
+## Pipelines
+
+A pipeline is the DAG that runs the steps above. `StartPipelineExecution` starts one run of a named pipeline. `PipelineName` and `ClientRequestToken` are required. The token is 32 to 128 characters and makes the start idempotent. The response is a `PipelineExecutionArn`.
+
+The documented example DAG is the shape to expect: a Processing step, a Training step, a Processing step that evaluates, a Condition step on a metric, then a RegisterModel step and a Transform step. A failed condition stops the run. `SelectiveExecutionConfig` can rerun chosen steps from an earlier execution. `PipelineParameters` overrides values for this run. You cannot pass both `PipelineVersionId` and `PipelineVersionAlias`.
+
+The pipeline sequences jobs you have already defined. It does not choose the feature contract, the approval bar, or the endpoint the application will call.
+
+```mermaid
+flowchart LR
+    Start["StartPipelineExecution"] --> Proc["Processing"]
+    Proc --> Train["Training"]
+    Train --> Eval["Evaluate"]
+    Eval --> Cond["Condition"]
+    Cond --> Reg["RegisterModel"]
+    Reg --> Xform["Transform"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Start,Proc,Train,Eval,Xform process
+    class Cond gate
+    class Reg store
+```
+
+<br/>
+
+<Details summary="StartPipelineExecution">
+
+The token is required and idempotent. The ARN is the run, not a model.
+
+```text
+{
+  "PipelineName": "churn-train-and-register",
+  "ClientRequestToken": "churn-2026-11-28-run-0001-token-value",
+  "PipelineParameters": [
+    { "Name": "InputS3Uri", "Value": "s3://bucket/raw/" }
+  ]
+}
+
+{ "PipelineExecutionArn": "arn:aws:sagemaker:us-east-1:123456789012:pipeline/churn-train-and-register/execution/abc" }
+```
+
+</Details>
+
+Start the pipeline when the path from data to an approved package should be the same every time. Keep the approval rule in the condition and the registry status. The application's live call remains `InvokeEndpoint` on whatever endpoint you promoted.
+
+The sections above are SageMaker AI: the model you train, approve, and serve. The sections below are the data platform that shares the SageMaker name. They feed that path. They do not replace it.
+
+---
+
+## SageMaker Lakehouse
+
+SageMaker Lakehouse is the catalog that makes Amazon S3 data lakes and Amazon Redshift warehouses visible to the same engines. A catalog is one source: an S3 lake, a Redshift warehouse, a Redshift Managed Storage (RMS) catalog you create, or a federated source. It is not a copy of the data into a new store, and it is not the model registry.
+
+The technical catalog is the AWS Glue Data Catalog. AWS Lake Formation checks permissions when a query runs. The engine then reads the data where it already sits, in S3 or in Redshift. Tables are exposed as Apache Iceberg tables, including through the Iceberg REST endpoint on the Glue Data Catalog. Athena, Redshift Spectrum, Spark on EMR, AWS Glue 5.0, and Unified Studio can query that catalog. Creating an RMS catalog with `CatalogType` set to `aws:redshift` also registers the catalog as a Lake Formation data location, creates a Redshift Serverless workgroup, and links that workgroup to the catalog with a datashare.
+
+```mermaid
+flowchart LR
+    S3["S3 data lake"] --> Catalog["Glue Data Catalog"]
+    RMS["Redshift managed storage"] --> Catalog
+    Catalog --> LF["Lake Formation"]
+    LF --> Engine["Athena, Redshift, Spark"]
+
+    classDef store fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+
+    class S3,RMS store
+    class LF gate
+    class Catalog,Engine process
+```
+
+<br/>
+
+<Details summary="CreateCatalog (Redshift managed storage)">
+
+`Name` and `CatalogInput` are required. A success response is HTTP 200 with an empty body. The catalog name cannot match the account id.
+
+```text
+{
+  "Name": "customer-lakehouse",
+  "CatalogInput": {
+    "Description": "Redshift managed catalog for customer features",
+    "CatalogProperties": {
+      "DataLakeAccessProperties": {
+        "DataLakeAccess": true,
+        "DataTransferRole": "arn:aws:iam::123456789012:role/LakehouseTransfer",
+        "CatalogType": "aws:redshift"
+      }
+    }
+  }
+}
+
+200
+```
+
+</Details>
+
+Create the catalog when several engines must see the same tables and Lake Formation must be the permission check. The lakehouse does not train a model, and it does not publish a business listing. A training job still reads the S3 path or the offline feature store you point it at. A project that should discover and subscribe to the table still publishes it in SageMaker Catalog.
+
+---
+
+## Data and AI Governance
+
+SageMaker Catalog is the business catalog for data and AI assets. It is built on Amazon DataZone. An asset is one table, file, dashboard, or model, described by an asset type and metadata forms. Project inventory is visible to that project. A published listing is visible across the domain, including across accounts and Regions. The Glue Data Catalog is the technical catalog the engines query. SageMaker Catalog is the listing a consumer project has to subscribe to.
+
+Publishing is `CreateListingChangeSet` with `action` set to `PUBLISH` on an asset that already exists in the owning project. Discovery is search over those listings. The collaboration call is `CreateSubscriptionRequest`: one published listing, one subscriber principal, and a `requestReason`. The response `status` is `PENDING`, `ACCEPTED`, or `REJECTED`. Acceptance is a later call. For managed assets, such as Glue tables and Redshift tables and views, approval starts a fulfillment that grants Lake Formation permissions. For a custom asset type, you bring the fulfillment. Approval publishes an event. It does not open the data by itself.
+
+```mermaid
+flowchart LR
+    Owner["Owner project"] --> Publish["Publish listing"]
+    Publish --> Catalog["SageMaker Catalog"]
+    Consumer["Consumer project"] --> Request["CreateSubscriptionRequest"]
+    Request --> Catalog
+    Catalog --> Decision["PENDING, then accept or reject"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+
+    class Owner,Consumer actor
+    class Publish,Request process
+    class Catalog store
+    class Decision gate
+```
+
+<br/>
+
+<Details summary="CreateSubscriptionRequest">
+
+`requestReason`, exactly one `subscribedListings` entry, and exactly one `subscribedPrincipals` entry are required. The domain id is in the path. `PENDING` means the owner has not decided.
+
+```text
+POST /v2/domains/dzd_domainexample01/subscription-requests
+
+{
+  "requestReason": "Train the churn model on the published customer table.",
+  "subscribedListings": [
+    { "identifier": "listingexample01" }
+  ],
+  "subscribedPrincipals": [
+    { "project": { "identifier": "prjconsumer001" } }
+  ]
+}
+
+200
+{
+  "id": "subreqexample001",
+  "domainId": "dzd_domainexample01",
+  "status": "PENDING",
+  "requestReason": "Train the churn model on the published customer table."
+}
+```
+
+</Details>
+
+Subscribe when another project should use a published table or model under the owner's terms. A Glue catalog permission and a SageMaker Catalog subscription answer different questions. Lake Formation answers whether this role can read the table. The subscription answers whether this project was granted that asset. `ModelApprovalStatus` on a model package is a third decision: whether that version may be deployed.
+
+---
+
+## SQL Analytics
+
+SQL analytics here is Amazon Redshift: the warehouse engine for structured and semi-structured data, including joins across large tables. In Unified Studio the query editor can run the same querybook on Athena or on Redshift. Athena is the serverless read of lakehouse data in S3. Redshift is the warehouse. This section is the Redshift call.
+
+`ExecuteStatement` on the Redshift Data API runs one SQL statement. `Sql` is required. A serverless workgroup also needs `WorkgroupName` and `Database`. A provisioned cluster needs `ClusterIdentifier` and `Database`, plus `DbUser` or a Secrets Manager `SecretArn` depending on how you authenticate. The response is an `Id` and a `Status` (`SUBMITTED`, `PICKED`, `STARTED`, `FINISHED`, `ABORTED`, or `FAILED`). It is not the rows. `WaitTimeSeconds` can block for at most 30 seconds. `WithEvent` can emit to EventBridge when the statement finishes. The statement id is what a later read uses.
+
+```mermaid
+flowchart LR
+    Caller["Caller"] --> Exec["ExecuteStatement"]
+    Exec --> Warehouse["Redshift workgroup"]
+    Warehouse --> Status["Id and Status"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Exec process
+    class Warehouse,Status store
+```
+
+<br/>
+
+<Details summary="ExecuteStatement (Redshift Data API)">
+
+One statement per call. The id is the handle for the result. Rows are not in this response.
+
+```text
+{
+  "WorkgroupName": "customer-workgroup",
+  "Database": "analytics",
+  "Sql": "select state, count(*) as customers from churn group by state",
+  "StatementName": "churn-by-state"
+}
+
+200
+{
+  "Id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+  "Status": "SUBMITTED",
+  "Database": "analytics",
+  "WorkgroupName": "customer-workgroup"
+}
+```
+
+</Details>
+
+Use Redshift when the work is analytical SQL over warehouse tables, or over lakehouse catalogs mounted into Redshift. Use Athena when the work is an ad hoc query on S3 and you do not want a warehouse. Neither call trains a model. A scored dataset that must land as objects in S3 is still `CreateTransformJob`.
+
+---
+
+## Data Processing
+
+SageMaker Data Processing is the prepare-and-integrate tier on Amazon Athena, Amazon EMR, and AWS Glue. Athena queries the lake. EMR and Glue run open-source processing, including Spark, over the same Iceberg tables. A visual ETL job or a code job in Unified Studio is a Glue job. A workflow that chains an Athena query and that job runs on Amazon MWAA. The call that starts the Glue job is `StartJobRun`.
+
+`JobName` is required and must name a job definition that already exists. The response is a `JobRunId`. Arguments on this call replace the job's default arguments for this run only. Glue may log those arguments, so keep secrets in a connection or in Secrets Manager. `NumberOfWorkers` and `WorkerType` override capacity for this run. `Timeout` is minutes, and it cannot exceed 7 days. The call returns when the run is accepted. It does not return transformed rows.
+
+This is a different object from the SageMaker processing job earlier in this page. `CreateProcessingJob` runs a container you name, inside SageMaker AI, and can write a feature group. `StartJobRun` runs a Glue job definition over the lakehouse.
+
+```mermaid
+flowchart LR
+    Caller["Caller"] --> Start["StartJobRun"]
+    Tables["Lakehouse tables"] --> Job["Glue job"]
+    Start --> Job
+    Job --> Out["S3 or catalog tables"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef store fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Caller actor
+    class Start,Job process
+    class Tables,Out store
+```
+
+<br/>
+
+<Details summary="StartJobRun (AWS Glue)">
+
+`JobName` is the only required field. The run id is the handle. Poll the job for completion.
+
+```text
+{
+  "JobName": "prepare-churn-features",
+  "WorkerType": "G.1X",
+  "NumberOfWorkers": 2,
+  "Arguments": {
+    "--input_path": "s3://bucket/raw/"
+  }
+}
+
+200
+{ "JobRunId": "jr_prepare_churn_001" }
+```
+
+</Details>
+
+Use a Glue job, an EMR Spark job, or an Athena query when the work is to analyze or prepare lakehouse data with those engines. Use `CreateProcessingJob` when the container must land rows in a SageMaker feature group or sit inside the SageMaker AI pipeline DAG. Use `CreateTrainingJob` when the output is model weights.
+
+---
+
+## Unified Studio
+
+SageMaker Unified Studio is the project workspace for the parts above and for SageMaker AI. An administrator owns the domain. A user creates a project or joins one, then uses the query editor, data processing jobs, workflows, and the catalog from that project. The studio is the place. The services under it still perform the work.
+
+The project is an Amazon DataZone project. `CreateProject` requires the domain id in the path and `name` in the body. `name` is 1 to 64 characters. `projectProfileId` selects the project profile, which is the tooling blueprint the domain administrator enabled. `projectExecutionRole` is the IAM role the project uses to reach project resources and to run computes such as Glue and SageMaker. The response is HTTP 201 with the project `id` and `projectStatus` (`ACTIVE`, `UPDATING`, `MOVING`, `DELETING`, `UPDATE_FAILED`, or `DELETE_FAILED`). `environmentDeploymentDetails` reports whether the tooling environment has finished. A project id is not proof that the query editor can run yet.
+
+```mermaid
+flowchart LR
+    Domain["DataZone domain"] --> Project["CreateProject"]
+    Project --> SQL["Query editor"]
+    Project --> Jobs["Data processing"]
+    Project --> Catalog["SageMaker Catalog"]
+    Project --> AI["SageMaker AI"]
+
+    classDef store fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+
+    class Domain,Catalog store
+    class Project,SQL,Jobs,AI process
+```
+
+<br/>
+
+<Details summary="CreateProject">
+
+`domainIdentifier` and `name` are required. The profile selects the tooling. The role is what Glue and SageMaker jobs in the project assume.
+
+```text
+POST /v2/domains/dzd_domainexample01/projects
+
+{
+  "name": "churn-workspace",
+  "projectProfileId": "profileexample01",
+  "projectExecutionRole": "arn:aws:iam::123456789012:role/SageMakerProject"
+}
+
+201
+{
+  "id": "prjexample0001",
+  "name": "churn-workspace",
+  "domainId": "dzd_domainexample01",
+  "projectProfileId": "profileexample01",
+  "projectStatus": "ACTIVE"
+}
+```
+
+</Details>
+
+Create the project when a team should share one place for SQL, data preparation, the catalog, and the model lifecycle. The project does not replace the calls underneath it. A query is still `ExecuteStatement` or an Athena query. A prepare step is still `StartJobRun`. Access to another team's table is still `CreateSubscriptionRequest`. A model you train is still `CreateTrainingJob`, a package, and `InvokeEndpoint`.
+
+---
+
+:::tip[TAKEAWAY]
+**Place a model you train on the SageMaker AI path: a feature group, a processing job, a training job, a package you set to `Approved`, then `InvokeEndpoint` or `CreateTransformJob`. Place a model AWS already serves on Bedrock. Place the dataset and the access decision on the data platform: a lakehouse catalog, a Glue job or a Redshift statement, a catalog subscription, and a Unified Studio project. The project groups those tools. It does not replace the feature contract, the subscription, or the approval.**
+:::
+
+Official references, which move faster than this page: [What is Amazon SageMaker AI?](https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html), [What is the lakehouse architecture of Amazon SageMaker?](https://docs.aws.amazon.com/sagemaker-lakehouse-architecture/latest/userguide/what-is-smlh.html), [What is Amazon SageMaker Unified Studio?](https://docs.aws.amazon.com/sagemaker-unified-studio/latest/userguide/what-is-sagemaker-unified-studio.html), [Data discovery, subscription, and consumption](https://docs.aws.amazon.com/sagemaker-unified-studio/latest/userguide/discover-data.html), [Query editor](https://docs.aws.amazon.com/sagemaker-unified-studio/latest/userguide/sql-query.html), [Running jobs](https://docs.aws.amazon.com/sagemaker-unified-studio/latest/userguide/smus-running-jobs.html), [CreateCatalog](https://docs.aws.amazon.com/glue/latest/webapi/API_CreateCatalog.html), [CreateSubscriptionRequest](https://docs.aws.amazon.com/datazone/latest/APIReference/API_CreateSubscriptionRequest.html), [ExecuteStatement](https://docs.aws.amazon.com/redshift-data/latest/APIReference/API_ExecuteStatement.html), [StartJobRun](https://docs.aws.amazon.com/glue/latest/webapi/API_StartJobRun.html), and [CreateProject](https://docs.aws.amazon.com/datazone/latest/APIReference/API_CreateProject.html).

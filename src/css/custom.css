@@ -630,6 +630,38 @@ button.gain-sidebar__link {
   width: 24% !important;
 }
 
+/* Four-column tables scroll inside the card. Prose columns share the width.
+   A short second column (Blast, Type, Example, a label under 40 characters)
+   keeps the narrow proportion. API tables are unchanged. */
+.gain-table-wrap.gain-table-scroll:not(.gain-table-api) table,
+.gain-table-wrap.gain-table-clouds:not(.gain-table-api) table {
+  table-layout: fixed;
+  width: max(100%, 52rem);
+  min-width: 52rem;
+}
+
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(1),
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(1),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(1),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(1) {
+  width: 22% !important;
+}
+
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(2),
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(2),
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(3),
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(3),
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(4),
+.gain-table-wrap.gain-table-scroll:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(4),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(2),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(2),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(3),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(3),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) thead th:nth-child(4),
+.gain-table-wrap.gain-table-clouds:not(.gain-table-short-col2):not(.gain-table-api):has(thead tr > :nth-child(4):last-child) tbody td:nth-child(4) {
+  width: 26% !important;
+}
+
 /* API contract tables: Method | Path | When / response */
 .gain-table-wrap.gain-table-api table {
   table-layout: auto;
@@ -4564,6 +4596,68 @@ html.gain-zoom-open {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
   margin-top: 0;
+}
+
+/* Index uses the insights column: no docs sidebar, content centered. */
+html[data-architecture-index] {
+  --doc-sidebar-width: 0px;
+}
+
+html[data-architecture-index] .theme-doc-sidebar-container {
+  display: none;
+}
+
+html[data-architecture-index] main {
+  max-width: none;
+}
+
+html[data-architecture-index] main > .container {
+  max-width: none !important;
+  width: 100%;
+  padding: 2.5rem 1.5rem 4rem !important;
+}
+
+html[data-architecture-index] .row {
+  margin: 0;
+}
+
+html[data-architecture-index] .col {
+  padding: 0;
+  max-width: none;
+}
+
+html[data-architecture-index] .gain-architecture-index {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+@media (max-width: 996px) {
+  html[data-architecture-index] main > .container {
+    padding: 2rem 1.25rem 3rem !important;
+  }
+}
+
+html[data-architecture-index] .gain-view-counter {
+  margin: 0;
+}
+
+.theme-doc-markdown:has(.gain-architecture-index) {
+  max-width: none;
+}
+
+.theme-doc-markdown .gain-architecture-index .gain-insights-header {
+  margin-bottom: 1.75rem;
+}
+
+.theme-doc-markdown .gain-architecture-index .gain-insight-card__title {
+  margin-top: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+  font-size: 1rem;
+}
+
+.theme-doc-markdown .gain-architecture-index .gain-insight-card__draft {
+  margin-left: 0;
 }
 
 .gain-insight-card {

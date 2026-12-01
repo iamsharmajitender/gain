@@ -1,0 +1,463 @@
+---
+slug: rag-chunking-strategies
+title: "RAG Chunking Strategies: Split for Find, Keep Enough to Pack"
+description: "Chunking is a retrieval decision at ingest: token windows, structure, semantic splits, parent-child, tables, and code. Choose the boundary for the corpus, then watch overlap, metadata, and the embedder's window."
+image: ./rag-chunking-strategies.png
+tags:
+  - ai-intelligence
+  - arch
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-07
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![A document splitting into token windows, heading sections, and parent-child chunks, then arrows to find versus pack](./rag-chunking-strategies.png)
+
+# RAG Chunking Strategies: Split for Find, Keep Enough to Pack
+
+"512 tokens with 50 overlap" is not a strategy. It is a library default. The embedding model takes **one** string and returns **one** vector. BM25 sees the same string as a bag of terms. The split you chose at ingest decides what cosine can find, what an id can hit, and what the pack can honestly cite.
+
+This is a **decision guide** for that split. Query-time packing is [RAG Is Not a Database](/insights/rag-is-not-a-database). ACL must already sit on the child: [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). The ingest-pipeline explainer (coming soon) is the rest of the write path. This page is only how a document becomes those strings.
+
+:::tip[THE CLAIM]
+**Chunk for find, keep enough to pack.** Size, boundary, overlap, and parent expand are one ingest key with the embedding model. There is no universal token count. Use the document's own structure when it has one. Use a token window only as a fallback. If find wants small and pack wants large, that is parent-child, not a bigger window.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **A chunk is the unit of find and, unless you expand, the unit of pack.** Split it badly and both clocks inherit the bug.
+- **Prefer structure over tokens.** Headings, tickets, functions, and slides already have boundaries. Do not ignore them for a round number.
+- **Overlap is a boundary insurance policy**, not a quality upgrade. It also duplicates text in the pack.
+- **Parent-child when find and pack disagree:** small child for search, larger parent for the prompt.
+- **Re-chunk means re-embed.** The model key and the splitter key move together.
+- **Eval on isolated facts, tables, and exact ids**, not on "the answer sounded right."
+
+## What a chunk is
+
+Three things must stay aligned, or retrieve lies:
+
+| Object | Role |
+| --- | --- |
+| **The string** | What the embedder encodes and what BM25 indexes |
+| **The vector** | One point in model `M`'s space (primer coming soon) |
+| **The metadata** | `doc_id`, heading path, page, version, ACL. Filters cannot invent fields you did not copy onto the child |
+
+The tokenizer must be **that embedder's** tokenizer. Character counts are a rough proxy. A 512-token chunk in tiktoken is not 512 tokens in the E5 or GTE tokenizer.
+
+[How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is generation. The chat model never sees the source file. It sees whatever you packed from these strings.
+
+<Details summary="Minimum payload per chunk">
+
+```text
+chunk_id, doc_id, version
+text                  # the split you chose
+vector                # embed(text) with model M
+sparse_terms          # same text, for BM25
+heading_path, page    # where it sat in the source
+acl, tenant, doc_type
+parent_id             # if find is small and pack is large
+```
+
+</Details>
+
+## The strategy menu
+
+Grouped by what decides the cut. The family comes from the document. A library default of 512 is not a family. Mix families only on purpose: a structure split, then a token cap on a long section, then parent-child if find and pack disagree. Pin the family on `doc_type`.
+
+**When to use which family.**
+
+- **Structure** when a person could point at the boundary: heading, clause, function, slide, ticket, page. Default for enterprise text.
+- **Length** when that boundary is missing: plain dumps, messy OCR. Tokens, with overlap as insurance. Characters only until the embedder tokenizer is in the pipeline.
+- **Meaning** when structure failed and topics shift without a marker, or you need standalone claims and will pay for a rewrite at ingest.
+- **Hierarchy** when the unit you search is smaller than the unit you can honestly pack, or the same word appears in many documents and the vectors collide.
+- **Format specials** when the piece is a table, code, a slide, a transcript, or a scan. Prose splitters shred these.
+
+**What to watch.**
+
+- **The name on the splitter.** Recursive with character-first separators is a token window. Semantic with a threshold that never fires is a sentence split. Read a sample of chunks before you trust the label.
+- **A stack you did not eval.** A prefix, plus propositions, plus parent-child, is three changes to what cosine sees. Add one, rebuild, eval, then decide on the next.
+- **One family forced on every `doc_type`.** The handbook and the ticket queue do not share a cut.
+- **Old chunks left in the index.** Changing family is a new map. Re-embed. A mix of 512-windows and heading chunks from the same file is two maps pretending to be one.
+
+### Length: token and character windows
+
+| Strategy | How it splits | Use when | Watch |
+| --- | --- | --- | --- |
+| **Fixed tokens + sliding overlap** | Cut every *N* tokens; overlap *K* tokens with the previous window | Fallback when the file has no reliable structure (plain dumps, messy OCR) | Mid-sentence cuts; overlap clones sentences into five neighbours; *N* must sit under the embedder window with room for prefixes |
+| **Fixed characters** | Cut every *N* characters | You do not have the embedder tokenizer in the pipeline yet | Worse than tokens. CJK and code disagree with "character" in different ways. Replace before production |
+
+Overlap exists so a fact that sits on a cut is not lost. Typical starting point for a 512-token window is 10-20% overlap. More overlap is not more recall. It is more duplicates for the packer and for MMR to fight.
+
+:::note
+If a "section" is already shorter than *N*, do not pad it. Do not merge unrelated short sections just to hit 512. Sparse, on-topic chunks beat stuffed ones.
+:::
+
+Length is the fallback, not the strategy. Use it when you have already looked for a heading, a record, a page, or a symbol and none of them are real.
+
+**When to use which cut.**
+
+- **Fixed tokens + sliding overlap** when the embedder's tokenizer is in the pipeline and the file is a plain dump, a messy OCR export, or a log with no record boundary. Start around 400-800 tokens. Overlap 10-20%. *N* plus any prefix must sit under the embedder window.
+- **Fixed characters** only while that tokenizer is missing. It is a prototype so ingest can run. Replace it with tokens before production. CJK, code, and emoji make "500 characters" a different amount of meaning in each file.
+
+**Fixed tokens + overlap, on a plain dump.**
+
+> Store credit posts within five business days of the return scan. Final-sale items are excluded from that window.
+
+A short window, drawn small so the cut is visible:
+
+1. Store credit posts within five
+2. within five business days of the
+3. of the return scan. Final-sale
+
+"within five" and "of the" are the overlap, so a fact on the boundary sits in two chunks. The cut is the token count. It does not wait for the period. A production window is hundreds of tokens. The shape of the cut is the same.
+
+**Fixed characters, on the same sentence.**
+
+> Store credit posts within five business days.
+
+Cut every 20 characters:
+
+1. `Store credit posts w`
+2. `ithin five business `
+3. `days.`
+
+The second chunk starts mid-word. Twenty characters is not twenty tokens, and it is not twenty characters of meaning on a CJK page. Replace this cut with model `M`'s tokenizer before production.
+
+**What to watch.**
+
+- **Mid-sentence cuts.** A window does not know a period. The fact that straddles *N* is why overlap exists. Overlap is insurance for that fact. It is not a quality upgrade.
+- **Overlap clones.** A large *K* puts the same sentence in several neighbours. Pack then cites five paraphrases, and MMR spends its budget deleting copies you created at ingest.
+- **Stuffing to hit *N*.** A paragraph already shorter than the window should stay short. Merging unrelated paragraphs to reach 512 glues two topics into one vector.
+- **The wrong tokenizer.** A 512-token chunk in tiktoken is not 512 tokens in the E5 or GTE tokenizer. Count with model `M`, or the window is a lie.
+- **Silent truncation.** Chunk + prefix + query instruction that overflows is dropped by some clients. The tail never entered the vector, and the index still looks full.
+- **Character windows left in production.** A CJK page and a Python file disagree with "character" in different ways. If this cut is still on a `doc_type` after launch, the tokenizer never landed.
+
+### Structure: the document already knows the boundary
+
+| Strategy | How it splits | Use when | Watch |
+| --- | --- | --- | --- |
+| **Recursive separators** | Try splits in order: heading, blank line, sentence, word, character, until each piece is under *N* | Markdown, HTML, exported wikis. The usual production default for prose | Separator order must match the format. Wrong order = token windows in disguise |
+| **Heading / section** | One chunk per H1/H2/H3 (or legal article / clause) | Policy handbooks, design docs, RFCs, SharePoint pages with real headings | A 4,000-token "section" still has to cap. Keep heading path on every child |
+| **Sentence / paragraph** | Linguistic or blank-line bounds, optionally grouped to a token cap | Short form, FAQs, abstracts | Pronouns that need the previous sentence ("this exception does not apply") |
+| **Page** | One chunk per PDF page | Scanned packs where layout is the only structure you trust | Headers, footers, and page numbers become neighbours. Tables that span pages break |
+| **Whole record** | Do not split. One ticket, email, row, or slide = one chunk | Support tickets, Jira, emails, form responses, one-slide facts | Huge records still need a cap or a summary+child. Whole-record is for units that *are* the answer |
+
+Structure-first is the default for enterprise text. Recursive heading split, then a token cap on leftovers, covers most handbooks. Use a structure split when a person could point at the cut without counting tokens. A heading, a numbered clause, a function, a slide, a ticket, or a page is already a unit of meaning. The embedder should inherit that unit.
+
+**When to use which cut.**
+
+- **Recursive separators** when the file is prose you can parse: Markdown, HTML, Confluence or SharePoint export, a wiki. This is the production default. Headings first, then blank lines, then sentences, and a token cap only on what is still too long. That order is the mix. Do not add a second splitter for the same `doc_type`.
+- **Heading or clause** when the answer a person would cite is the section: a policy control, an RFC heading, a design-doc H2, a contract article. One chunk per heading. Cap only the sections that blow the embedder window. Do not merge three short clauses to fill 512. A 90-token clause that is the answer beats a stuffed neighbour.
+- **Sentence or paragraph** when each block already stands alone: FAQ pairs, abstracts, release notes, form help text. Group sentences only up to the cap. Stop when the next sentence changes the question.
+- **Page** when you do not trust headings and the page is the only mark a parser can defend: scanned packs, image-only PDFs after OCR, binders with no TOC. Use it after a real parser, not on a raw text dump of the same file.
+- **Whole record** when the object is the answer: one support ticket, one email, one Jira issue, one form row, one slide. If a person would quote the record whole, do not draw a token window through it.
+
+If the corpus has several of these, pin the cut on `doc_type`. A handbook and the ticket queue do not share a splitter. Tokens stay the fallback for the file that has none of the marks above.
+
+**Recursive separators, on a wiki page.**
+
+The page has an H2, Refunds, and two H3s under it: AU store credit ("Store credit posts within five business days") and Gift cards ("Gift cards go back to the original card"). Headings first. Both sections are under the cap, so each H3 is one chunk. Paths: `Refunds > AU store credit` and `Refunds > Gift cards`. A section still over the cap falls through to blank lines, then sentences. Every child of that cap keeps the same heading path.
+
+**Heading or clause, on a contract article.**
+
+> 4.2 Store credit. AU store credit posts within five business days of the return scan. This does not apply to final-sale items.
+
+One chunk for article 4.2. The path is `Refunds > 4.2 Store credit`. Article 4.3, gift cards, stays its own chunk. A 90-token clause that is the answer stays 90 tokens.
+
+**Sentence or paragraph, on an FAQ.**
+
+> How long does AU store credit take? Five business days from the return scan.
+>
+> Are gift cards refunded? Yes, to the original card.
+
+One chunk per pair. The next question starts a new chunk. "This exception does not apply" stays with the sentence it points at, in the same chunk.
+
+**Page, on a scanned pack.**
+
+Page 3 of the binder, after a real parser, is one chunk: the body of that page. The running footer "Refund policy, page 3 of 12" is furniture. It is not a neighbour of the rule. A rate table that starts on page 3 and continues on page 4 repeats its header row on the page 4 chunk.
+
+**Whole record, on a support ticket.**
+
+> INC-1842. AU store credit not posted. Customer returned the item on 2 March. Scan confirmed. Credit still missing on 10 March.
+
+One chunk. The ticket is the answer. Copy `tenant` and `INC-1842` onto it. A 30-message thread is a different object: cap it, or store a summary plus children.
+
+**What to watch.**
+
+- **Fake structure.** Bold lines, a "Heading 2" style the exporter flattened, or HTML that is all `div`s. Recursive then falls through to sentences and you have token windows with a structure label. Sample the output. If heading chunks are rare, the parser never saw the structure. Fix the parse before you change *N*.
+- **Wrong depth.** Splitting only on H2 glues every H3 into one child, so a refund rule and a store-credit exception share a vector. Splitting on every H3 orphans a clause that only makes sense under its parent. Keep the full heading path on the child either way (`Refunds > AU > Store credit`), and pick the depth where the answer actually lives.
+- **Long sections.** A heading is not a size. A 4,000-token "Introduction" still has to cap under the embedder window, with room for a contextual prefix. Every child of that cap keeps the same heading path, or the citation names a paragraph and loses the section.
+- **Orphaned pointers.** "This exception", "the table below", "see clause 4.2", and "as follows" point at text the cut just removed. Find can hit the pointer. Pack then shows the pointer and not the target. If that pattern is common, the child is too small: keep the sentence with its antecedent, or parent-expand at pack.
+- **Page furniture and broken tables.** Running headers, footers, and page numbers become neighbours of the real sentence and steal the match. A table or list that crosses the page loses its header row. Repeat the header on the continuation, or do not use page as the split. A number without its column is how a later answer invents a rate.
+- **Whole records that are not one fact.** A 30-message thread or a 20-page mail is one object and many answers. Whole-record then fails find, because the vector is an average of unrelated topics. Cap it, or store a summary plus children. Reserve the unsplit record for units a person would quote whole.
+- **Separator order.** Headings, then blank lines, then sentences, then words, then characters. If word or character runs before heading, you shredded the section this strategy was supposed to keep. Wrong order is a token window wearing a structure name.
+- **Metadata you cut on.** The heading, clause id, page, and ACL have to be fields on the child. The vector does not store the H2 you used as the knife. Rerank and citations need the path. A child without `tenant` is a leak, same as any other split.
+
+### Meaning: cut where the topic changes
+
+| Strategy | How it splits | Use when | Watch |
+| --- | --- | --- | --- |
+| **Semantic breakpoints** | Embed sentences, cut when cosine between neighbours drops | Narrative prose with weak headings (essays, transcripts cleaned of speakers) | Extra embed cost at ingest. Thresholds drift by domain. Still copy metadata |
+| **Proposition / atomic facts** | LLM or a small model rewrites the page into standalone sentences, then each fact is a chunk | Dense research, claims, "what does policy X say about Y" | Expensive. Facts lose surrounding exceptions. Pack often needs the parent paragraph |
+| **LLM / agentic bounds** | A model proposes segments given a schema | Highly irregular docs you will pay to normalize once | You now have a second model in ingest, with its own eval. Do not use this to avoid parsing HTML |
+
+Meaning-based split is not "smarter 512." It is a different ingest program. Use it when a structure split already failed on a golden set, or when you need claims as their own chunks and will pay for the rewrite. A blog calling semantic chunking modern is not a reason to replace headings that work.
+
+**When to use which cut.**
+
+- **Semantic breakpoints** when the prose is narrative and headings are weak or absent: essays, cleaned transcripts, long memos that change topic without a marker. Embed neighbouring sentences and cut when cosine drops.
+- **Proposition / atomic facts** when the question is "what does policy X say about Y" and a standalone sentence is the unit of find. A small model rewrites the page first. Each fact is a chunk. Pack usually still needs the parent paragraph, because the exception lived next door.
+- **LLM / agentic bounds** when the files are irregular enough that you will pay a model to segment them once, against a schema you can eval. The output should look like headings you can store. Do not use this cut to avoid parsing HTML that already has headings.
+
+**Semantic breakpoints, on a cleaned memo.**
+
+> We shipped the AU refund change in March. Store credit now posts within five business days. The warehouse move is a separate program. The Melbourne site opens in June.
+
+Neighbour cosine stays high between the first two sentences and drops before "The warehouse move". That drop is the cut. Chunk one is the refund change and the five-day store credit. Chunk two is the warehouse move and the June opening. Copy `tenant`, `doc_id`, and the source span onto both. The cosine score is only the knife.
+
+**Proposition / atomic facts, on a refund page.**
+
+> AU store credit is issued within 5 business days of the return scan. This exception does not apply to final-sale items. Gift cards are refunded to the original card.
+
+A small model rewrites that into three chunks:
+
+1. AU store credit is issued within 5 business days of the return scan.
+2. The 5-business-day store-credit rule does not apply to final-sale items.
+3. Gift cards are refunded to the original card.
+
+"What does the AU refund policy say about store credit?" hits the first chunk. Pack the parent paragraph with that hit so the final-sale exception stays next to the five-day rule.
+
+**LLM / agentic bounds, on a messy export.**
+
+> returns !! credit in 5 days except final sale .... cards -> original tender only
+
+The model is given a schema: section title, body. It proposes two segments, "Store credit" and "Gift cards", and you store those titles the way you would store headings. Eval the segments on a sample. A page that already has H2s does not need this pass.
+
+**What to watch.**
+
+- **A second model in the map.** The threshold, the prompt, or the small model is now part of the ingest key, next to splitter and `M`. They drift by domain. Change any of them and you re-chunk, re-embed, and re-eval.
+- **Ingest cost before a single query.** Every sentence is an embed, or an LLM call, at write time. Structure is cheaper and, on handbooks, usually enough. Run the A/B on a golden set before you make this the default.
+- **Facts that drop the exception.** "Refunds are allowed" without "except store credit in AU" is a chunk cosine will find. Pack then states the claim and misses the limit. If that pattern shows up, keep the parent and expand at pack.
+- **Thresholds that do not transfer.** A cosine drop tuned on essays will shred a policy into one-sentence chunks, or never fire and return the whole page. Tune per `doc_type`. Sample both the cuts and the pages that did not cut.
+- **Metadata left behind.** A semantic child still needs heading path, page, speaker, and ACL. The model that found the breakpoint does not write those fields for you.
+- **Using a model to skip a parser.** If the HTML has real headings, parse them. An LLM bound on raw tags is an expensive way to rediscover H2.
+
+### Hierarchy: find small, pack large
+
+| Strategy | How it splits | Use when | Watch |
+| --- | --- | --- | --- |
+| **Parent-child (small-to-big)** | Index small children (sentence, proposition, sub-section). On hit, pack the parent (section, page, record) | Find wants precision; the child is unreadable alone | Store `parent_id`. Pack the parent, not five sibling children. Types-of-RAG (coming soon) treats this as an advanced retrieve shape |
+| **Late chunking** | Run the long document through the encoder, then pool token states for each span | You want chunk vectors that still "saw" the whole doc | Needs a long-context embedder. Not a drop-in for every `M`. Re-eval the metric |
+| **Contextual prefix** | Prepend a short document summary or section title to each chunk **before** embed (the chunk stored for pack can stay raw) | Many similar policies ("refund" in three products) | The embed string and the pack string **diverge**. Log both. BM25 on the prefixed text will over-weight the title if you are not careful |
+
+These three are how you stop choosing between "too small to understand" and "too big to match." They sit on top of a length, structure, or meaning split. They are not a replacement for picking the boundary.
+
+**When to use which cut.**
+
+- **Parent-child** when find wants a small, precise child and that child is unreadable alone. Index the sentence, proposition, or sub-section. On a hit, pack the section, page, or record. Store `parent_id`. Pack that parent once, not the five sibling children that also matched.
+- **Late chunking** when you have a long-context embedder and you want each span's vector to have seen the rest of the document. The encoder reads the long text, then you pool token states per span. Use it when short-window chunks keep missing context that was elsewhere on the page.
+- **Contextual prefix** when the same word appears in many documents and the vectors collide: "refund" in three products, "exception" in twelve policies. Prepend a short title, crumb, or summary before embed so the points separate. The string you pack can stay the raw chunk.
+
+**Parent-child, on the store-credit section.**
+
+The child you index is "AU store credit posts within five business days." The parent you pack is the whole `Refunds > AU` section, including "This does not apply to final-sale items." Store `parent_id` on the child. A hit packs that parent once.
+
+**Late chunking, on one paragraph.**
+
+> Store credit is the AU refund method. It is issued within 5 business days of the return scan. Final-sale items are excluded.
+
+The span you store is "It is issued within 5 business days of the return scan." Sent to the embedder on its own, "it" has no referent, and find can miss "What is the AU store-credit window?" Late chunking runs the whole paragraph through the encoder first, then pools the token states inside that span. The packed text stays the short sentence. The vector still carries AU store credit from the sentence before it.
+
+**Contextual prefix, on three products that all say "refund".**
+
+Each product has the sentence "Refunds post within five business days." The embed string for the apparel chunk is "Product: AU apparel. Section: Store credit. Refunds post within five business days." The pack string stays "Refunds post within five business days." The prefix pulls the three vectors apart. Log both strings. Sparse search should use the raw sentence, or the word "refund" in the title wins every term.
+
+**What to watch.**
+
+- **Packing the children.** Five sibling hits are five fragments. The parent exists so pack sends one readable unit. If you pack the children, you paid for hierarchy and shipped the small chunks.
+- **A parent that does not fit.** The expanded section still has to fit the pack budget. An 8,000-token "parent" on every hit blows the prompt. Cap the parent, or summarise it, and say so in the ingest key.
+- **A missing `parent_id`.** A child with no parent is a small chunk you cannot expand. The hierarchy is a field written at ingest. Query time cannot invent it.
+- **Embed string vs pack string.** A prefix changes what cosine matches and must not silently change what the user is shown. Log both. If BM25 indexes the prefixed text, the title dominates every term. Decide which string sparse search uses.
+- **Late chunking on the wrong model.** The encoder has to accept the long document. Pooling spans from a model that already truncated the page is late chunking in name only. The metric is not comparable to a short-window `M`. Re-eval before you swap.
+- **Three hierarchy tricks at once.** Prefix, plus propositions, plus parent-child, changes the map three times. Add one, rebuild, eval isolated facts and one cross-sentence question, then decide if you need the next.
+
+### Format specials
+
+| Corpus piece | Strategy | Watch |
+| --- | --- | --- |
+| **Tables** | Row-as-chunk with column headers repeated, **or** do not embed: retrieve as structured data | Splitting a table down the middle is how [hallucinations](/insights/hallucinations-is-a-system-design-problem-not-model-problem) get a confident wrong number |
+| **Code** | Function or class (AST), not *N* tokens through a `for` loop | Comments and signatures must stay with the body. Language-aware splitter, not Markdown recursive |
+| **Slides** | One slide, plus speaker notes if they exist | Multi-slide arguments need parent = deck section |
+| **Transcripts** | Speaker turns grouped to a time window or topic | Pure time-slicing cuts a sentence. Pure semantic split drops "who said it" unless metadata carries the speaker |
+| **Images / scans** | OCR first, then treat as the format you actually got (often page + weak headings) | OCR errors become the nearest neighbour. Chunking cannot fix a bad parse |
+
+These are not prose with a different *N*. The unit is the row, the symbol, the slide, the turn, or the page you got after OCR. Use the matching cut when that unit is what a person would quote.
+
+**When to use which cut.**
+
+- **Tables** as one row, with the column headers repeated on that row, or not as vectors at all. Retrieve the rate from the table. A table is not a paragraph that happens to contain numbers.
+- **Code** at the function or the class, from the AST. The signature, the comment that states the contract, and the body stay in one chunk. A file-level parent is for pack when the function is too small to answer alone.
+- **Slides** as one slide, plus speaker notes when they exist. When the argument runs across slides, the parent is the deck section, not a merge of twenty slides into 512 tokens.
+- **Transcripts** as speaker turns, grouped up to a token cap or a topic shift. Time-slicing is only the cap on a long turn. The speaker rides on the chunk as metadata.
+- **Images and scans** only after OCR, and then as whatever structure the OCR actually produced. That is often one page and weak headings. Pick page or heading from that output. Do not chunk the image bytes.
+
+**Tables, on a rate sheet.**
+
+| Region | Method | Window |
+| --- | --- | --- |
+| AU | Store credit | 5 business days |
+| NZ | Original tender | 10 business days |
+
+One chunk per row, with the header repeated in the text: "Region: AU. Method: Store credit. Window: 5 business days." "What is the AU window?" packs the header with the number. A cut through the middle of the grid leaves "5" with no column.
+
+**Code, on one function.**
+
+The chunk is the function. The signature, the docstring, and the body stay together. The file is the parent when pack needs the caller.
+
+<Details summary="issue_store_credit (one chunk)">
+
+```python
+def issue_store_credit(order, scan_date):
+    """Post AU store credit within 5 business days of scan_date. Final-sale orders are excluded."""
+    if order.final_sale:
+        return None
+    return credit(order, scan_date, days=5)
+```
+
+</Details>
+
+**Slides, on one deck.**
+
+Slide 4 is the chunk: title "AU store credit", body "5 business days from the return scan", speaker note "Mention the final-sale exception." Slide 5 is its own chunk. If the exception is only explained on slide 5, the parent is the Refunds section of the deck. Slides 4 through 12 do not merge to fill a window.
+
+**Transcripts, on a short call.**
+
+> Alex: Store credit posts in five business days.
+>
+> Sam: Does that cover final-sale items?
+>
+> Alex: No. Final sale is excluded.
+
+Those three turns are one topic and one chunk, if they fit the cap. `speaker` is a field on each turn. The next topic starts a new chunk. A fixed time slice that ends in the middle of Alex's sentence is the wrong cut.
+
+**Images and scans, after OCR.**
+
+The photograph reads as "Store credit posts within S business days" plus a footer, "page 3 of 12". The misread "S" is now the text you would embed. Fix the OCR, drop the footer, then chunk the page you actually have. The splitter cannot repair the digit.
+
+**What to watch.**
+
+- **A table cut down the middle.** The number survives. The column header does not. That is how a later answer states a confident wrong rate. Repeat the header on every row, or keep the table out of the vector index.
+- **A code splitter that is really Markdown.** Blank lines inside strings, and a signature separated from the body, are what a character or heading splitter does to a `for` loop. Use a language-aware split. Comments that define the behaviour have to stay with the symbol.
+- **Slides merged to fill a window.** Twenty slides in one vector average the deck. One slide is the unit. If the claim needs the next slide, parent-expand to the section.
+- **The speaker dropped.** A fixed window cuts a sentence in half. A semantic split that ignores turns will attribute the line to nobody, unless `speaker` is a field. Who said it is part of the answer.
+- **OCR treated as source text.** A misread digit becomes the nearest neighbour. Chunking cannot repair a bad parse. Fix the OCR, then split the text you actually have.
+- **A spreadsheet as one blob.** A 40-column sheet is rows with headers, or a query against the table. One embedding of the sheet matches the sheet, not the cell the question asked for.
+
+## Which strategy for which corpus
+
+| Corpus | First choice | Then, if needed | Avoid |
+| --- | --- | --- | --- |
+| **Policy / handbook** | Heading / recursive Markdown | Token-cap long sections; parent-child for clauses | Bare 512 on the PDF export |
+| **Wiki / HTML** | Recursive separators (headings first) | Contextual prefix with title + crumb | Page-level chunks of web chrome |
+| **Contracts / legal** | Clause / article bounds | Parent = section for pack | Sentence split that orphans "except as provided in 4.2" |
+| **Support tickets / email** | Whole record | Summarise + child if huge | Token windows across ticket boundaries |
+| **PDFs of mixed scans** | Page, after a real parser | Heading split if the PDF has a TOC | Character windows on raw extraction |
+| **Code repos** | Function / class AST | File-level parent for pack | Recursive character split |
+| **Spreadsheets** | Row-as-chunk with header, or SQL/structured retrieve | None | Embedding a 40-column sheet as one blob |
+| **Chat / call transcripts** | Speaker-turn groups with a token cap | Semantic breakpoints inside a long monologue | Fixed tokens that ignore speakers |
+| **Slide decks** | One slide | Parent = section of the deck | Merging 20 slides to fill 512 |
+| **Research papers** | Section headings (abstract, method, result) | Propositions for claim-level find | One chunk per paper |
+
+When a tenant has several of these, **do not force one splitter**. Pin a splitter per `doc_type` in the ingest key, next to model `M`.
+
+## What to look for on every splitter
+
+These checks apply whether you picked headings or tokens.
+
+| Check | Why it bites |
+| --- | --- |
+| **Embedder window** | Chunk + prefix + query instruction must fit. Overflow is silently truncated in some clients |
+| **Tokenizer = model `M`** | Counting the wrong tokens makes "512" a lie |
+| **Overlap vs pack duplicates** | High overlap + no MMR = five paraphrases of the same sentence in the prompt |
+| **Orphaned references** | "the above exception", "this table", "as follows" with the target in another chunk |
+| **Split tables and lists** | A number without its column header is a hallucination seed |
+| **Heading path on every child** | Rerank and citations need "Refunds > AU > Store credit", not just the paragraph |
+| **ACL copied, not implied** | [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). A child without `tenant` is a leak |
+| **BM25 sees the same text you intend to match** | If you prefix for the embedder, decide whether sparse uses prefixed or raw |
+| **Re-chunk = re-embed** | Changing *N*, separators, or overlap is a new map. Rebuild, then eval |
+| **Isolated-fact eval** | Golden questions whose answer lives in one sentence. If recall@k dies, the split hid it |
+
+A splitter that always returns chunks, like a retrieve that always returns k=5, can look healthy while every table is shredded.
+
+<Details summary="Eval questions the splitter must survive">
+
+```text
+1. Isolated fact: answer sits in one sentence. Did that child retrieve?
+2. Exact id: INV-4821. Did BM25 still see the id after the split?
+3. Table: "What is the AU rate in row 3?" Was the header packed with the row?
+4. Cross-sentence: "this exception" refers to the previous paragraph. Did pack expand?
+5. ACL: a neighbouring tenant's chunk must not appear even if cosine is 0.9.
+```
+
+</Details>
+
+## How to choose
+
+```mermaid
+flowchart TB
+  Q["What is the native unit of this doc?"] --> Struct{"Has headings, clauses, functions, slides, or records?"}
+  Struct -->|yes| S["Split on that structure, then token-cap leftovers"]
+  Struct -->|no| Unit{"Is the whole record the answer?"}
+  Unit -->|yes| W["Whole record, cap or summarise if huge"]
+  Unit -->|no| Sem{"Do topics shift without markers?"}
+  Sem -->|yes| M["Semantic or proposition split"]
+  Sem -->|no| T["Fixed tokens + overlap as fallback"]
+  S --> FP{"Find wants small, pack wants large?"}
+  W --> FP
+  M --> FP
+  T --> FP
+  FP -->|yes| PC["Parent-child"]
+  FP -->|no| Done["Index children as packed"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Struct,Unit,Sem,FP gate
+  class S,M,T process
+  class W,Done shared
+  class PC action
+```
+<br/>
+
+| If you are unsure | Do this |
+| --- | --- |
+| First corpus, mixed office docs | Recursive heading split, 400-800 token cap, 10-15% overlap, heading path + ACL on every child |
+| Find is noisy, pack is fine | Smaller children, keep the same parents |
+| Find is fine, answers feel incomplete | Parent expand at pack, not a larger index chunk |
+| Tables and ids fail | Format specials + hybrid BM25, not a new token size |
+| You want to try semantic split | A/B it on a golden set against recursive headings. Do not replace a working structure split on a blog's advice |
+
+Pin splitter name, *N*, overlap, and parent rule in the same deployable key as model `M`, dimension, and metric. There is no cheap "just change chunk size" in production. That sentence means rebuild.
+
+## Key takeaways
+
+- **Choose the boundary the document already has**, then cap. Tokens are the fallback, not the strategy.
+- **Find and pack can use different sizes.** That is parent-child, not a compromise window that fails at both jobs.
+- **Copy metadata and ACL onto every child.** Cosine will not carry the heading path or the tenant for you.
+- **Look for shredded tables, orphaned pronouns, and overlap clones** before you blame the embedder or the LLM.
+- **Re-chunk, re-embed, re-eval.** Isolated facts, exact ids, and one table question will tell you if the split works.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood)
+:::

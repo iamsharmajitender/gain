@@ -1,0 +1,289 @@
+---
+slug: embedding-models-by-platform
+title: "Embedding Models by Platform: Which Model, Which Dimension, When"
+description: "A November 2026 catalog of embedding models on OpenAI, Claude via Voyage, Google, AWS, Azure, Cohere, Mistral, and open weights, with dimensions and when to pick each."
+image: ./embedding-models-by-platform.png
+tags:
+  - ai-intelligence
+  - arch
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-20
+---
+
+<br/>
+![Six platform columns for OpenAI, Voyage, Google, AWS, Azure, and open weights, each with a dimension chip and a when-to-use label](./embedding-models-by-platform.png)
+
+# Embedding Models by Platform: Which Model, Which Dimension, When
+
+The question that shows up in design reviews is "which embedding model is best?" The question that decides the index is narrower: which platform already holds this corpus, and which vector length will you store for the life of that index. A leaderboard row does not survive a residency review, a 512-token truncation, or a Friday swap from 1,536 dimensions to 3,072.
+
+This is a **decision guide**: a November 2026 catalog of the embedding models on the major clouds and model APIs, the dimension each one actually returns, and the job each one is for. [RAG Is Not a Database](/insights/rag-is-not-a-database) is the pipeline around the map. A companion on how to freeze the map (window, prefixes, metric, re-embed) is coming soon, as is the primer on what an embedding model is.
+
+Specs below were checked against vendor cards in November 2026. Model ids, defaults, and legal shorten lists move. Re-read the card before you pin a production key.
+
+:::tip[THE CLAIM]
+**Stay on the platform that already holds the corpus, then pick the model for the find job, then pin model id, dimension, and query-versus-document mode as one key.** Claude has no embedding model; a Claude app uses Voyage or the embedder already inside your cloud. Two families are built to share a space (Cohere Embed 5 Pro with Fast, and the Voyage 4 general models). Every other pair is a different geometry. Change the key and you re-embed.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Start from the boundary.** If the documents already sit in AWS, Azure, or Google, the first shortlist is the embedder inside that boundary. A higher score on another cloud is a second copy of the corpus.
+- **Claude does not embed.** Anthropic documents Voyage as the embeddings path. `voyage-4` at 1,024 dimensions is the balanced default for a Claude app that has no cloud embedder yet.
+- **Write down the dimension you will store.** Defaults in this catalog run from 384 to 4,096. Shorten only through the vendor parameter, and use that same length at ingest and at query.
+- **Share a space only when the vendor designed it.** Cohere `embed-v5.0-pro` and `embed-v5.0-fast` share one space. Voyage `voyage-4-large`, `voyage-4`, `voyage-4-lite`, and open-weight `voyage-4-nano` share one space. Do not extend that courtesy to any other pair of names.
+- **A long window still pools to one vector.** Cohere at 128k and Voyage at 32k do not replace chunking. One point for a whole policy is a blur.
+- **Re-embed when the key changes.** Model id, dimension, task or `input_type`, and tokenizer travel together. There is no adapter between two spaces.
+
+## How to read a row
+
+Each table is the contract for one model, not a quality ranking.
+
+| Field | What to pin | What goes wrong if you skip it |
+| --- | --- | --- |
+| **Model id** | The exact string, including version pins such as `amazon.titan-embed-text-v2:0` | A "newer" id is a new space. Query vectors miss the old index |
+| **Max tokens** | The embedder window, separate from the chat model's window | Overflow truncates. The vector is a prefix of the chunk you thought you stored |
+| **Dimensions** | Default, plus every length the API will legally emit | The vector store rejects the write, or you silently shorten on one side only |
+| **Input mode** | `input_type`, `task`, or purpose enum, the same way at ingest and query | Neighbours rotate. Search quality drops with no error |
+| **When** | The job this row is for | A code model on HR policy, or a 256-token image model on long memos |
+
+Dimension is storage, latency, and recall at once. A float32 vector is 4 bytes times the length: 1,024 dimensions is about 4 KB, 1,536 is about 6 KB, 3,072 is about 12 KB, before the index. Shorter vectors fit more points in memory and scan faster. Longer vectors keep more of the model's ranking signal. Matryoshka (MRL) models are trained so a prefix of the vector still ranks. Use the API's shorten parameter. If you slice the array yourself, L2-normalize again or cosine and inner product stop agreeing. A cosine-versus-inner-product guide is coming soon.
+
+MTEB is a public average. It is not your policy corpus, your ticket language, or your mix of ids and paraphrases. Use the tables to build a shortlist of two, then score them on a golden set you own.
+
+## Pick the platform first
+
+```mermaid
+flowchart TB
+  Corpus["Where does the corpus already live?"] --> Bound{"Boundary"}
+  Bound -->|OpenAI, or no cloud constraint| OAI["OpenAI text-embedding-3"]
+  Bound -->|Azure tenant| Az["Azure OpenAI, same three ids"]
+  Bound -->|AWS| AWS["Bedrock: Titan v2, Nova, or Cohere"]
+  Bound -->|Google| G["Gemini embedding"]
+  Bound -->|Claude app, no cloud embedder| Voy["Voyage 4"]
+  Bound -->|Air-gap| OpenW["Open weights inside the boundary"]
+  OAI --> Job{"What is the find job?"}
+  Az --> Job
+  AWS --> Job
+  G --> Job
+  Voy --> Job
+  OpenW --> Job
+  Job -->|English prose, cost first| Gen["General map, 768 to 1536-d"]
+  Job -->|Measured need for recall| Big["Larger default, same family"]
+  Job -->|Source code| Code["Code embedder"]
+  Job -->|Images, audio, PDF pages| MM["Multimodal embedder"]
+  Job -->|Legal or finance corpus| Dom["Domain model, then A/B"]
+  Gen --> Pin["Pin id, dimension, input mode"]
+  Big --> Pin
+  Code --> Pin
+  MM --> Pin
+  Dom --> Pin
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Corpus actor
+  class Bound,Job gate
+  class OAI,Az,AWS,G,Voy,OpenW,Gen,Big,Code,MM,Dom process
+  class Pin action
+```
+<br/>
+
+The hosting ladder for the generator is [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries). The embedder crosses the same boundary, usually with the full corpus on the wire at ingest. Pick the embedder that can run where that data is allowed to sit.
+
+## OpenAI
+
+Three text models. All three take 8,192 tokens per input. None of them take images. `text-embedding-3-small` and `text-embedding-3-large` accept a `dimensions` parameter (any length from 1 up to the default). `text-embedding-ada-002` does not. OpenAI returns unit-length vectors, so cosine and inner product rank the same after that normalize.
+
+| Model id | Max tokens | Dimensions | When |
+| --- | --- | --- | --- |
+| `text-embedding-3-small` | 8,192 | **1,536** default. Shorten with `dimensions` (256, 512, and 1,024 are the usual cuts) | First hosted English index when cost and a 6 KB vector are the constraints |
+| `text-embedding-3-large` | 8,192 | **3,072** default. Same `dimensions` parameter, up to 3,072 | The recall step after a golden set shows small is missing paraphrases. A large vector shortened to 256 still beat full ada-002 on OpenAI's published MTEB note |
+| `text-embedding-ada-002` | 8,192 | **1,536** fixed. No shorten | Already in production and you have not scheduled the re-embed. Do not start a new index here |
+
+There is no query-versus-document prefix on these calls. The same string goes in at ingest and at query. That simplicity is the reason teams default here, and the reason a multilingual or code-heavy corpus should be scored against Voyage, Gemini, or an open model before you freeze small.
+
+Use small at 1,536 until a set of your own queries says otherwise. Move to large at 3,072 when that set moves, or to large shortened to 1,024 when the vector store caps dimension and you still want the large model. Keep one dimension for the life of the index. A collection built at 1,536 cannot be queried at 256.
+
+## Azure OpenAI
+
+Azure OpenAI deploys the same three ids. The request's model field is your **deployment name**, which teams often set equal to the model id. Same model id and same `dimensions` value means the same geometry, whether the call left through the OpenAI API or through an Azure resource. The reason to choose Azure is the tenant, the region, and the private network, which is the same ladder as [LLM hosting for regulated industries](/insights/model-hosting-options-regulated-industries).
+
+| Deployment model | Dimensions | When |
+| --- | --- | --- |
+| `text-embedding-3-small` | 1 to 1,536. Default 1,536 | The corpus must stay in the Azure tenant and the job is general text |
+| `text-embedding-3-large` | 1 to 3,072. Default 3,072 | Same boundary, and the golden set says you need the larger map |
+| `text-embedding-ada-002` | 1,536 only | An index you already have. New work uses a v3 deployment |
+
+Microsoft Foundry also hosts Cohere Embed 4 and Embed 5 (Pro and Fast). Those are Cohere spaces, listed in the Cohere section, and they do not match an Azure OpenAI index. One corpus, one deployment, one dimension. A later model version on that deployment is a new space until you prove it is not.
+
+## Anthropic and Claude
+
+Anthropic does not offer an embedding model. The Claude docs point at Voyage, now served through the MongoDB Atlas Embedding and Reranking API (`https://ai.mongodb.com/v1/embeddings`). If the product is Claude and the documents already live in AWS, Azure, or Google, keep the embedder in that cloud and send only the retrieved text to Claude. Add Voyage when you want a dedicated retrieval model and the data is allowed to go there.
+
+For retrieval, set `input_type` to `query` on the question and `document` on the chunk. Voyage prepends a short instruction either way. Vectors made with and without `input_type` are documented as compatible, and you should still pick one mode and keep it.
+
+### Voyage 4, the current general family
+
+`voyage-4-large`, `voyage-4`, `voyage-4-lite`, and the open-weight `voyage-4-nano` share one embedding space. You can index with one and query with another **inside this family**. That is a designed exception. It does not extend to the code, legal, finance, context, or multimodal models below.
+
+| Model id | Max tokens | Dimensions | When |
+| --- | --- | --- | --- |
+| `voyage-4-large` | 32,000 | **1,024** default. Also 256, 512, 2,048 | Highest quality in the family. Index-time choice when recall is the constraint |
+| `voyage-4` | 32,000 | **1,024** default. Also 256, 512, 2,048 | The balanced default for a Claude app and for general multilingual text |
+| `voyage-4-lite` | 32,000 | **1,024** default. Also 256, 512, 2,048 | Latency and cost. Safe to use at query time against an index built by `voyage-4-large` or `voyage-4` |
+| `voyage-4-nano` | 32,000 | **2,048** default. Also 256, 512, 1,024 | The open-weight member (Apache 2.0). Download and run it. It is not on the hosted embeddings API. Same space as the hosted 4-series general models |
+
+### Voyage models that are their own space
+
+| Model id | Max tokens | Dimensions | When |
+| --- | --- | --- | --- |
+| `voyage-code-4` | 32,000 | **1,024** default. Also 256, 512, 2,048 | Code retrieval and coding agents. Keep a separate prose model for READMEs and policies if those are a different corpus |
+| `voyage-context-4` | 120,000 | **1,024** default. Also 256, 512, 2,048 | Contextualized chunk embeddings. Call `contextualized_embed`, not `embed`. Use when chunk vectors need the surrounding document |
+| `voyage-law-2` | 16,000 | **1,024** fixed | Legal retrieval, after you A/B it against `voyage-4` on your own matters |
+| `voyage-finance-2` | 32,000 | **1,024** fixed | Finance retrieval, on the same rule: beat the general model on your corpus or stay on `voyage-4` |
+| `voyage-multimodal-3.5` | 32,000 | **1,024** default. Also 256, 512, 2,048 | Interleaved text, images, and video (PDF screenshots, slides, figures). Call the multimodal endpoint |
+
+Previous generation, still on the API, same 32,000-token and 1,024-class shape: `voyage-3-large`, `voyage-3.5`, `voyage-3.5-lite`, `voyage-code-3`. Leave them for indexes you already built. New indexes start on the 4-series row that matches the job. Older 4,000-token models (`voyage-2` and the lite variants) are retired in Voyage's own migration notes.
+
+## Google: Gemini API and Vertex AI
+
+Google's current embedding family is the Gemini embedding models, on the Gemini API and on Vertex AI. Older Vertex specialist ids are still deployed. They are a different space from Gemini embedding.
+
+| Model id | Max tokens | Dimensions | When |
+| --- | --- | --- | --- |
+| `gemini-embedding-001` | 2,048 | **3,072** default. `output_dimensionality` from 128 to 3,072. Recommended: 768, 1,536, 3,072 | Best current text map on Google: English, multilingual, and code in one model. The 2,048-token window means you still chunk |
+| `gemini-embedding-2` | 8,192 | **3,072** default. 128 to 3,072. Recommended shorter cuts: 128, 768, 1,536 | Text, image, audio, video, and PDF pages in one space. Non-default lengths come back L2-normalized. Use this when the corpus is not text-only. Inputs past 8,192 tokens are truncated |
+| `text-embedding-005` | 2,048 | Up to **768** | English and code specialist from the previous Vertex generation. New text indexes use `gemini-embedding-001` |
+| `text-multilingual-embedding-002` | 2,048 | Up to **768** | Previous multilingual specialist. Same migration: Gemini embedding replaced it |
+| `multimodalembedding@001` | Image plus short text | **1,408** default. 128 to 1,408. Recommended shorter: 128, 256, 512 | Older Vertex image-and-text model. New multimodal work uses `gemini-embedding-2` |
+
+Set a task type and keep it symmetric with the way you built the index. `RETRIEVAL_DOCUMENT` on the chunk and `RETRIEVAL_QUERY` on the question is the retrieval pair. `gemini-embedding-001` and `gemini-embedding-2` do not share a space: the windows, the modalities, and the model ids differ. A text index on 001 stays on 001.
+
+`gemini-embedding-2` spends the 8,192-token budget across modalities (on the order of 258 tokens for an image or a PDF page). Six images, or about six PDF pages, is the practical request cap, and one page per vector is the quality advice in Google's own card. A long window here is for a page, a short clip, or a contextual prefix. It is not a reason to embed a whole manual as one point.
+
+## Amazon Bedrock
+
+Bedrock is the AWS boundary. Confirm the model is enabled in the region you will actually call. One index should not be split between Bedrock and a public API.
+
+| Model id | Max input | Dimensions | When |
+| --- | --- | --- | --- |
+| `amazon.titan-embed-text-v2:0` | 8,192 tokens or 50,000 characters | **1,024** default. Also 512 and 256. Float or binary | Default text embedder inside AWS. Retrieval, similarity, clustering. English first; broader language coverage has been marked preview, so test your languages |
+| `amazon.titan-embed-text-v1` | 8,192 tokens | **1,536** fixed | Legacy G1 text model. Keep it only for an index you already have |
+| `amazon.titan-embed-image-v1` | **256 text tokens**, image up to 2048×2048 | **1,024** default. Also 384 and 256 | Short text plus an image, in one space. The 256-token text cap makes it the wrong model for document RAG |
+| `amazon.nova-2-multimodal-embeddings-v1:0` | 8,192 tokens, or about 30 seconds of video or audio | **3,072** default. Also 1,024, 384, 256 | Text, document images, images, video, and audio in one space, on the order of 200 languages. Set `embeddingDimension` and an `embeddingPurpose` (`TEXT_RETRIEVAL`, `IMAGE_RETRIEVAL`, `GENERIC_INDEX`, and the other purpose values) and keep that pair stable |
+| `cohere.embed-english-v3` | 512 tokens | **1,024** | English text already indexed on Bedrock with Cohere v3. New work should look at Cohere v4 on Bedrock or Titan v2 |
+| `cohere.embed-multilingual-v3` | 512 tokens | **1,024** | Multilingual v3 indexes you already have. The 512-token window silently clips an 800-token chunk if truncate is on |
+| `cohere.embed-v4` | About 128,000 tokens | **1,536** default. Also 256, 512, 1,024 | Text, images, and interleaved PDF-style pages inside Bedrock. Set `input_type` (`search_document` vs `search_query`) and `output_dimension` |
+
+Titan Text v2 is the boring, correct default for English handbook and ticket text inside AWS: 1,024 dimensions, 8,192 tokens, normalize on, segment for retrieval the way AWS tells you to. Move to Nova when the objects are images, audio, video, or scanned pages and you want them in the same index as the text. Move to Cohere v4 on Bedrock when you want Cohere's 128k multimodal model and the call must stay on Bedrock. Cohere Embed 5 is on the Cohere API, Microsoft Foundry, and SageMaker. Treat it as a different product from `cohere.embed-v4` until your account's Bedrock catalog shows a v5 model id.
+
+`embeddingPurpose` on Nova is part of the key. An image indexed with `GENERIC_INDEX` is meant to be found by a query embedded with the matching retrieval purpose. Mix those and you have changed the space without changing the model id.
+
+## Cohere direct
+
+Cohere's own API is where Embed 5 lives, along with Embed 4 and the v3 models many indexes still use. `input_type` is required from v3 upward: `search_document` for the corpus, `search_query` for the question, plus `classification`, `clustering`, and `image` where the model allows it. Truncation defaults to dropping the end of an over-long input. Set truncate to `NONE` if you would rather fail the request than store a prefix.
+
+| Model id | Max tokens | Dimensions | When |
+| --- | --- | --- | --- |
+| `embed-v5.0-pro` | 128,000 | **2,048** default. Also 256, 512, 768, 1,024, 1,536. Float, int8, or binary | Highest quality in the family. Text, images, and mixed PDF pages, 100+ languages. Index with Pro |
+| `embed-v5.0-fast` | 128,000 | Same list, **2,048** default. **Same space as Pro** | Query-time twin of Pro. Interactive search and agent loops. Do not build a second index for Fast |
+| `embed-v4.0` | 128,000 | **1,536** default. Also 256, 512, 1,024. No 768 and no 2,048 | The previous multimodal generation. Right for an index already on v4. New multimodal indexes start on v5 unless you must match a Bedrock `cohere.embed-v4` space |
+| `embed-english-v3.0` | **512** | **1,024** fixed | Inherited English index. Audit the window before you blame the generator |
+| `embed-multilingual-v3.0` | **512** | **1,024** fixed | Inherited multilingual index. Same 512-token foot-gun |
+| `embed-english-light-v3.0` | **512** | **384** fixed | A smaller English v3. Easy to confuse with the 1,024-d English model. Check the id in the client |
+| `embed-multilingual-light-v3.0` | **512** | **384** fixed | Smaller multilingual v3. Same warning |
+
+Embed 5 Pro and Fast are the second designed exception in this catalog. Index offline with Pro, serve queries with Fast, keep the dimension identical. v4 and v5 do not share a space. v3 and v4 do not share a space. A 128k context still wants chunks: the vector is one point, and a mixed 40-page PDF page-stack retrieves as an average.
+
+## Mistral
+
+Two hosted embedding models. Both sit in the 8k token class. Mistral documents unit-length vectors, so cosine and inner product agree.
+
+| Model id | Max tokens | Dimensions | When |
+| --- | --- | --- | --- |
+| `mistral-embed` | 8,192 | **1,024** fixed. No shorten. Version pin `mistral-embed-2312` | Simple general text, including when EU residency is why you chose Mistral. Confirm the region on your account. The fixed 1,024-d vector is the whole contract |
+| `codestral-embed` | 8,192 | **1,536** default, up to **3,072** via `output_dimension` (keep the first n dimensions). Version pin `codestral-embed-2505` | Code retrieval. Any integer length up to 3,072 is legal, so pin the integer. A prose handbook stays on `mistral-embed` or another general model |
+
+`mistral-embed` cannot be shortened. If the store must be smaller, quantize, or pick a different model whose card lists the length you need. Do not slice a 1,024-d Mistral vector and hope cosine still means what it did.
+
+## Open weights
+
+Self-host when the corpus cannot leave the boundary, or when you want a model you can freeze on disk. License is part of the choice. A checkpoint you cannot ship in a product is not a cheaper API. The rows below are the ones teams actually pin. Hugging Face has hundreds more. Most of those hundreds are demo models with a 256 or 512 token window and 384 dimensions. They still appear in tutorials. They are the wrong map for a policy handbook.
+
+| Model | Max tokens | Dimensions | License and when |
+| --- | --- | --- | --- |
+| **BGE-M3** | 8,192 | **1,024** dense, plus a sparse vector and a multi-vector (ColBERT-style) output from the same checkpoint | MIT. Multilingual hybrid retrieval when you want dense and lexical from one forward pass |
+| **Qwen3-Embedding-0.6B** | 32,768 | Up to **1,024** (MRL, 32 to 1,024) | Apache 2.0. Instruction-aware. The size to run when GPU memory is tight and you still want a 32k window |
+| **Qwen3-Embedding-4B** | 32,768 | Up to **2,560** (MRL, 32 to 2,560) | Apache 2.0. The middle GPU tier. 2,560 is an awkward store size: shorten on purpose, to a length you measured |
+| **Qwen3-Embedding-8B** | 32,768 | Up to **4,096** (MRL, 32 to 4,096) | Apache 2.0. Highest open retrieval quality in this family, and the most expensive index. 4,096 float32 is about 16 KB a vector before the graph |
+| **`nomic-embed-text-v1.5`** | 8,192 | **768** default, Matryoshka down to 64 | Apache 2.0. CPU and laptop default. Task prefixes are required (`search_query:`, `search_document:`). Some local runners default the context to 2,048: set it to 8,192 or you will clip |
+| **`jina-embeddings-v3`** | 8,192 | **1,024** default. MRL 32, 64, 128, 256, 512, 768, 1,024 | CC-BY-NC 4.0 for self-host. Commercial use needs a license, or you call the hosted API. Set `task` (`retrieval.query` vs `retrieval.passage`) |
+| **`jina-embeddings-v4`** | 32,768 | **2,048** dense default. MRL 128, 256, 512, 1,024, 2,048. Late-interaction multi-vector is 128-d per token | Multimodal, built on Qwen2.5-VL. The weights are research-licensed. Jina's own guidance is to use v5 for production and to treat v4 as API-only. Read the license before you vendor the checkpoint |
+| **`jina-embeddings-v5-text-small`** | 32,768 | **1,024**, MRL down to 32 | Current text default if you are on Jina. Strong small multilingual model |
+| **`jina-embeddings-v5-text-nano`** | 8,192 | **768**, MRL down to 32 | Edge and latency. Text output matches the nano omni model, so a later multimodal add-on can share the text space |
+| **`jina-embeddings-v5-omni-small`** | 32,768 | **1,024** | Text, image, audio, video, PDF. Text vectors match `v5-text-small`, which is how you add a modality without re-embedding the text |
+| **`jina-embeddings-v5-omni-nano`** | 8,192 | **768** | Smaller omni twin. Text vectors match `v5-text-nano` |
+| **EmbeddingGemma-300M** | 2,048 | **768**, MRL down through 512, 256, 128 | On-device and edge, under the Gemma terms. The 2,048-token window is the limit. This is not the model for long-document RAG |
+| **`voyage-4-nano`** | 32,000 | **2,048** default. Also 256, 512, 1,024 | Apache 2.0, and it shares a space with hosted Voyage 4 general models. Listed again here because the weights are the air-gap path for that family |
+| **Classic E5 and GTE** | Often **512** on the checkpoints still copied from old notebooks. Newer GTE-class models reach 8k | Commonly 384 to 1,024 | `query:` and `passage:` prefixes on E5. Read the card. A 512-token E5 is a frequent silent truncate |
+
+Qwen3 is instruction-aware. Qwen's own note is that a task instruction is worth a small, real gain, and that the instruction should be written in English because that is how the model was trained. Pick the instruction, store it next to the model id, and use it on every call.
+
+BGE-M3 is the open model to reach for when hybrid search is the design: one checkpoint, a dense 1,024-d vector for semantic match, a sparse vector for exact ids and product codes, and a multi-vector score when you want late interaction. You do not have to store all three. You do have to decide which ones the index contains, because the query has to ask for the same set.
+
+## Which one to use when
+
+| Situation | Start here | Leave these for an index you already have |
+| --- | --- | --- |
+| Hosted English text, cost matters | `text-embedding-3-small` at 1,536, or `voyage-4-lite` at 1,024 | `text-embedding-ada-002`, MiniLM-class 384-d models |
+| Hosted, and a golden set says recall is short | `text-embedding-3-large` (full or shortened), `voyage-4` or `voyage-4-large`, `gemini-embedding-001` at 3,072 | Jumping to a 128k model only because the number is larger |
+| PDF pages, images, or a real 128k need | Cohere `embed-v5.0-pro` (query with Fast), or `embed-v4.0` if you must match v4. Chunk first | Cohere v3 at 512 tokens. Titan image G1 for long text |
+| The corpus is already in AWS | Titan Text v2 at 1,024 for text. Nova at 1,024 or 3,072 when the objects are multimodal. Cohere v4 on Bedrock when you want that model in-region | A second embedding of the same corpus on the public OpenAI API |
+| The corpus is already in Azure | The same OpenAI id, deployed in Azure, at one fixed dimension | A Foundry Cohere index mixed into an Azure OpenAI index |
+| The corpus is already in Google | `gemini-embedding-001` for text. `gemini-embedding-2` when images, audio, video, or PDF pages join the index | `text-embedding-005` and `text-multilingual-embedding-002` for new work |
+| The application is Claude, and no cloud embedder exists yet | `voyage-4` at 1,024, with `input_type` set | Waiting for a Claude embedding model, or calling a chat model to rank the corpus |
+| Code | `voyage-code-4`, `codestral-embed`, or a code-capable open model. A separate prose model for docs if the corpora differ | One model id for a Java repo and the HR handbook |
+| Multilingual, and you can self-host | Qwen3-Embedding at the size your GPU can hold, or BGE-M3 if you want sparse plus dense | An English-only v3 card, or a 512-token E5 you did not read |
+| Air-gap | Qwen3-Embedding or BGE-M3 inside the boundary. `voyage-4-nano` if you want the Voyage 4 space without the API | Jina v3 or v4 weights, until a commercial license says you may ship them |
+| On a laptop or a device | `nomic-embed-text-v1.5` at 768, or EmbeddingGemma-300M at 768 | Qwen3-Embedding-8B at 4,096 |
+
+Default for a first enterprise text index, hosted, in the region that already holds the data: an 8k-class general model, somewhere in the 768 to 1,536 dimension band, cosine on normalized vectors, hybrid keyword search beside it, a golden set, then a freeze. Climb window, modality, and dimension when that set says the current key is the thing that is wrong. [Retrieval is a governed action](/insights/retrieval-is-a-governed-action): the embedder finds candidates. It does not apply ACLs, rerank, or decide to abstain.
+
+## Dimensions are part of the key
+
+Write the key next to the index name: **model id, dimension, input mode, metric.**
+
+Examples that are internally consistent:
+
+- `text-embedding-3-small` · 1,536 · no prefix · cosine
+- `text-embedding-3-large` · 1,024 via `dimensions` · no prefix · cosine
+- `voyage-4` · 1,024 · `input_type=document` at ingest and `query` at search · cosine
+- `embed-v5.0-pro` index, `embed-v5.0-fast` queries · 1,024 via `output_dimension` · `search_document` / `search_query`
+- `amazon.titan-embed-text-v2:0` · 1,024 · normalize true · cosine
+- `Qwen3-Embedding-4B` · 1,024 of 2,560 · one English instruction string · cosine
+
+Examples that look like a small change and are a full rebuild: small to large, 1,536 to 256, Titan v2 to Nova, Cohere v4 to v5, `gemini-embedding-001` to `gemini-embedding-2`, dropping `input_type` on a Voyage index that was built with it, swapping an E5 `passage:` prefix for a bare string.
+
+The two shared spaces are the only shortcuts. Cohere Embed 5 Pro and Fast. Voyage 4 large, 4, lite, and nano. Same dimension, same input mode, and only those siblings. Jina v5 text and the matching v5 omni model are a third, narrower case: the vendor states that text in and text out match, so you can add images later to a text index built on that pair. Do not generalize the pattern.
+
+A wrong map shows up downstream as a fluent answer with the wrong citation. That failure mode is [a system design problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem): generate was allowed to run on neighbours from a space that no longer matches the question. Fix the key, re-embed, then tune the generator.
+
+## Key takeaways
+
+- **Pick the platform that already holds the corpus, then the model for the job.** OpenAI and Azure share the three text-embedding-3 ids. AWS starts at Titan Text v2. Google starts at Gemini embedding. Claude starts at Voyage.
+- **Pin the dimension in the same sentence as the model id.** Defaults in this catalog are 384, 768, 1,024, 1,408, 1,536, 2,048, 2,560, 3,072, and 4,096. The stored length is the one that matters.
+- **Use a shared space only where the vendor built one.** Cohere Embed 5 Pro with Fast. Voyage 4 general models with each other and with `voyage-4-nano`. Everything else is a re-embed.
+- **Match input mode.** Voyage `input_type`, Cohere `input_type`, Gemini task type, Nova `embeddingPurpose`, Jina `task`, E5 and Nomic prefixes. Ingest and query use the pair the card describes.
+- **Keep chunking.** 8k, 32k, and 128k are embedder windows. They still collapse to one vector. Titan Multimodal G1's 256-token text cap and Cohere v3's 512-token cap are the inherited indexes to audit first.
+- **Score two candidates on your data, then freeze the key** until you are willing to rebuild the index.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood)
+:::

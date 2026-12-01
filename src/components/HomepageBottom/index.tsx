@@ -12,6 +12,7 @@ const TABS: readonly {id: InsightTabId; label: string}[] = [
   {id: 'all', label: 'All'},
   {id: 'system-design', label: 'System Design'},
   {id: 'under-the-hood', label: 'Under the Hood'},
+  {id: 'deep-dive', label: 'Deep Dive'},
 ];
 
 function formatInsightDate(isoDate: string): string {

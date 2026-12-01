@@ -20,9 +20,9 @@ This is not `write-insight`. Do not fatten the System Design essay. Do not creat
 
 ## Scope
 
-**Parent required.** The parent must be an existing System Design insight (`system-design` topic tag) under `docs/insights/system-design/`. No parent, no companion.
+**Parent optional.** A System Design insight under `docs/insights/system-design/` may be the parent. A standalone architecture page has no parent. Do not refuse the page for that.
 
-**This site only.** Companion is an MDX page under **`docs/architecture/{slug}/`**. URL is **`/architecture/{slug}`**. Discovery is **one link on the parent insight**. Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting: `draft: true` only. At publish (`@remove-draft`): drop `draft` and set `unlisted: true`. Never an Insights card, homepage tab, navbar item, docs sidebar entry, or sitemap section.
+**This site only.** Companion is an MDX page under **`docs/architecture/{slug}/`**. URL is **`/architecture/{slug}`**. A page with a parent is discovered from **one link on that insight** and stays `unlisted: true` after publish. A standalone page has no parent link and stays listed on `/architecture`. Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting: `draft: true` only. At publish (`@remove-draft`): drop `draft`. Set `unlisted: true` only when a parent insight exists. Never an Insights card, homepage tab, navbar item, or docs sidebar entry.
 
 **Packet order is fixed** (these headings, this order):
 
@@ -52,7 +52,7 @@ Section contracts: [reference.md](reference.md). Scaffold: [template.mdx](templa
 | `no-links-to-draft-articles.mdc` | Published parent cannot link a draft companion |
 | `docs-link-direction.mdc` | Insights may link to `/architecture/…`; architecture may link to its parent insight only |
 
-**Companion skills:** `@write-insight` creates the parent essay. `@remove-draft` publishes. When publishing an architecture companion, remove `draft: true` and set `unlisted: true`. The only inbound link is the parent.
+**Companion skills:** `@write-insight` creates a parent essay when there is one. `@remove-draft` publishes. When publishing a companion that has a parent, remove `draft: true` and set `unlisted: true`. A standalone page drops `draft` only and stays on `/architecture`. The only inbound link for a companion is the parent.
 
 **Do not** put this packet in Insights, Blueprints, or Playbooks. **Do not** add a navbar item. **Do not** draw class diagrams or a swim lane per Redis command.
 
@@ -109,7 +109,7 @@ Use this format exactly. **Do not create files.**
 | **Folder** | `docs/architecture/{companion-slug}/` |
 | **File** | `{companion-slug}.mdx` |
 | **Type** | Architecture companion |
-| **Status** | `draft: true` (set `unlisted: true` only at publish) |
+| **Status** | `draft: true` (companion with a parent: `unlisted: true` at publish; standalone stays listed) |
 
 ### Frontmatter
 
@@ -185,7 +185,7 @@ Only when the user sends **`approve`**.
 4. **Add the parent link** (exact copy from Phase 1). If the parent is published and the companion is still `draft: true`, use the coming-soon form. Do not add links from any other page.
 5. **Do not** add inbound links from G.A.I.N, blueprints, playbooks, other insights, or `docs/architecture/index.mdx`.
 6. **Do not** add the companion to `sidebarsArchitecture.ts`.
-7. **Summarize:** companion path, parent link, hero PNG path, what remains (publish via `@remove-draft`: drop `draft`, set `unlisted: true`).
+7. **Summarize:** companion path, parent link if any, hero PNG path, what remains (publish via `@remove-draft`: drop `draft`; set `unlisted: true` only when a parent insight exists).
 
 Do not commit unless the user asks.
 

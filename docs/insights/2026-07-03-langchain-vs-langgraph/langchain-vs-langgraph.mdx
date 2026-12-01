@@ -45,7 +45,7 @@ This guide maps both to the [agentic loop](/insights/what-is-agentic-loop), show
 - **LangChain chains** — best for RAG, extraction, classification, and one-shot tool calls with a fixed path.
 - **LangGraph** — best for ReAct loops, step limits, conditional routing inside the loop, checkpointers, and step-up / human approval.
 - **Memory** — conversation history in LangChain; durable loop state in LangGraph checkpointers; long-term memory is usually **your store**, not either library.
-- **Validation** — neither library replaces manifest checks, PEP, or observation grounding; wrap tools or add graph nodes.
+- **Validation** — neither library replaces manifest checks, PEP, or observation grounding; strip unsafe tool fields before the next plan step.
 - **LLM selection** — route table picks workflow; inside it use a **cheap model for routing/classification** and a **capable model for planning/synthesis**.
 
 ## What each piece actually is
@@ -365,30 +365,77 @@ See [G.A.I.N Agents — Agent memory](/frameworks/gain-agents) pattern: separate
 
 ---
 
-## Validation — libraries do not replace it
+## Validation: libraries do not replace it {#validation--libraries-do-not-replace-it}
 
-LangChain and LangGraph will happily pass raw tool output back to the model. **Validation is your code** — as tool wrappers, graph nodes, or middleware.
+LangChain and LangGraph move data. They do not decide whether that data is **allowed**, **shaped correctly**, or **safe to show the model again**. Validation is your code: tool wrappers, graph nodes, or middleware around the library.
 
-| Validation | When | Where to implement |
+### What goes wrong without it
+
+Say the agent looks up a beneficiary before a transfer. The payments API returns a rich payload:
+
+```json
+{
+  "beneficiary_id": "B-441",
+  "name": "Acme Pty Ltd",
+  "account": "062-000 12345678",
+  "tax_id": "51-1234567",
+  "internal_risk_score": 0.92,
+  "related_accounts": ["…other customers…"]
+}
+```
+
+Without an **observation** check, that whole blob becomes the next LLM context. The model can then quote `tax_id`, invent a story from `internal_risk_score`, or propose actions on `related_accounts` the user never asked about. The library did nothing wrong: it passed the tool string through. **Your validation layer** should have redacted fields, enforced schema, and entitlement before the loop continued.
+
+The same idea applies at other gates:
+
+| Check | Question it answers | Typical place |
 | --- | --- | --- |
-| **Input** | Before loop | Pre-loop; [Eval Input plane](/playbooks/evaluation/plane-input) |
-| **Proposal** | Tool name + args | Before PEP; manifest schema check |
-| **Policy** | Authorization | PEP/PDP — outside both libraries |
-| **Observation** | Tool/RAG result | After execute, before next plan or synth |
-| **Output** | User-facing text | Post-loop filter |
+| **Input** | Is the user message safe to enter the loop? | Pre-loop; [Eval Input plane](/playbooks/evaluation/plane-input) |
+| **Proposal** | Is this tool + args on the route manifest? | Before PEP |
+| **Policy** | Is this caller allowed to do it now? | PEP/PDP (outside both libraries) |
+| **Observation** | Is the tool/RAG result shaped, redacted, and entitled? | After execute, before next plan |
+| **Output** | Is the final answer safe to show the user? | Post-loop filter |
 
-<Details summary="Pseudo-code — validation (tool wrapper vs graph node)">
+`with_structured_output` / Pydantic fix **shape**. They do not fix grounding, redaction, or authorization.
+
+### Where to put it
+
+| Pattern | How you attach validation |
+| --- | --- |
+| **LangChain `AgentExecutor`** | Inside the tool `_run` (or a wrapper): validate proposal → PEP → execute → validate observation → return a **clean** string |
+| **LangGraph** | Explicit nodes: `validate_proposal` → policy → `tools` → `validate_obs` → back to `plan`. Each gate is testable and visible in traces |
+
+<Details summary="Example: observation validation (tool wrapper vs graph node)">
+
+Same rule in both stacks: never return the raw API payload to the model.
 
 ```python
-# LangChain: validation inside tool
-def validate_observation(raw: dict) -> str:
-    if not schema.validate(raw):
-        raise ToolValidationError(...)
-    if not entitlement_covers(session.claims, raw.doc_ids):
-        raise PolicyError(...)
-    return truncate(redact(raw), max_tokens=2000)
+ALLOWED_FIELDS = {"beneficiary_id", "name", "account_last4"}
 
-# LangGraph: validation as explicit node (alternative)
+def validate_observation(raw: dict, session) -> str:
+    # Shape
+    if "beneficiary_id" not in raw:
+        raise ToolValidationError("missing beneficiary_id")
+
+    # Entitlement: this session may only see its own book
+    if raw["beneficiary_id"] not in session.allowed_beneficiaries:
+        raise PolicyError("beneficiary not in session scope")
+
+    # Redact + shrink before the next plan step
+    clean = {
+        "beneficiary_id": raw["beneficiary_id"],
+        "name": raw["name"],
+        "account_last4": raw["account"][-4:],
+    }
+    return json.dumps(clean)  # no tax_id, risk score, or related_accounts
+
+# LangChain: bake into the tool return path
+class LookupBeneficiaryTool(BaseTool):
+    def _run(self, beneficiary_id: str) -> str:
+        raw = payments_api.get_beneficiary(beneficiary_id)
+        return validate_observation(raw, session)
+
+# LangGraph: same function as an explicit node after tools
 graph.add_node("validate_obs", validate_observation_node)
 graph.add_edge("tools", "validate_obs")
 graph.add_edge("validate_obs", "plan")
@@ -396,7 +443,7 @@ graph.add_edge("validate_obs", "plan")
 
 </Details>
 
-Structured output parsers (`with_structured_output`, Pydantic) help **format** — they do not replace grounding checks or policy.
+**Rule of thumb:** if a field would be embarrassing or unsafe in a transcript, strip it in observation validation before the next plan step.
 
 ---
 

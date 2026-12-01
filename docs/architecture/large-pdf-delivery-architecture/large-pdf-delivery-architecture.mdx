@@ -1,0 +1,507 @@
+---
+id: large-pdf-delivery-architecture
+slug: /large-pdf-delivery-architecture
+title: "Large PDF delivery: High-level architecture"
+description: "Services, APIs, store keys, and the request path for publishing an immutable PDF version and reading it by page."
+draft: true
+pagination_prev: null
+pagination_next: null
+---
+
+# Large PDF delivery: High-level architecture
+
+![Service map of desktop and mobile clients, the Document API, the CDN edge, versioned object storage, and the off-path ingestion pipeline](./large-pdf-delivery-architecture.png)
+
+Standalone high-level architecture for publishing and reading one shared document of about 1,000 pages, up to roughly 200 MB. The apps ask the Document API who may read and which version is current. The edge serves only the bytes for the pages on screen.
+
+`access-service` is the only issuer of an edge cookie, and only after an entitlement check. Ingestion writes a new immutable version. A second person publishes it. The edge serves bytes for that version and applies no business rule.
+
+## Problem statement
+
+The whole file moves before anyone can read it. A document of about 200 MB downloads onto the device. Search then reads every page locally. Publishing overwrites the file, so there is no record of which version a customer saw.
+
+Customers expect the first page immediately. A download that finishes before page 1 is where people give up. Phones run out of memory and crash. Each session can move about 200 MB even when the reader looks at 30 pages. Product terms, a policy wording, or a handbook can change, and without an immutable version and an audit event the organisation cannot show what the customer opened.
+
+The scarce resources are device memory, origin bandwidth, and a proof of version. The protected path is the entitled first page: a cookie for one version, then a byte range or a small chunk, with search answered from an index built at publish time.
+
+## Assumptions
+
+Each assumption changes the design if it is false.
+
+- The document is the same for every entitled customer. A personalised file cannot share the edge cache. Each copy is produced per customer, which changes storage, cost, and delivery.
+- A handful of large documents, each about 1,000 pages and up to roughly 200 MB. Search across many documents can raise latency. OpenSearch is the later option. It is absent on day one.
+- New versions are published monthly or less often. Processing, including OCR, can take minutes before review. Frequent or urgent updates need a faster pipeline, such as OCR split across page ranges.
+- A customer reads perhaps 20 to 50 pages per session. If most customers read the whole file, range requests save less and the optional offline copy becomes the main path.
+- Customers read, search, bookmark, and download. Annotation, forms, or signing need a commercial viewer on every platform.
+- Source PDFs can be sanitised and linearised. Scanned pages are expected and handled by OCR. A badly structured file is flagged so the publisher can fix the source before approval.
+- Customers sign in through the enterprise identity provider with OpenID Connect. The rules for who may read each document are available to `document-service` and `access-service`. A missing entitlement source is built first. Every read depends on it.
+- Clients are the existing authenticated apps: a desktop web app that hosts PDF.js, and iOS and Android apps that use PDFKit and `PdfRenderer`. A public website or another client type needs its own access and caching rules.
+- The CDN supports HTTP range requests, a long cache lifetime, and a cache key that leaves out the access cookie. Without range support, desktop uses page chunks, as mobile does. Without edge token validation, the token-checking proxy sits in front of the origin.
+- Read traffic is moderate. The cost illustration uses 10,000 sessions a month. The CDN absorbs most of it, so origin services stay small. Much higher traffic raises CDN cost. The origin design stays the same, with more replicas.
+- 99.9% is enough. One region across three availability zones, with a cross-region database replica, meets the target. A higher target needs active-active delivery and storage.
+- Storage and processing stay in one required region. Old versions are kept for as long as regulation requires. Other residency rules change where storage, processing, and replicas run.
+- At least two administrators are available, so a second person approves every version. A single publisher needs a documented exception to the maker-checker control.
+
+### Decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| ADR-001 | Immutable storage keys, one prefix per version | No cache invalidation, no mixed-version byte ranges, and a record of what each customer saw |
+| ADR-002 | Signed cookie scoped to one version, refreshed while the viewer is open | A long session outlives a signed URL. PDF.js cannot swap the URL mid-document |
+| ADR-003 | Cookie value stays out of the CDN cache key | Entitled readers share one cached copy |
+| ADR-004 | Server-side search on the page index | Viewer search reads every page and downloads the document |
+| ADR-005 | Desktop ranges, mobile chunks of about 25 pages | iOS and Android viewers open a local file. They do not fetch arbitrary ranges from a 200 MB document |
+| ADR-006 | PostgreSQL full-text search on day one | One database to run. Explore OpenSearch if that search cannot answer the query, or latency passes 500 ms |
+| ADR-007 | Scan in quarantine before any parser runs | PDF parsers are a common place for a malicious file to land |
+| ADR-008 | Linearise last | OCR, sanitising, and image work rewrite the file and undo linearisation |
+| ADR-009 | The customer is released at metadata and a cookie | The API would otherwise move 200 MB. Status of the bytes is the edge `206` |
+| ADR-010 | A second person publishes | The person who prepared the file is a different account from the person who makes it current |
+
+## Service diagram
+
+Read path from the apps to the Document API, then bytes from the edge. Ingestion is off the path a customer waits on. A version in progress is invisible until a second person publishes it.
+
+```mermaid
+flowchart LR
+    Desktop["Desktop web"] --> GW["API gateway and WAF"]
+    Mobile["iOS and Android"] --> GW
+    GW --> Doc["document-service"]
+    GW --> Search["search-service"]
+    GW --> ReadState["reading-state-service"]
+    Doc --> Access["access-service"]
+    Doc --> Audit["audit-service"]
+    Access --> Secrets["signing keys"]
+    Doc --> PG[("PostgreSQL")]
+    Search --> PG
+    ReadState --> PG
+    Desktop --> CDN["CDN edge"]
+    Mobile --> CDN
+    CDN --> Objects[("version prefix")]
+    Admin["admin-portal"] --> Upload["upload-service"]
+    Upload --> Quar[("quarantine")]
+    Upload --> Orch["ingestion-orchestrator"]
+    Orch --> Workers["scan, PDF, OCR, index"]
+    Workers --> Objects
+    Workers --> PG
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Desktop,Mobile,Admin actor
+    class GW,CDN gate
+    class Doc,Search,ReadState,Access,Audit,Upload,Orch,Workers process
+    class PG,Secrets runtime
+    class Objects,Quar action
+```
+<br/>
+
+Numbered open path, also drawn in the swim lane below:
+
+1. The app calls `GET /v1/documents/{documentId}` through the gateway.
+2. `document-service` loads the current version from PostgreSQL and checks entitlement.
+3. `access-service` signs a cookie for `/documents/{docId}/v{n}/*`.
+4. The app fetches `manifest.json`, then a range (desktop) or a chunk (mobile), from the CDN.
+5. On a cache miss the CDN reads that object from the private version prefix.
+
+## Per-service role, APIs, and store keys
+
+### Clients
+
+**Role.** Desktop web, iOS, and Android already exist. They follow one version for the session. Desktop renders visible pages from byte ranges in PDF.js. iOS (PDFKit) and Android (`PdfRenderer`) download the 25-page chunk that contains the page, plus the next chunk, and open it as a local file. An explicit download is the only full-file path, and that copy is encrypted on the device and removed when access ends.
+
+Desktop settings that keep range loading intact: `disableRange` false, `disableStream` true, `disableAutoFetch` true, `withCredentials` true, `isEvalSupported` false, `enableScripting` false, PDF.js at or after 4.2.67. `rangeChunkSize` starts at 64 KB and is tested at 128 to 256 KB.
+
+**APIs.** Clients call the Document API and the edge. They own no store.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `GET` | `/v1/documents/{documentId}` | Desktop, iOS, Android | Current version, manifest path, `Set-Cookie`. Headers: `Authorization`, `X-Channel` (`DESKTOP`, `IOS`, `ANDROID`), `X-Open-Id` |
+| `POST` | `/v1/documents/{documentId}/access` | Same, on a timer | New cookie for the same version. Body `{ "version": 4 }` |
+| `GET` | `/v1/documents/{documentId}/versions/{version}/search?q=` | Same | Page, label, snippet, optional rectangles. Query is a query parameter |
+| `GET` | `/v1/me/documents/{documentId}/reading-state` | Same | Last page and bookmarks for the customer |
+| `PUT` | `/v1/me/documents/{documentId}/reading-state` | Same | Replaces last page and bookmarks for that version |
+| `POST` | `/v1/documents/{documentId}/versions/{version}/download` | Same, explicit save | Short-lived URL for the full file of that version. Header `Idempotency-Key` |
+| `GET` | `/documents/{docId}/v{n}/manifest.json` | Same, via the edge | Chunk map, outline, page labels, checksum |
+| `GET` | `/documents/{docId}/v{n}/document.pdf` | Desktop, via the edge | `206` for a `Range` |
+| `GET` | `/documents/{docId}/v{n}/chunks/{id}.pdf` | iOS, Android, via the edge | `200` of one chunk, about 2 to 5 MB |
+
+`401` sends the reader to sign in. `403` means the customer is not entitled, and the client leaves the edge alone. `404` is an unknown document. `503` on open is safe to retry with the same `X-Open-Id`. `409` on reading state means the body names a version the customer has not opened.
+
+**Store keys.** None on the server. The device holds the visible page, one page either side, and at most two or three chunks. The optional offline file is the encrypted `document.pdf` for that version.
+
+### API gateway and WAF
+
+**Role.** Public HTTP is inspected here before it reaches `document-service` or the CDN. The WAF runs the OWASP core rule set, a body-size limit, a block on unused methods, and a rate rule per token. DDoS protection is the protection included with the CDN. Entitlement and PDF scanning stay with later stages.
+
+**APIs.** Routing and rate limits. No store.
+
+| Check | Caller | Returns / effect |
+| --- | --- | --- |
+| Malformed or abusive HTTP | Any public client | Dropped at the edge |
+| Per-customer rate | Any public client | Dropped before a cookie is issued |
+| Route `/v1/documents/...` | Apps | Forward to the Document API |
+| Route `/documents/{docId}/v{n}/...` | Apps with a cookie | Forward to the CDN |
+
+**Store keys.** None.
+
+### document-service
+
+**Role.** Lists entitled documents and returns the current version, page count, size, checksum, and manifest path. It is the only writer of `current_version`, and only on publish. It records `document.opened` and `document.downloaded`. Cookie signing, PDF parsing, and byte serving stay with other services.
+
+Version states, written only as far as `READY_FOR_REVIEW` by ingestion: `UPLOADED`, `SCANNED`, `PROCESSED`, `READY_FOR_REVIEW`, `PUBLISHED`, `REJECTED`, `SUPERSEDED`. `PUBLISHED` means this version is current for new sessions. A reader who already holds a cookie for version `n` finishes that session on `n`.
+
+**APIs.** Customer open and download, plus the admin publish door. Workforce token and an admin role on the admin routes.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `GET` | `/v1/documents/{documentId}` | Clients via the gateway | `200` with `documentId`, `version`, `title`, `pageCount`, `byteSize`, `checksumSha256`, `manifestPath`, `edgeCookieExpiresInSeconds`, `previousVersion`, `bookmarkMoves`. `Set-Cookie` after `access-service` signs |
+| `POST` | `/v1/documents/{documentId}/versions/{version}/download` | Clients | `200` with `url` and `expiresInSeconds` (about 300). One audit event per `Idempotency-Key` |
+| `GET` | `/v1/admin/documents/{documentId}/versions/{version}` | admin-portal | Status and warnings. Recovers a missed event |
+| `POST` | `/v1/admin/documents/{documentId}/versions/{version}/publish` | Approver | Sets this version current. `403` when `approverId` equals `uploaderId`. `409` when the version is not `READY_FOR_REVIEW`. Retry with the same `Idempotency-Key` returns the original result |
+| `POST` | `/v1/admin/documents/{documentId}/versions/{version}/reject` | Approver | `REJECTED`. The current pointer stays where it was |
+
+Open response fields are copied from the version row. Unknown document or version is `404`. Cookie signer unavailable is `503`, and the manifest is withheld. Errors use RFC 9457 problem details.
+
+Internal call to `access-service`, after entitlement succeeds: `documentId`, `version` (the current row, or the version the client named), `customerId` from the token, `ttlSeconds` configured between 900 and 1800. `customerId` is never taken from the body.
+
+**Store keys.** PostgreSQL tables `document` and `document_version`. One database for this service. PDF bytes stay in object storage.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `document.current_version` | integer, nullable | Version new sessions open. Null until the first publish | Set on publish, in the same transaction that marks the previous current row `SUPERSEDED` |
+| `document.entitlement_rule` | string | Rule id the open path evaluates | Read on open, search, and download. The allowing rule id is copied onto the open audit |
+| `document_version` by `document_id` + `version` | row | Status, `page_count`, `byte_size`, `checksum_sha256`, `uploader_id`, `approver_id`, `published_at`, `warnings` | Inserted by the index writer at `READY_FOR_REVIEW`. Version integers increase and are never reused |
+| Outbox row for `document.opened` | row | `documentId`, `version`, `customerId`, `channel`, `openId` | One event per `X-Open-Id`. A retry does not append a second event |
+| Outbox row for `document.downloaded` | row | `documentId`, `version`, `customerId`, `channel` | Written with the download link |
+| Outbox row for `document.version.published` | row | `documentId`, `version`, `approverId` | Written after the pointer commit |
+
+### access-service
+
+**Role.** Signs a cookie for one version after `document-service` has allowed the customer. Cookie path is `/documents/{docId}/v{n}/`, `HttpOnly` and `Secure`, life 15 to 30 minutes. The client refreshes about every 10 minutes for a 15-minute cookie, via `POST /v1/documents/{documentId}/access`. A cookie for version 4 does not authorise version 5. Entitlement decisions and cache keys stay with other components. The cookie value is never part of a cache key.
+
+**APIs.** No public route of its own. `document-service` is the caller.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| Internal | Cookie for `documentId`, `version`, `customerId`, `ttlSeconds` | `document-service` | Cookie attributes. `document-service` sets them on the HTTP response |
+
+**Store keys.** Signing keys in the secrets store (Vault or OpenBao, plus a KMS or HSM). The API stores the key id on the cookie so an old cookie still verifies until it expires. Keys rotate through the edge key set.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| Cookie signing key, by key id | secret | Key material for the edge token check | Read on sign. Rotate by adding a key the edge already trusts |
+
+### search-service
+
+**Role.** Page-level search for the version in the URL: page, printed label, snippet, and optional word rectangles. It reads the page index for that version only, after the same token and entitlement check. It refuses to open the PDF, and it refuses a version the customer is not allowed to read. An empty query, or one past the length limit, is `400`. Index unavailable is `503` on the search call. The open call is unaffected, and the viewer does not fall back to downloading the file to search it locally.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `GET` | `/v1/documents/{documentId}/versions/{version}/search?q=` | Clients | `{ query, hits[] }` with `page` (1-based), `pageLabel`, `snippet`, optional `rects` in PDF user space |
+
+**Store keys.** `page_text` in this service's PostgreSQL database. One row per page. Immutable after publish. A correction is a new version.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `page_text` by `version` + `page` | row | `page_label`, `text`, `search_vector` | Written by `index-writer` in the same transaction as `READY_FOR_REVIEW`. Queried by full-text search |
+| Outbox row for `document.searched` | row | `documentId`, `version`, `customerId`, a hash of the query | Appended after the query. The raw query is kept only when the retention rule allows it |
+
+OpenSearch stays empty on day one. Explore it when PostgreSQL full-text search cannot answer the query, or latency passes the 500 ms target. `page_text` remains the source copy.
+
+### reading-state-service
+
+**Role.** Last-read page and bookmarks per customer, document, and version. The client sends the version it opened. A newer current version leaves this row alone until the next open. The client re-anchors bookmarks from `sectionId` using `bookmarkMoves` on that next open. A missed save retries. Reading continues either way.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `GET` | `/v1/me/documents/{documentId}/reading-state` | Clients | Stored `version`, `lastPage`, `bookmarks` |
+| `PUT` | `/v1/me/documents/{documentId}/reading-state` | Clients | Replaces the row. Body: `version`, `lastPage`, optional bookmarks of `page`, `sectionId`, `label`. `409` when the version was not opened |
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `reading_state` by `customer_id` + `document_id` + `version` | row | `last_page`, `bookmarks` JSON, `updated_at` | `PUT` replaces. A retry does not create a second bookmark set |
+
+### audit-service
+
+**Role.** Appends open, search, and download with customer, version, time, and channel, and exports to the SIEM. It is off the path that paints the first page. A late export leaves the cookie and the current version in place.
+
+**APIs.** No client API. Consumes `document.opened`, `document.searched`, `document.downloaded`, and `document.version.published`.
+
+**Store keys.** Append-only audit archive in object storage, with a retention lock where the rule requires it. The log is a replay window. The version rows and this archive are the books and records. The open path does not query the archive.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| Audit object, retention-locked where required | object | Open, search, and download events | Append. Export to the SIEM. Replay from the log and from this archive |
+
+### CDN edge
+
+**Role.** Checks the cookie, then serves a cached range or a cached chunk. The cache key is the path only. A cache miss fetches that range from private storage. The origin is reachable only from the CDN, or from the token-checking proxy. The edge applies no entitlement rule and does not call the Document API on every range. PDF responses are uncompressed, so a byte range still addresses the file. `Content-Disposition: attachment` is set only on the explicit download. Browser caching stays short when the content is confidential. CDN cache lifetime is about a year (`s-maxage`) because the key never changes.
+
+Token check, confirmed with a spike before the CDN is chosen:
+
+| Option | How it works | When |
+| --- | --- | --- |
+| A. CDN-native signed cookies | The network validates a cookie whose policy is `/documents/{docId}/v{n}/*` | Preferred. CloudFront and Cloud CDN |
+| B. Edge function | A function at the edge validates a signed JWT cookie, then lets the cached request through | The CDN has edge compute and no native signed cookies |
+| C. Token-checking proxy | Envoy or NGINX in front of the origin validates the cookie. The CDN forwards it and keeps it out of the cache key | Any CDN, including Azure Front Door. Adds a hop on cache misses |
+
+**APIs.** HTTP, no JSON envelope.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `GET` | `/documents/{docId}/v{n}/document.pdf` with `Range` | Desktop | `206`, `Accept-Ranges: bytes`, `Content-Range`, `Content-Type: application/pdf` |
+| `GET` | `/documents/{docId}/v{n}/chunks/{id}.pdf` | Mobile | `200` of that chunk |
+| `GET` | `/documents/{docId}/v{n}/thumbs/{page}.webp` | Clients, as the strip scrolls | `200` |
+| `GET` | `/documents/{docId}/v{n}/manifest.json` | Clients, once per open | `200` |
+| `GET` | same paths, missing or expired cookie | Clients | `403`. The client refreshes, or closes |
+| `GET` | range past the end | Desktop | `416`. The client does not retry the whole file |
+| `GET` | any, origin down on a miss | Clients | `504`. Cached hits in other locations still succeed |
+
+**Store keys.** None of its own. It caches objects from the version prefix. Quarantine has no route from a customer cookie.
+
+### Object storage
+
+**Role.** System of record for bytes. One prefix per version. Keys are never reused. Block public access. Encrypt with a customer-managed key. The CDN identity is the only reader of a published prefix. A published prefix is never rewritten. Rollback of a bad version points `current_version` at the previous version and leaves the objects in place.
+
+**APIs.** No client API. Ingestion writes. The CDN reads on a miss.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `/documents/{docId}/v{n}/document.pdf` | object | Linearised, sanitised file | Written once, before publish. Desktop ranges and the explicit download |
+| `/documents/{docId}/v{n}/chunks/001.pdf` | object | About 25 pages, 2 to 5 MB | Mobile `GET`. Fonts repeat, so stored bytes grow by perhaps 10 to 30 percent |
+| `/documents/{docId}/v{n}/thumbs/0001.webp` | object | One image per page | Lazy thumbnail strip |
+| `/documents/{docId}/v{n}/manifest.json` | object | Page count, chunk map, outline, page labels, checksum, `chunkPages` | Fetched once per open |
+| `/documents/{docId}/v{n}/pages/0450-boxes.json` | object | Optional word boxes for highlight rectangles | Omitted when the page has no reliable boxes |
+| Quarantine object, by upload id | object | Raw upload until the scan finishes | No customer path. Short lifecycle after a clean file is consumed. Infected objects kept for the investigation window |
+
+`manifest.json` names `sectionId` on each outline entry. A bookmark keeps that id so a later version can re-anchor. The page number is where the section sat in this version.
+
+### admin-portal
+
+**Role.** Upload, pipeline status, warnings, and a second approval. Workforce SSO. It shows Publish only when status is `READY_FOR_REVIEW`. It talks to object storage only through the short-lived URLs `upload-service` returns.
+
+**APIs.** The admin routes on `upload-service` and `document-service`. No store.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/v1/admin/documents/{documentId}/versions` | Administrator | Start upload |
+| `POST` | `/v1/admin/documents/{documentId}/versions/{version}/complete` | Administrator | Start the workflow |
+| `POST` | `/v1/admin/documents/{documentId}/versions/{version}/publish` | A different administrator | Make the version current |
+| `GET` | `/v1/admin/documents/{documentId}/versions/{version}` | Administrator | Status when an event was missed |
+
+**Store keys.** None.
+
+### upload-service
+
+**Role.** Opens a resumable multipart upload straight to quarantine and emits `document.uploaded` when the upload completes. It checks the part list and the declared size. Completing twice with the same `uploadId` starts one workflow. It refuses to parse the PDF and refuses to copy the object into the document prefix. Ingestion does that after the scan.
+
+**APIs.** Workforce token and an admin role.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/v1/admin/documents/{documentId}/versions` | admin-portal | `201` with `uploadId`, reserved `version`, `partSize`, part URLs, `expiresInSeconds`. Body: `fileName`, `byteSize`, `contentType` (`application/pdf`). The version is not current |
+| `POST` | `/v1/admin/documents/{documentId}/versions/{version}/complete` | admin-portal | `202` with status `UPLOADED` once the workflow has started. Body: `uploadId` and part etags |
+
+Part URLs are bound to the upload id, the part numbers, and the expected size. Magic bytes are checked again after upload, before any parse.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| Upload session by `uploadId` | row | Document, reserved version, `uploaderId`, byte size, part list, expiry | Insert on start. Complete is idempotent |
+| Outbox row for `document.uploaded` | row | `uploadId`, `documentId`, `version`, `uploaderId`, `byteSize` | Emitted once, after complete is stored |
+
+### ingestion-orchestrator
+
+**Role.** A durable workflow (Temporal) with retries, timeouts, and a status per step. One run per `uploadId`. Workers run in isolated containers with no general network egress and scale on queue depth. The orchestrator advances the version as far as `READY_FOR_REVIEW`. It refuses to mark the version current.
+
+Step order. A later step waits for the earlier one. Linearise is the last rewrite of `document.pdf`.
+
+1. Take `document.uploaded`. The object is still in quarantine.
+2. `scan-worker` (ClamAV, or a commercial engine behind the same interface). Infected is `REJECTED`, alerted, and kept in quarantine. No parser opens it.
+3. Validate type, integrity, page count, encryption, and size. A non-PDF, or a file encrypted so it cannot be processed, is `REJECTED`.
+4. `pdf-processing-worker` strips JavaScript, embedded files, and launch actions. It does not follow external actions.
+5. If any page has no text layer, `ocr-worker` embeds an invisible text layer with OCRmyPDF and Tesseract. A commercial engine is only for a page Tesseract cannot read. A scanned page that still has no text does not proceed to review.
+6. Optional image recompress and font subset, still before linearise.
+7. `qpdf --linearize` on the full file. This is the last tool that rewrites `document.pdf`.
+8. Extract outline, page labels, and per-page text. Build chunks (`qpdf` page ranges), thumbnails (PDFium, or Poppler `pdftoppm` as a separate process), checksum, and `manifest.json`.
+9. `index-writer` commits `document_version` as `READY_FOR_REVIEW` and the `page_text` rows in one transaction, then emits `document.version.ready`.
+
+A retried step uses the same `uploadId` and the same output prefix. It overwrites objects only inside a version that is not yet `PUBLISHED`. A half-written prefix is not referenced by a `READY_FOR_REVIEW` row. Those objects belong to a version that never publishes and can be deleted by the abandoned-version lifecycle.
+
+**APIs.** No client API. Consumes `document.uploaded`. Emits `document.version.ready` with the warning list (huge images, missing outline, pages that needed OCR).
+
+**Store keys.** Workflow history in Temporal, backed by PostgreSQL. Bytes land in the version prefix. Rows land in `document_version` and `page_text` through `index-writer`.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| Workflow by `uploadId` | Temporal history | Step status, timers, retries | One run per upload. Failed step stored on the version row for the portal |
+| Version prefix `/documents/{docId}/v{n}/` | objects | The files in the object-storage table | Written before `READY_FOR_REVIEW`. Never an output path after `PUBLISHED` |
+
+## Swim lanes per interaction
+
+### Open and read
+
+A failed entitlement check returns before any cookie and before any byte request. The viewer shows an error and leaves the edge alone.
+
+```mermaid
+sequenceDiagram
+    participant App as client
+    participant Doc as document-service
+    participant PG as PostgreSQL
+    participant Access as access-service
+    participant CDN as CDN edge
+    participant Obj as version prefix
+
+    App->>Doc: GET /v1/documents/{documentId}
+    Doc->>PG: load document and current version
+    alt not entitled
+        Doc-->>App: 403, no cookie
+    else entitled
+        Doc->>Access: sign cookie for this version
+        Access-->>Doc: cookie attributes
+        Doc->>PG: one document.opened per X-Open-Id
+        Doc-->>App: 200, manifest path, Set-Cookie
+        App->>CDN: GET manifest.json, then range or chunk
+        CDN->>Obj: miss only, private read
+        Obj-->>CDN: those bytes
+        CDN-->>App: 206 or 200
+    end
+```
+<br/>
+
+1. **Open.** The client calls `GET /v1/documents/{documentId}` with the customer token, `X-Channel`, and `X-Open-Id`. `document-service` loads the document. Unknown document is `404`. Failure if skipped: the client would have to know a version and a storage path on its own.
+2. **Entitlement.** The rule id on the document is evaluated for the `customerId` on the token. A miss is `403` and no cookie, no manifest. Failure if skipped: any holder of a storage path can read the file.
+3. **Cookie.** `access-service` signs a cookie for `/documents/{docId}/v{n}/*` with a 15 to 30 minute life. Signer unavailable is `503`, and the manifest is withheld. The client stores the version. Failure if skipped: the edge has nothing to check, or it would have to call the API on every range.
+4. **First page.** The client fetches `manifest.json` once, then the first range (desktop, `Range: bytes=0-65535` as a starting window) or `chunks/001.pdf` (mobile). The edge returns `206` or `200` from cache, or from the private prefix on a miss. The open call has already returned. Failure if skipped: the reader waits on the whole 200 MB.
+5. **Stay on this version.** Later ranges, chunks, and thumbnails use the same prefix. The client refreshes the cookie before it expires. A `403` on a range means refresh, or close when entitlement has ended. Failure if skipped: a mid-session publish mixes two versions in one viewer.
+6. **Explicit download, when asked.** `POST .../versions/{version}/download` with an `Idempotency-Key` checks entitlement again, writes `document.downloaded` once, and returns a URL that expires in about 300 seconds. That URL still requires the cookie, or it is a one-time edge URL. It is the offline path. Failure if this becomes the way the viewer turns pages: every session moves the whole file.
+
+### Search and jump
+
+```mermaid
+sequenceDiagram
+    participant App as client
+    participant Search as search-service
+    participant PG as page_text
+    participant CDN as CDN edge
+
+    App->>Search: GET /versions/{version}/search?q=
+    Search->>PG: full-text query for that version
+    Search-->>App: page, label, snippet, rects
+    App->>CDN: range or chunk for that page
+    CDN-->>App: bytes for the hit
+```
+<br/>
+
+1. **Search the open version.** The version in the path is the version the session opened. Entitlement is checked again. Hits come from `page_text` for that version. Target is under 500 ms, with a page number and a snippet. Failure if skipped: the viewer scans every page and pulls the rest of the file.
+2. **Index down.** `503` on the search call. Pages already on screen stay. The client does not download the document to search it locally. Failure if skipped: search outage becomes a full-file download.
+3. **Jump.** The client uses the manifest outline or the hit page, then requests that range or the chunk whose `firstPage` and `lastPage` cover it. `rects` highlight the match when a word-box file was built. Otherwise the client highlights from the page text once that page is loaded. Failure if skipped: a jump to page 450 downloads the preceding pages. Linearisation speeds the first page. A later page still needs its own range or chunk.
+
+### Publish a new version
+
+The person who uploaded cannot call publish for that version. Customers already reading the previous version keep their cookie.
+
+```mermaid
+sequenceDiagram
+    participant Admin as admin-portal
+    participant Upload as upload-service
+    participant Quar as quarantine
+    participant Orch as ingestion-orchestrator
+    participant Doc as document-service
+    participant PG as PostgreSQL
+
+    Admin->>Upload: POST /versions
+    Upload-->>Admin: uploadId, part URLs, reserved version
+    Admin->>Quar: multipart PUT
+    Admin->>Upload: POST /versions/{version}/complete
+    Upload->>Orch: document.uploaded
+    Orch->>Quar: scan, then process
+    Orch->>PG: READY_FOR_REVIEW and page_text
+    Admin->>Doc: POST /versions/{version}/publish
+    Doc->>PG: current_version = n, previous SUPERSEDED
+    Doc-->>Admin: 200 PUBLISHED
+```
+<br/>
+
+1. **Start the upload.** An administrator signs in through workforce SSO. `POST /v1/admin/documents/{documentId}/versions` returns a reserved version and pre-signed part URLs into quarantine. The browser sends the parts straight to storage. The API does not proxy 200 MB. Failure if skipped: the API holds the file, and a customer path can appear in front of an unscanned object.
+2. **Complete once.** `POST .../complete` checks parts and size, stores the session, and emits `document.uploaded`. The call returns `202` with `UPLOADED` when the workflow has started. It does not stay open for OCR. A second complete with the same `uploadId` starts one workflow. Failure if skipped: the file sits in quarantine and never becomes a version.
+3. **Pipeline.** Scan, sanitise, OCR when needed, linearise last, then chunks, thumbnails, manifest, and `page_text`. Status becomes `READY_FOR_REVIEW`, with warnings on the version. Infected or invalid is `REJECTED`. The previous current version stays current. Failure if a step is reordered: a parser opens an unscanned file, or linearisation is undone by a later rewrite.
+4. **Second person publishes.** A different account calls `POST .../publish` with an `Idempotency-Key`. `document-service` rejects the call when the approver is the uploader. On success, `current_version` moves in one transaction and `document.version.published` is emitted. CDN keys are new, so nothing is invalidated. Failure if skipped: the uploader makes their own file current, or a half-ready version becomes what new sessions open.
+5. **Next open.** A reader already in a session finishes on the version they opened. The next `GET /v1/documents/{documentId}` returns the new version, `previousVersion`, and `bookmarkMoves` (`MOVED` or `REMOVED` by `sectionId`). Failure if skipped: bookmarks point at stale page numbers, and the reader is not told the document changed.
+
+## Failure points
+
+The protected path is the entitled first page. It melts when the client, the cache, or the API moves the whole file, or when a cookie is issued for a version the customer may not see. Device memory, origin misses, and the parser pool are the scarce pools. The version pointer and the bytes are two planes. Load, session bytes, and shed live in these tables.
+
+Illustrative targets, to confirm with the business: first page at the 95th percentile under 2 seconds on broadband and under 3 seconds on 4G, search under 500 ms, and under 10% of the file moved per session.
+
+### Kill the first page
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Full download before page 1 | The reader waits on about 200 MB. Many leave. Phones crash | PDF.js range mode with streaming and background fetch off. Mobile fetches one chunk of about 25 pages | A jump to a later page still needs that range or that chunk. Linearisation speeds the first pages |
+| Search inside the viewer | The viewer reads every page and pulls the rest of the file | `search-service` answers from `page_text`. Search failure is `503` on that call | A scanned page with no text layer is withheld from review. Snippets need the layer in the file |
+| Cookie value in the cache key | Each reader gets a private copy. Shared cache and the cost target disappear | Cache key is the path. The cookie is checked before the cache is read | A file stamped per customer cannot be shared. A watermark is a viewer overlay so the cache stays shared |
+| Document API on every range | Open and page-turns wait on `document-service` | The edge validates the cookie locally. Options A, B, or C. It does not call the API per range | Option C adds a hop on cache misses |
+| PDF compressed at the CDN | Ranges no longer address the file. Clients fall back to a full `GET` | PDFs are served uncompressed, with `Accept-Ranges: bytes` and `206` | A client that leaves auto-fetch on still downloads the file |
+| Public object URL | Entitlement is skipped | The prefix is private. Only the CDN identity, or the token-checking proxy, can read it | A leaked cookie still authorises that version until it expires |
+| Open held until the file arrives | The API moves 200 MB | Open returns `200` with the manifest path and `Set-Cookie`. Bytes are a later edge `GET` | First-page time still includes the first range or chunk |
+| Read storm at the origin | Planning figure is 10,000 sessions a month. A miss on every range hits private storage | Immutable keys, CDN `s-maxage` about a year, one cache entry per object | Browser cache stays short for confidential content, so a new browser misses once per object. A varying cache key brings the origin back |
+| Cookie signer down, manifest still returned | The client learns the path and has no token the edge will honour | `503` on open. The manifest is withheld | Sessions already open on the previous version keep working |
+
+### Freeze the scarce pool
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Phone holds the 200 MB file | Lower-end devices run out of memory. The app rating and the support queue suffer | Visible page plus one page either side, at screen resolution. At most two or three chunks. Tiles on zoom. Release bitmaps that leave the screen | A customer who asks for the offline copy still stores the full encrypted file |
+| A thousand local thumbnails | Memory and time before the sidebar is usable | Server WebP thumbnails, loaded as the strip scrolls. The manifest supplies the outline | The manifest still lists every page |
+| Ingestion on the read path | Open waits on OCR of 1,000 pages | The pipeline runs before review. A failed pipeline leaves the previous version current | A 1,000-page OCR can take minutes. Urgent updates need OCR split across page ranges |
+| Parser opens the upload | A malicious PDF hits a parser, or leaves the network | Scan in quarantine first. Workers have no general egress. Infected files stay in quarantine and are alerted | The investigation copy occupies quarantine until the security retention ends |
+| Origin down for a region | New reads fail until the replica is promoted | Cached hits at other CDN locations continue. API services are stateless across three zones | This design is one region. Recovery time is the time to promote the replica, and it is tested |
+| Abandoned uploads fill quarantine | New publishes stall on storage | Short lifecycle on abandoned multipart sessions and on clean consumed objects | Infected objects follow the longer security retention |
+
+### Desync two planes
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Pointer moves mid-session | The viewer mixes bytes from version `n` and `n+1` | The cookie is scoped to `/documents/{docId}/v{n}/*`. The next open returns `n+1` | The reader is told on the next open, via `previousVersion` and `bookmarkMoves` |
+| Half-written prefix marked ready | A reviewer opens a partial file | `READY_FOR_REVIEW` and `page_text` commit together, after the prefix exists. A failed run abandons the prefix | Abandoned objects wait for the lifecycle rule |
+| Rewrite after linearise | First-page range loading breaks | Linearise is the last rewrite. OCR and image work happen before it | A later edit of `document.pdf` is a new version |
+| Bookmark stored as a page number only | After publish, the bookmark lands on the wrong clause | Bookmarks keep `sectionId`. The client re-anchors from `bookmarkMoves` | A `REMOVED` section has no landing page. The client tells the reader |
+| `page_text` edited after publish | Search and the PDF disagree | Page text is immutable after publish. A correction is a new version | Search of an old version still uses that version's rows, for a reader who holds that cookie |
+| Audit export late | A read is blocked, or a version is unpublished, because the SIEM lags | `audit-service` is off the paint path. A late export leaves the cookie in place | The SIEM can lag. Replay uses the log and the audit archive |
+| Rollback deletes the bad prefix | Readers already on that version lose bytes | Rollback points `current_version` at the previous version. Objects for the bad version stay for the retention period | Those readers finish their session on the bad version. The next open gets the restored one |
+
+### Fairness
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Uploader publishes their own file | No second pair of eyes on terms or policy wording | `document-service` rejects publish when `approverId` equals `uploaderId`. The approver id comes from the workforce token | A single-publisher organisation needs a documented exception. The check stays the default |
+| Entitlement taken from the body | A client names another customer | `customerId` comes from the token. A miss is `403` and no cookie | A stolen customer token still passes until the identity provider revokes it |
+| Search or download of a hidden version | An old wording leaks to someone who should see only the current one | Entitlement is checked on search and on download, including an old version the customer may still see | A customer entitled at open keeps that cookie until it expires. The next refresh returns `403` if access has ended |
+| One client walks every page | Cost rises, and an entitled reader can assemble a full copy | WAF rate limit per customer, then the API's own limit. Optional viewer watermark shows the customer's name and keeps the shared cache | A determined entitled reader can still page through the document. The watermark names them |
+| Shared cache of a personalised file | One customer receives another's document | The design assumes one document for every entitled reader. Personalisation is confirmed before build | A per-customer file is a different design: separate copies, and no shared cache |
+
+### Clocks
+
+| Clock | Owner | If the loop dies |
+| --- | --- | --- |
+| Edge cookie, 15 to 30 minutes | `access-service` | The next range is `403`. The client refreshes about every 10 minutes for a 15-minute cookie, or closes when refresh is `403` |
+| Download URL, about 300 seconds | `document-service` | The client requests a new link. The same `Idempotency-Key` returns the same link and one audit event until expiry |
+| Upload part URLs | `upload-service` | Bound to the upload id, part numbers, and size. An abandoned multipart expires. Ingestion starts only after complete |
+| Quarantine and abandoned prefixes | Bucket lifecycle | Clean consumed uploads expire shortly. Infected objects follow the investigation window. A published prefix stays for the regulatory period |
+| Reading-state save, about every 5 seconds or on page change | Client | A missed `PUT` retries. The first page does not wait on it |
+
+Bytes per session is a primary signal. A sudden rise means range loading broke and full downloads have started. Alerts also cover first-page time above target for 15 minutes, search above 500 ms, a rising `403` rate on the edge, cache hit ratio dropping, any failed publish, any malware hit, and a rise in viewer crashes after a release. Every trace carries the document id and the version.

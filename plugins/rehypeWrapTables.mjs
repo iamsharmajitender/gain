@@ -9,6 +9,31 @@ function textContent(node) {
   return '';
 }
 
+const SHORT_COL2_HEADERS = new Set([
+  'example',
+  'example value',
+  'blast',
+  'type',
+  'max tokens',
+]);
+
+function maxBodyColumnLength(table, index) {
+  const bodies = table.children?.filter((child) => child.tagName === 'tbody') ?? [];
+  let max = 0;
+  for (const body of bodies) {
+    const rows = body.children?.filter((child) => child.tagName === 'tr') ?? [];
+    for (const row of rows) {
+      const cells =
+        row.children?.filter(
+          (child) => child.tagName === 'td' || child.tagName === 'th',
+        ) ?? [];
+      const length = textContent(cells[index]).replace(/\s+/g, ' ').trim().length;
+      if (length > max) max = length;
+    }
+  }
+  return max;
+}
+
 /** Wraps markdown tables in .gain-table-wrap for styled layout and horizontal scroll. */
 export default function rehypeWrapTables() {
   return (tree) => {
@@ -41,6 +66,27 @@ export default function rehypeWrapTables() {
           className.push('gain-table-compare');
         } else if (columnCount === 4) {
           className.push('gain-table-cols-4');
+          if (!isApiTable) {
+            // Scroll inside the card instead of shrinking until words break.
+            // A short second column keeps the narrow proportion.
+            className.push('gain-table-scroll');
+            const headers = headerCells.map((cell) =>
+              textContent(cell).trim().toLowerCase(),
+            );
+            const col2Length = maxBodyColumnLength(node, 1);
+            const shortColumn =
+              SHORT_COL2_HEADERS.has(secondHeader) || col2Length <= 40;
+            if (shortColumn) {
+              className.push('gain-table-short-col2');
+            }
+            if (
+              headers.includes('aws') &&
+              headers.includes('azure') &&
+              headers.some((header) => header.includes('google'))
+            ) {
+              className.push('gain-table-clouds');
+            }
+          }
         } else if (columnCount >= 5) {
           className.push('gain-table-cols-wide');
         }

@@ -1,0 +1,455 @@
+---
+slug: rag-retrieval-pipeline
+title: "RAG Retrieval Pipeline: The Find Score Is Not the Answer"
+description: "Retrieval is the read path of RAG: rewrite, embed the question with the same model M, hybrid find, filter, rerank, pack, then generate or abstain. The embedding model is the geometry of find. The chat model only sees the pack."
+image: ./rag-retrieval-pipeline.png
+tags:
+  - ai-intelligence
+  - exp
+  - rag
+  - llm
+  - hallucinations
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-06
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Query, embed with model M, cosine find, ACL filter, rank, pack, then LLM, labeled same model as ingest](./rag-retrieval-pipeline.png)
+
+# RAG Retrieval Pipeline: The Find Score Is Not the Answer
+
+The question comes in. Something has to become a **context pack** before the generator is allowed to speak. That something is the retrieval pipeline: rewrite, embed, find, filter, rank, pack. Cosine is one score on that path. It is not the answer.
+
+This is an **explainer** of the read path. It is the other clock from the ingest write path (companion explainer, coming soon). [RAG Is Not a Database](/insights/rag-is-not-a-database) is why this path is not a SELECT. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) is who may run it.
+
+<!-- truncate -->
+
+## The read path
+
+```mermaid
+flowchart LR
+  Q["Question"] --> Rw["Rewrite"]
+  Rw --> Emb["Embed with M"]
+  Emb --> Find["Hybrid find"]
+  Find --> Fil["ACL + metadata"]
+  Fil --> Rank["Rerank"]
+  Rank --> Pack["Context pack"]
+  Pack --> Dec{"Evidence enough?"}
+  Dec -->|yes| LLM["Generate + cite"]
+  Dec -->|no| Abs["Abstain"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Rw,Emb,Find,Rank,LLM process
+  class Fil,Dec gate
+  class Pack shared
+  class Abs action
+```
+<br/>
+
+Ingest already stored chunk `policy-12::c3`: the invoice SLA, a dense vector, sparse tokens including `INV-4821`, and `tenant=acme`. This page is what happens when someone asks a question. [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) still sits around the retrieve *action*.
+
+## Copy the ingest key
+
+Two models touch RAG. Only one of them searches.
+
+| Model | Job | If you swap it |
+| --- | --- | --- |
+| **Embedding model `M`** | Turn the question into **one** vector on the **same map as ingest** | Neighbours are from a different city |
+| **Chat model** | Write from the pack | Tone changes. The five chunks do not |
+
+There is **one** key `K`, not an ingest key and a different search key. Ingest **freezes** it. Search **copies** it. Same string:
+
+`e5-base-v2 | dim=768 | pool=mean | l2=true | metric=cosine | prefix=e5-query-passage`
+
+##### One key, two clocks
+
+**Ingest's job.** Pin `K` in config. Embed every chunk with it. Stamp `model_key` on the row next to the vector. For `policy-12::c3`: send `passage: Invoice INV-4821 is overdue...`, mean pool, L2-normalize, store under cosine.
+
+**Search's job.** Load that same `K` (config or the row). Embed the rewritten question with it. Same `M`, dim, pool, L2, metric. For this question: send `query: How long to pay invoice INV-4821?`. If serving `M` does not match stored `K`, **refuse**. Do not silently search.
+
+| Ingest wrote | Query must do |
+| --- | --- |
+| `passage: Invoice INV-4821 is overdue...` | `query: How long do I have to pay?` |
+| Mean pool, then L2-normalize | Mean pool, then L2-normalize |
+| HNSW scored with cosine | Search with cosine, not L2 distance |
+
+**The only allowed difference** is the E5 prefix, and it still lives **inside** `K` (`prefix=e5-query-passage`): chunks get `passage:`, questions get `query:`. That is not a second key. Dropping the prefix, or using `passage:` on the question, is a mismatch.
+
+**Not this key:** `tenant=acme` and `acl=finance.read` are **filter** fields. Also written at ingest, also required at search, but they do not move the vector. Wrong embed key → wrong neighbours. Missing filter field → cannot ACL.
+
+Do not skip normalize on one side only. Do not "upgrade" to a bigger embedder at query. The chat LLM is irrelevant here. Swapping GPT for Claude does not move a stored vector.
+
+<Details summary="Query embed must match ingest">
+
+```text
+ingest:  embed(passage: + chunk)  -> mean pool -> L2-normalize -> index
+query:   embed(query:   + question) -> mean pool -> L2-normalize -> same metric
+```
+
+If any row differs, you are not searching the corpus you indexed.
+
+</Details>
+
+:::tip[TAKEAWAY]
+**The embedding model is the map of find.** The chat model never sees the index. It sees the pack. Same `M` on both clocks, or neighbours are noise.
+:::
+
+## 1. Query rewrite
+
+Rewrite runs **before** embed. It turns the user's words into a **search string** (or a few). The embedding model still uses the **same ingest key**. Rewrite does not pick a new `M`.
+
+The raw utterance is often a bad search string: pronouns, missing IDs, two questions glued together. Optional. Skip it when the question is already a clean search ("How long do refunds take?").
+
+**Who does it:** the **retrieve orchestrator**, before `embed()`. A rule if it can, a small rewrite model if it must. **Not** embedder `M`. **Not** HNSW. **Not** the chat model that will write the answer.
+
+```mermaid
+flowchart LR
+  U["User: how long for that one?"] --> Rw["Orchestrator rewrite"]
+  Rw --> S["Search string: how long to pay INV-4821?"]
+  S --> Emb["Embed with same M"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class U actor
+  class Rw process
+  class S,Emb shared
+```
+<br/>
+
+##### How rewrite happens
+
+It is a function in the retrieve orchestrator. One call, **before** `embed()`.
+
+**1. Gather inputs** (nothing is searched yet):
+
+| Input | Example |
+| --- | --- |
+| User message | `How long for that one?` |
+| Last few turns | Assistant: "Invoice INV-4821 is on your account." |
+| Structured context (if the UI has it) | `open_invoice_id = INV-4821` |
+
+**2. Run one rewrite job.** Pick the cheapest that works:
+
+| How | What runs | Output |
+| --- | --- | --- |
+| **Rule** | If the message has `that` / `it` / `this one` and session has `open_invoice_id`, splice the id in | Fast, no LLM |
+| **Small LLM** | Prompt: "Rewrite as a standalone search query. Keep IDs and SKUs. Do not answer." History + message in, one string out | Handles messy chat |
+| **Split** | Detect `and` / two asks → two search strings, two finds, fuse later | "where" + "how long" |
+
+**3. Hand the string(s) to find.** Embed with the ingest key (`query:` prefix, same `M`, mean, L2). Also send tokens to BM25. The **original** user sentence is what the generator still answers, using the pack. Rewrite is only for search.
+
+<Details summary="Rule vs LLM, same result">
+
+Rule (no model):
+
+```text
+if has_pronoun(user) and session.open_invoice_id:
+    search = user.replace("that one", session.open_invoice_id)
+# "How long for INV-4821?"
+```
+
+LLM rewrite (still not the chat answer):
+
+```text
+System: Rewrite the user message as a standalone search query.
+Keep invoice IDs, SKUs, and error codes. Do not answer the question.
+History: Invoice INV-4821 is on your account.
+User: How long for that one?
+→ How long to pay invoice INV-4821?
+```
+
+Then: `embed("query: How long to pay invoice INV-4821?")` with the frozen ingest key.
+
+</Details>
+
+##### Example: what retrieve actually embeds
+
+Chat history already mentioned invoice `INV-4821`. User types: **"How long for that one?"**
+
+| Step | String |
+| --- | --- |
+| What the user said | `How long for that one?` |
+| After rewrite | `How long to pay invoice INV-4821?` |
+| What you send to embedder `M` | `query: How long to pay invoice INV-4821?` |
+| Sparse search string | `INV-4821 pay` (keep the ID; do not drop it in the paraphrase) |
+
+**Who did this rewrite?** On this utterance, pick the cheapest:
+
+**Rule (usual here).** Session already has `open_invoice_id = INV-4821`. A few lines of code splice the id into "that one". No model. This is what should run.
+
+**Small rewrite LLM (fallback).** No structured id, only chat history. A tiny model, **not** the answer generator: "Rewrite as a standalone search query. Keep IDs. Do not answer." History + message in, one string out.
+
+**Not these.** Embedder `M` only sees the string **after** rewrite. HNSW never sees "that one". The chat model that later writes "Pay within 5 business days" is step 6, on the pack.
+
+If you embed "that one" as-is, dense search has no idea which invoice. Sparse cannot hit `INV-4821` because those characters were never in the query.
+
+| Move | What it does | This corpus |
+| --- | --- | --- |
+| **Clarify** | Put the missing noun back from history or the ticket | "that one" → `INV-4821` |
+| **Split** | Two finds, fuse the shortlists | "Where is INV-4821 **and** how long to pay?" → one sparse find, one dense find |
+| **Route** | [Intent router](/insights/what-is-intent-router) picks corpus, or skips retrieve | Billing index, not HR |
+| **HyDE** (optional, rare) | Write a fake answer, embed **that** instead of the question | Only when the question is a blur and you accept an extra generate |
+
+Rewrite **cannot**:
+
+- Invent a token ingest never stored. If there is no sparse posting for `INV-4821`, a prettier sentence still misses.
+- Change pooling, L2-normalize, or `M`. Those stay the ingest key.
+- Replace hybrid. A paraphrase of "pay" still needs BM25 for the ID.
+
+:::tip[TAKEAWAY]
+**Rewrite is optional pre-find.** It turns a vague utterance into a search string. Embed still uses the same `M`. It does not replace sparse terms or the embedder contract.
+:::
+
+## 2. Hybrid find
+
+Ask **both** indexes ingest wrote. Merge. This is a **shortlist** (often 20-100), not the five chunks the model will see.
+
+| Path | What you ask | Hits on this corpus |
+| --- | --- | --- |
+| **Dense** | Neighbours of the query vector in HNSW | "How long do I have to pay?" → the SLA paragraph |
+| **Sparse** | BM25 on tokens | "Where is INV-4821?" → the same paragraph, by ID |
+| **Fuse** | Keep unique `chunk_id`s, take top 20-100 | Both questions land `policy-12::c3` |
+
+```mermaid
+flowchart LR
+  Q["Question"] --> D["Dense: HNSW"]
+  Q --> S["Sparse: BM25"]
+  D --> F["Fuse shortlist"]
+  S --> F
+  F --> K["Top 20-100 ids"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class D,S process
+  class F shared
+  class K action
+```
+<br/>
+
+If you take `k=5` from cosine only, you asked the embedder to be the ranker, and you dropped the invoice ID.
+
+:::tip[TAKEAWAY]
+**Find is hybrid candidate generate.** Dense for meaning. Sparse for IDs. Fuse, then spend rank on a shortlist.
+:::
+
+## 3. Filter before the model
+
+Drop hits the caller must not see **before** rerank. Cosine does not know tenants.
+
+The row ingest wrote: `tenant=acme`, `acl=finance.read`. Caller is `acme` / `finance.read`. `policy-12::c3` stays. An HR neighbour, if the index could see it, is dropped here. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+
+If ingest never stored `tenant`, you cannot filter it now.
+
+:::tip[TAKEAWAY]
+**ACL and metadata run before pack.** Cosine will happily return a neighbour the caller is not entitled to, if the index can see it.
+:::
+
+## 4. Rerank
+
+Find was cheap and approximate: it scored the query **apart from** each chunk (dual encoder + BM25). Rerank runs **after filter**, on the shortlist only. It reads the **question and one chunk together** and scores that pair. Better order. Too slow for the whole corpus.
+
+```mermaid
+flowchart LR
+  Short["Filtered shortlist<br/>20-50 chunks"] --> Who["Rerank job"]
+  Q["Question"] --> Who
+  Who --> Ord["Ordered 5-10 for pack"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Who process
+  class Short shared
+  class Ord action
+```
+<br/>
+
+##### Who does it
+
+The **retrieve orchestrator** calls a rerank job. Not HNSW. Not embedder `M`. Not the chat model that will write the answer (unless you deliberately pick LLM-as-judge). Pick one:
+
+**Cross-encoder (usual).** A **second** model: Cohere Rerank, `bge-reranker`, MS MARCO MiniLM. Each call is `(question, chunk text)` → one score. Sort the shortlist. Default. Cheap enough for 20-50 pairs, too slow for a million.
+
+**LLM-as-judge.** A small chat model, **not** the answer generator if you can avoid it. Prompt: "Score 0-1: does this paragraph answer the question?" Use on a tiny shortlist (5-10) when extra latency is OK.
+
+**Skip.** Nobody. Pack from hybrid order. Use when the shortlist is already tiny and eval says precision is fine.
+
+**Not rerank.** Fuse, HNSW, or the cosine dropdown. Changing `metric: l2`, or RRF at hybrid, is still **find**. Do not pretend this is rerank.
+
+The cross-encoder was trained to read the pair. Embedder `M` was trained to embed them **separately** so you could pre-compute chunk vectors. Different jobs.
+
+##### Example: same invoice shortlist
+
+Question after rewrite: `How long to pay invoice INV-4821?`
+
+Filter left 30 chunks. Hybrid order (toy):
+
+1. Vendor onboarding boilerplate. Dense: "pay" / "days" nearby.
+2. `policy-12::c3` (the SLA). Sparse: `INV-4821`.
+3. Unrelated finance FAQ. Dense neighbour.
+
+Cross-encoder scores `(question, chunk text)`:
+
+1. `policy-12::c3` → **0.92**. The pair actually answers "how long". Now rank 1.
+2. Vendor boilerplate → 0.31.
+3. Finance FAQ → 0.18.
+
+Find got the SLA **into** the list. Rerank put it **first**. Pack still has to **fit** it. That is the next step, not a promise to paste all ten.
+
+:::tip[TAKEAWAY]
+**Rerank is a second model on a shortlist.** Cross-encoder is the default. The embedder and HNSW already did find. Changing the ANN metric is not rerank.
+:::
+
+## 5. Pack
+
+The pack is the only text the generator is allowed to treat as evidence. You design it. You do not paste top-k. Rerank **orders**. Pack **cuts**.
+
+| Pack rule | On this example |
+| --- | --- |
+| **Token budget** | A few hundred tokens, not 40 chunks |
+| **Parent expand** | You found child `policy-12::c3`. Pack the Refunds **section**, not the sentence alone |
+| **Dedupe** | One copy of the SLA, not five paraphrases |
+| **Source ids** | `policy-12` v4, URI, `chunk_id`. Citations and replay. [RAG Is Not a Database](/insights/rag-is-not-a-database) |
+| **Conflicts visible** | If a second policy disagrees, both sit in the pack, labeled |
+
+##### What if rerank returns more than the budget
+
+It will. Rerank does not know your token budget. Cross-encoder `top_n=10` means ten **scored ids**, not ten passages that fit. Parent expand makes this worse: one child chunk becomes a whole section.
+
+**Who cuts:** the **packer** in the retrieve orchestrator. Not the reranker. Not the chat model.
+
+Walk the reranked list **in order**. For each id: parent-expand, dedupe, measure tokens. If it fits, add it with source ids. If it does not, **skip that chunk**. Do not slice a policy mid-sentence to fill 70 leftover tokens. Stop when the budget is full. Log what dropped and why (`dropped_for_budget`).
+
+```mermaid
+flowchart TB
+  Ranked["Reranked 10 ids"] --> Packer["Packer · budget 400"]
+  Packer --> In["In the pack"]
+  Packer --> Drop["Dropped for budget"]
+
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Packer process
+  class Ranked shared
+  class In,Drop action
+```
+<br/>
+
+Toy walk, same invoice, budget **400** tokens:
+
+1. `policy-12::c3` expands to Refunds section → 180 tokens. **In** (180).
+2. A second finance note, also on-topic → 150 tokens. **In** (330).
+3. Vendor boilerplate → 280 tokens. 330+280 = 610. **Drop**. Do not keep the first 70 tokens of it.
+4. Ranks 4 to 10. Never packed. Still in the log.
+
+Do **not** raise rerank `k` to "get more evidence into the answer." That only gives pack more to refuse. Do **not** dump the overflow into a "see also" blob for the model. If a dissenting policy would have been rank 3 and you dropped it, that is a pack bug: reserve a slot for a labeled conflict, or abstain.
+
+##### Ways to show more than the budget
+
+Cutting is still the default. These are the deliberate ways to put more evidence in front of the generator. Each one is its own design, and each one is logged. None of them pastes rank 3 into this pack.
+
+| Strategy | What it does |
+| --- | --- |
+| **Raise the budget** | Use a longer-context model and set a larger pack limit on purpose. Still one call. Latency and cost go up with it. |
+| **Pack the span** | Pack the answering sentence and the source id, not the whole parent section. More chunks fit. Surrounding clauses stay out. |
+| **Compress** | Shrink each parent (extract or compress) so more sources share the same 400 tokens. More coverage, less verbatim text. |
+| **Map-reduce** | Side calls summarize the dropped chunks under their own budgets. The answer call sees those summaries, not the raw overflow. |
+| **Fetch on demand** | Pack snippets and ids. A tool pulls one full section only if the generator asks. That pull is a second retrieve. |
+| **Split the question** | "Where is it" and "how long to pay" each get a pack and a generate. Two budgets, then fuse the answers. |
+
+On the toy walk, the 280-token vendor note still does not sneak into the 400. Raise the budget, compress it, summarize it beside the call, or leave it for a fetch.
+
+Log the pack. If you cannot replay what the model saw, you cannot defend the answer.
+
+:::tip[TAKEAWAY]
+**Pack is a designed object:** budget, attribution, versions. Rerank can return ten. Stuffing the overflow into this call is still wrong. More evidence means one of the designs above, and you log what the generator saw.
+:::
+
+## 6. Generate or abstain
+
+The LLM writes from the pack. It does not search the index. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood).
+
+If the pack is thin, contradictory, or below a score floor, **abstain**. Always-returning-k=5 with no threshold is how wrong retrieval ships while empty-result alerts stay green.
+
+That fluent wrong cite is [hallucination as system design](/insights/hallucinations-is-a-system-design-problem-not-model-problem), not a weak chat model.
+
+:::tip[TAKEAWAY]
+**No pack, no answer.** Citation and abstention are system outcomes. The generator will talk either way.
+:::
+
+## Worked example: one question through retrieve
+
+Same chunk ingest stored. Caller is Acme finance.
+
+**Question:** "Where is INV-4821 and how long do I have to pay?"
+
+1. **Rewrite.** Split, or add the invoice noun if it was "that one." Keep `INV-4821` in the search string.
+2. **Embed.** `query: Where is INV-4821 and how long do I have to pay?` Same `M`, mean pool, L2-normalize, cosine.
+3. **Hybrid find.** Dense returns the SLA paraphrase. Sparse returns `INV-4821`. Fuse → `policy-12::c3` is in the shortlist.
+4. **Filter.** `tenant=acme`, `finance.read`. Row stays. HR chunks, if any, drop.
+5. **Rerank.** Cross-encoder puts this paragraph at rank one of the shortlist.
+6. **Pack.** Expand to parent `policy-12::refunds`. Fit it in the token budget. Drop the boilerplate that rerank left at rank 3. Cite `policy-12` v4. Log the pack and the drops.
+7. **Generate.** "Invoice INV-4821 is overdue. Pay within 5 business days." Cite the policy. If the shortlist had been empty, abstain.
+
+<Details summary="What retrieve used (must match ingest)">
+
+```text
+question:     Where is INV-4821 and how long do I have to pay?
+embed:        query: + question, e5-base-v2, mean, l2, cosine
+dense:        HNSW neighbours
+sparse:       BM25 hit on INV-4821
+filter:       tenant=acme, acl=finance.read
+pack:         parent policy-12::refunds, source policy-12 v4, budget 400
+dropped:      vendor boilerplate (rank 3, over budget)
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**One question, same key, two finds, filter, then a pack.** That is a complete retrieve. The chat model only sees step 6's pack.
+:::
+
+## What to measure on this path
+
+Chat thumbs-ups do not tell you which stage failed.
+
+| Signal | Stage it diagnoses |
+| --- | --- |
+| Recall@k on paraphrases ("how long to pay") | Embedder + dense |
+| Exact-id questions (`INV-4821`) | Sparse / hybrid |
+| Scope leak (HR chunk to a finance user) | Filter / ACL |
+| Precision after rerank | Cross-encoder |
+| Duplicate paragraphs in the pack | Packer |
+| Reranked id missing from the pack | Pack budget |
+| Cite matches the pack | Generate |
+| Abstain when the shortlist is empty | Decision gate |
+
+If you only alert on empty result sets, you will ship a path that always returns five chunks and routinely returns the wrong five.
+
+## Final takeaway
+
+Retrieval is a short assembly line that produces a pack. Copy the ingest key. Hybrid recovers the tokens cosine misses. Filters enforce identity. Rerank spends quality on a shortlist. The chat model writes last, on evidence you chose to show it.
+
+Swap the LLM to fix a bad pack and you will get a more fluent wrong answer. Fix find, filter, and pack first.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [What Is an Intent Router](/insights/what-is-intent-router) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime)
+:::

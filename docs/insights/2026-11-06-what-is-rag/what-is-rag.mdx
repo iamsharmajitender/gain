@@ -1,0 +1,339 @@
+---
+slug: what-is-rag
+title: "What Is RAG: Find Evidence at Ask Time, Then Generate"
+description: "RAG is retrieval-augmented generation: find chunks from your corpus at query time, pack them as evidence, then let the LLM write. It is not a database, not a file chat, and not fine-tuning."
+image: ./what-is-rag.png
+tags:
+  - ai-intelligence
+  - exp
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-06
+---
+
+<br/>
+![Documents embed into an index on an ingest clock, a user query hits RAG on a retrieve clock, then a context pack flows into an LLM](./what-is-rag.png)
+
+# What Is RAG: Find Evidence at Ask Time, Then Generate
+
+The chat model was not trained on your policies, your tickets, or last Tuesday's rate card. If you need an answer that cites *your* corpus, you have two honest options: put those facts in the weights (fine-tune, and re-train when they move) or fetch them at ask time and put them in the prompt.
+
+**RAG** is the second option. Retrieve, pack, generate. The model writes. The system finds.
+
+This is a **concept primer**: what RAG is, what it is for, and the two clocks it runs on. Query-time governance is already [RAG Is Not a Database](/insights/rag-is-not-a-database). Permission on the find is [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). Ingest, retrieve internals, and types of RAG are companion explainers (coming soon).
+
+:::tip[THE CLAIM]
+**RAG is retrieval-augmented generation: find evidence from a corpus at query time, pack a bounded context, then generate.** Find uses an embedding model. Generate uses a chat model. Those are different models. The index stores candidates, not truth. Neighbours are not permission.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **RAG is a query-time evidence path**, not a storage product and not "chat with PDFs."
+- **Two models.** An embedding model places text on a map so you can search. A generator writes the reply. Swap the chat model and you do not fix a bad find.
+- **Two clocks.** Ingest runs offline (parse, chunk, embed, index). Retrieve runs per question (embed the query, search, filter, rank, pack).
+- **Use it when the answer must come from your corpus** and that corpus changes faster than you will re-train.
+- **Do not use it** to teach a skill the weights must own, or to stuff a static handbook that already fits the window.
+- **A neighbour is a candidate.** [Hallucinations](/insights/hallucinations-is-a-system-design-problem-not-model-problem) start when you generate on the wrong pack, or on no pack, and still answer.
+
+## What RAG actually is
+
+Three words, one pipeline.
+
+| Word | Meaning in production |
+| --- | --- |
+| **Retrieval** | Find candidate chunks for this principal, on this question, from corpora in scope |
+| **Augmented** | The generator sees a **context pack**, not the whole index and not a hope |
+| **Generation** | The LLM writes a reply grounded on that pack, or the system abstains |
+
+The naive loop is one retrieve and one generate: embed the question, take top-k, concatenate, call the LLM. Demos stop there. Production adds identity, hybrid search, rerank, token budget, citations, and an abstain path. That is still RAG. It is just RAG that survives audit.
+
+```mermaid
+flowchart LR
+  Docs["Your docs"] --> Ingest["Ingest clock"]
+  Ingest --> Idx["Index"]
+  Q["Question"] --> Find["Retrieve clock"]
+  Idx --> Find
+  Find --> Pack["Context pack"]
+  Pack --> LLM["Generate"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Docs,Q actor
+  class Ingest,Find,LLM process
+  class Idx shared
+  class Pack action
+```
+<br/>
+
+**Find is not generate.** An embedding model maps a chunk (and later the question) to one vector so you can compare. A companion primer on that encoder is coming soon. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is the generator: next-token write, not nearest-neighbour search. If you are sampling tokens, you are not retrieving. If you are scoring vectors, you are not generating.
+
+## What it is for
+
+Use RAG when the job is **answer from this corpus, now, with attribution**.
+
+| Job | Why RAG fits | Watch-out |
+| --- | --- | --- |
+| **Policy / procedure Q&A** | Text changes; weights should not | Version the chunk. Old policy at rank-1 is a silent incident |
+| **Support and runbooks** | Paraphrase match plus exact error codes | Hybrid: cosine misses `ERR-4821` |
+| **Contract and research lookup** | Large corpus, question is a needle | Chunk boundaries and rerank matter more than the vector DB brand |
+| **Grounded assistants on internal knowledge** | Model must not invent citations | Pack with source ids. Abstain when evidence is thin |
+| **Agent tools that search** | Retrieve is one governed action in a loop | [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). The LLM proposes. Policy decides |
+
+It is a **context construction path**. [G.A.I.N RAG](/frameworks/gain-rag) is the production shape of that path: policy before search, validation before the user sees the answer.
+
+## What it is not
+
+| People say | What they actually built | Use instead, or as well |
+| --- | --- | --- |
+| "We put the PDFs in the chatbot" | Unscoped similarity search | RAG with identity, pack, abstain |
+| "RAG is the vector database" | A candidate store | [RAG Is Not a Database](/insights/rag-is-not-a-database) |
+| "We fine-tuned on the handbook" | Weights that go stale when the handbook moves | RAG for facts that change; fine-tune for style or a skill |
+| "The 200k window is our RAG" | Prompt stuffing | Long context for a stable, small set. RAG for a living corpus |
+| "Memory" | Session prefs and summaries | A memory service. Not this index |
+| "An agent" | A loop that may *call* retrieve | Routing plus a governed retrieve tool. [What Is an Intent Router](/insights/what-is-intent-router) picks the path |
+
+Fine-tune when the model must **behave** differently (format, tool use, domain language). RAG when it must **know a fact from your store today**. Many production stacks do both. They are not substitutes.
+
+## Two clocks
+
+Same embedding model on both paths. Different owners, different SLAs.
+
+| Clock | When it runs | What it does | If it is wrong |
+| --- | --- | --- | --- |
+| **Ingest** (offline) | On source change, on a schedule, on model swap | Parse, clean, chunk, attach metadata and ACL, embed with model `M`, write dense and sparse indexes | Retrieve can only find what you stored, under the keys you stored |
+| **Retrieve** (online) | Every question | Rewrite if needed, embed the question with the same `M`, hybrid search, filter, rerank, pack, generate or abstain | A fluent answer on the wrong five chunks |
+
+The ingest-pipeline and retrieval-pipeline explainers (coming soon) unpack those clocks. This page only needs the split: **you cannot retrieve a chunk you never ingested, and you cannot generate grounded text from a pack you never built.**
+
+The model id, dimension, pooling, normalize recipe, and similarity metric are **one key**. Change any of them and every stored vector is in the wrong coordinate system. A cosine-vs-IP-vs-L2 decision guide is coming soon.
+
+## Types at a glance
+
+The retrieve *shape* is a later choice. Do not pick a vendor until you know which shape you are buying. Every shape below still runs on the same two clocks and the same embedding model. A fancier shape searches a wrong map more elaborately. It does not fix the map.
+
+```mermaid
+flowchart TB
+  N["Naive: dense top-k"] --> H["Hybrid: dense + sparse"]
+  H --> A["Advanced: rewrite, parent-child, rerank"]
+  A --> G["Graph: entities and edges"]
+  A --> Ag["Agentic: retrieve in a loop"]
+  A --> C["Corrective: grade, retry, abstain"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class N actor
+  class H,A process
+  class Ag,G shared
+  class C gate
+```
+<br/>
+
+They stack. Advanced is hybrid plus extra stages. Agentic, graph, and corrective still search underneath. A loop, a join, or a refusal is not a new similarity score. Graph keeps cosine, inner product, or L2 on the chunk index. The relationship is the edge.
+
+| Shape | One line | Start here when |
+| --- | --- | --- |
+| **Naive** | Top-k vectors into the prompt | You are proving the corpus answers the question at all |
+| **Hybrid** | Dense plus BM25, then filter | Real questions mix paraphrase and exact tokens |
+| **Advanced** | Rewrite, HyDE, parent-child, rerank | Naive/hybrid recall is fine and precision is not |
+| **Agentic** | Retrieve as a tool inside a loop | The question needs more than one search, or a tool besides search |
+| **Graph** | Walk entities and edges, then pack the chunks on those nodes | The answer is a relationship across documents |
+| **Corrective** | Grade the pack, search again or abstain | You will pay extra latency to refuse a bad pack |
+
+### Naive RAG
+
+**What it is.** One dense search, then one generate. Embed the question with the same model that embedded the chunks. Take the k nearest vectors. Paste those chunks into the prompt in rank order. Call the chat model.
+
+Nothing else runs. No second index, no rewrite, no rerank, no check that the neighbour actually answers the question, no check that this principal is allowed to see it.
+
+**What each step is doing.**
+
+1. **Ingest** stored one vector per chunk, in one coordinate system (model, dimension, pooling, normalize, metric). That is the whole offline clock in this shape.
+2. **Retrieve** turns the question into one vector and asks the store for neighbours. Cosine, inner product, or L2, whichever you pinned at ingest. The store returns candidates. It does not return truth.
+3. **Pack** concatenates the top k until the window fills. A weak fifth neighbour still enters the prompt if you always take k.
+4. **Generate** writes from that paste. If the paste is the wrong five chunks, the reply is fluent and ungrounded. That failure is already [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem).
+
+**Where it is honest.** Proving the corpus contains the answer at all. A spike, a prototype, a golden-set smoke test. If naive cannot surface the right chunk on a question you wrote yourself, hybrid and rerank will not save you. The chunk, the embedder, or the corpus is the problem. Keep naive as the eval baseline for that reason: if a later shape cannot beat it, stop climbing.
+
+**Where it fails in production.**
+
+| Miss | Why top-k cannot see it |
+| --- | --- |
+| **Exact tokens** | `ERR-4821`, a SKU, a policy id. Cosine treats them as just another bag of subwords. |
+| **Mixed-topic chunks** | The neighbour is "about" the question and still does not contain the sentence the user needs. |
+| **No identity** | Top-k from a shared index is a leak. "Please do not search HR" in the prompt is not a filter. |
+| **Always returning k** | A weak neighbour enters the pack, and the model writes as if it were evidence. |
+
+Do not ship naive as the enterprise default. [RAG Is Not a Database](/insights/rag-is-not-a-database) is the write-up of that failure: the index stored candidates, and the system treated neighbours as permission.
+
+### Hybrid RAG
+
+**What it is.** Two finds over the same chunks, then a fuse, then a filter. Dense search catches paraphrase ("contractor access after hours"). Sparse search, usually BM25 or a learned sparse model, catches the exact token (`POL-14`, `ERR-4821`). A fusion step merges the two ranked lists. Reciprocal rank fusion is the common one: a chunk that is high on either list stays high on the merged list, and a chunk that appears on both lists rises. Metadata filters (tenant, ACL, source, freshness) then drop anything this principal must not see. The filter is a query predicate, not a sentence in the prompt.
+
+**What you must have ingested.** A vector *and* the original terms, under the same chunk id. Hybrid at query time cannot invent a BM25 postings list. If ingest only wrote vectors, the sparse leg is empty and you are back to naive with extra latency.
+
+**Why it is the default.** Production questions mix both modes in one sentence: "what does policy POL-14 say about ERR-4821 for a contractor." Dense finds the policy topic. Sparse finds `POL-14` and `ERR-4821`. Either leg alone drops half the question. Support, runbooks, contracts, and procedure Q&A all look like this.
+
+**What it still does not do.** It does not rewrite a vague question. It does not expand a child hit into the parent section. It does not rerank the shortlist with a model that reads the question and the chunk together. Those are the next shape. Hybrid also does not decide permission by itself. The filter only works if ingest stored the ACL, the tenant, and the source on the chunk. A missing metadata field is a silent full-corpus search.
+
+This is the safest first production shape: **hybrid find, then filter, then pack**. Rerank (below) is the usual first addition once the golden set shows the right chunk in the top 20 and the wrong chunk at rank 1.
+
+### Advanced RAG
+
+**What it is.** Hybrid, plus one or more stages that fix the question, the chunk boundary, or the shortlist *before* generate. Add a stage because you measured a miss. Do not add the whole menu because a reference diagram had every box.
+
+| Stage | What it changes | What it does |
+| --- | --- | --- |
+| **Query rewrite** | The string you search with | Turn "that thing about leave for contractors" into the terms the handbook actually uses. A vague question embeds as a vague vector. |
+| **Multi-query** | How many searches | Fan one question into several phrasings, run hybrid on each, union the hits. Useful when users ask the same fact five different ways. |
+| **HyDE** | What you embed | Ask the model for a hypothetical passage that would answer the question, embed *that* passage, and search with it. A fake answer often sits closer to stored chunks than the raw question does. The hypothesis is a search key. It is not the reply you show the user. |
+| **Parent-child** | What you search vs what you pack | Index small children so the vector is about one fact. Return the parent section so the generator sees the heading, the exception, and a citable span. |
+| **Window expand** | The neighbours of a hit | A matching sentence is unreadable alone. Pull the surrounding window before packing. |
+| **Cross-encoder rerank** | Order of a shortlist of 20-50 | The first-stage retriever is fast and coarse. A cross-encoder reads question and chunk together and reorders. This is usually the highest-leverage precision step once recall is acceptable. |
+| **Compression** | The token budget | Drop sentences that do not support the question. Keep the source id so the cite survives the cut. |
+
+**When it is the right next step.** Hybrid recall is acceptable: the right chunk is somewhere in the top 20, and users still see the near-miss paragraph. Or child chunks are accurate and unreadable on their own. Or questions arrive as "that leave thing" rather than the heading in the handbook.
+
+**When it is the wrong next step.** The embedding model, the ACL, or the hybrid index is not pinned yet. Rewrite and HyDE will search the wrong map more eloquently. Rerank cannot promote a chunk that never entered the shortlist. Compression cannot recover a fact you already dropped. Fix the map, then add stages.
+
+### Agentic RAG
+
+**What it is.** Retrieve is a **tool** inside a plan, act, observe loop, not a single hop before generate. The model, or a planner in front of it, may search, read what came back, decide the evidence is incomplete, and search again with a new query. It may also call a tool that is not search: a ticket API, a calculator, an identity lookup.
+
+**What changes, and what does not.** Control flow changes. The find inside the tool should still be hybrid or advanced. Agentic is not a new similarity metric and not a reason to skip the index. One loop step that calls naive top-k is still naive, just called twice.
+
+**When the question needs a loop.**
+
+| Question shape | Why one search is not enough |
+| --- | --- |
+| **Multi-hop** | "Which runbook covers the error in last night's incident, and who owns that service?" The second search depends on what the first pack contained. |
+| **Compare** | "How does policy A differ from policy B on contractor access?" Each policy is its own find. Stuffing both hopes into one query usually retrieves whichever embedding wins. |
+| **Retrieve plus another tool** | The answer needs a document *and* a live system (ticket state, entitlement, a calculation). Search alone cannot see the live system. |
+
+**What you pay.** Latency, extra model calls, and a larger blast radius. Each search is still a governed action. [What Is an Intent Router](/insights/what-is-intent-router) should decide whether this question is allowed to enter a retrieve loop at all. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) still applies to every search inside it. [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) still gates every tool call. A loop that can search HR because the model asked is not a smarter RAG. It is an unscoped agent.
+
+**When not to.** Single-shot FAQ and procedure lookup. If one hybrid search answers the question, a loop only adds ways to wander, and a trace that is harder to explain to audit.
+
+### Graph RAG
+
+**What it is.** Ingest writes two indexes from the same documents. The vector index holds paragraphs. The graph holds entities and typed edges. Retrieve walks the graph to pick the entities, then packs the passages attached to those nodes. `chunk_id` and entity id are the join keys. A neighbourhood or a subgraph summary is the pack when the question is "how is A related to B."
+
+**What a chunk search misses.** "Which products depend on the service that owns runbook R, and which team is on call?" The facts exist, in three documents, and no single chunk contains the join. Dense and sparse search return three near paragraphs. The user needed the edge between them.
+
+**Where cosine, inner product, and L2 stay.** They stay the ruler on the chunk index. They also stay for the hop that turns a vague mention into a node id: "the payments service" embeds, hybrid find returns a chunk, and that chunk's entity id is where the walk starts. An exact alias (`runbook R` → `runbook-R`) skips that hop. Once the walk has a node, near means a hop, a typed edge, or a path.
+
+| | Vector find | Graph find |
+| --- | --- | --- |
+| **Question becomes** | One embedding, under the same model key as ingest | One or more entity ids |
+| **Match** | Cosine, inner product, or L2 | A typed edge: `OWNS`, `DEPENDS_ON`, `ON_CALL` |
+| **Result** | Top-k chunks in one coordinate system | A path, a k-hop neighbourhood, or a subgraph |
+| **What you rank with** | An angle, a dot product, or a distance | The edge is present, and it carries the `chunk_id`s that support it |
+
+A weight on an edge, when you store one, is how often the pair was seen, or how sure entity resolution was. You set that weight at ingest. The vector metric stays on the chunk index.
+
+**What each store holds.**
+
+| Store | What you write | What a question asks it |
+| --- | --- | --- |
+| **Vector index** | `chunk_id`, text, embedding under one model key, ACL, tenant, source, entity ids mentioned in the chunk | Which paragraphs are about this? |
+| **Graph** | Node: entity id, type, canonical name, aliases. Edge: type, from, to, supporting `chunk_id`s, `updated_at` | How is A related to B? |
+
+The model key lives on the vector row only: `e5-base-v2 | dim=768 | pool=mean | l2=true | metric=cosine`. Sparse terms sit on the same chunk text, so an id is still an exact hit. An edge has no metric.
+
+**Ingest.** One document change writes both stores. Three sources, three chunks, no shared paragraph:
+
+- Runbook R: "Runbook R is owned by the Payments service."
+- Catalog: "Checkout and Refunds depend on the Payments service."
+- Roster: "Payments on-call is Team Atlas."
+
+1. **Parse, chunk, stamp metadata.** Same as any other ingest. Each chunk gets `doc_id`, `chunk_id`, `version`, source, `updated_at`, tenant, and ACL. ACL is a field on the row.
+2. **Embed.** Each chunk goes through model `M` with the frozen key. Write the vector next to `chunk_id` and the text. Write the sparse postings on that same text.
+3. **Extract.** A separate pass reads the same chunks and proposes entities and typed edges. The vocabulary is fixed before this pass: `OWNS`, `DEPENDS_ON`, `ON_CALL`.
+4. **Resolve.** "Payments service", "payments-api", and "svc-pay" collapse to one node, `svc-payments`. Runbook R, Checkout, Refunds, and Team Atlas each get their own id. Three spellings of one service have to be one node, or the path breaks in the middle.
+5. **Attach evidence both ways.** Every edge stores the `chunk_id`s it came from. Every node stores the `chunk_id`s that mention it. Every vector row stores the entity ids it mentioned.
+6. **Refresh on the next edit.** A changed runbook rewrites the edges that runbook supported. A deleted document drops edges whose only evidence was its chunks. A stale edge is a wrong path with a confident shape. This is an ingest program of its own.
+
+After that pass the graph is:
+
+| From | Edge | To |
+| --- | --- | --- |
+| `runbook-R` | `OWNS` | `svc-payments` |
+| `checkout` | `DEPENDS_ON` | `svc-payments` |
+| `refunds` | `DEPENDS_ON` | `svc-payments` |
+| `svc-payments` | `ON_CALL` | `team-atlas` |
+
+Each arrow points back at a chunk in the vector index.
+
+**Query.** Same question: "Which products depend on the service that owns runbook R, and which team is on call?"
+
+1. **Link the anchor.** "Runbook R" becomes `runbook-R` by alias. "The overnight payments runbook" uses hybrid search, and the hit chunk's entity id is the start node. This is the step that still uses cosine, inner product, or L2.
+2. **Walk.** From `runbook-R`, follow `OWNS` to `svc-payments`. From `svc-payments`, follow `DEPENDS_ON` back to Checkout and Refunds, and follow `ON_CALL` to Team Atlas. The walk returns nodes and edges.
+3. **Collect evidence.** Read the `chunk_id`s on those nodes and edges. The runbook sentence, the catalog sentence, and the roster sentence were never neighbours in the vector index. They enter the pack because the path connected them.
+4. **Hybrid beside the walk, scoped.** "What does the Payments on-call policy say" still runs hybrid search with the same model key, filtered to the entity ids the walk returned. The graph chooses who is in scope. The vector index chooses which of their paragraphs to pack.
+5. **ACL.** Drop any chunk this principal cannot see. A path that lands on an HR-only chunk still loses that chunk at the filter.
+6. **Pack.** The path in order, then the passages, so the cite is a sentence and the join is visible.
+
+| Path | Passage |
+| --- | --- |
+| `runbook-R` `OWNS` `svc-payments` | Runbook R is owned by the Payments service. |
+| `checkout`, `refunds` `DEPENDS_ON` `svc-payments` | Checkout and Refunds depend on the Payments service. |
+| `svc-payments` `ON_CALL` `team-atlas` | Payments on-call is Team Atlas. |
+
+**Generate.** The model writes from that pack. The path is the join. The passages are what a citation can point at.
+
+**When the paragraph is the answer.** Handbook Q&A, "what does section 4 say," a single policy lookup: stay on the chunk index. A graph is a second system to resolve, version, and explain. Add one when the question is a relationship across documents.
+
+### Corrective and self-RAG
+
+**What it is.** A grader after find, or after a draft answer, with three legal outcomes: the pack is enough, search again with a new query, or abstain. The earlier shapes can all return a fluent neighbour that does not answer the question. Without this step, generate runs anyway.
+
+Two common ways to build the grader:
+
+| Variant | Who grades | What it decides |
+| --- | --- | --- |
+| **Corrective (CRAG)** | An external evaluator on the retrieved documents | Each chunk is relevant, irrelevant, or ambiguous. Irrelevant chunks are dropped or the query is rewritten. Some designs fall back to a second corpus when the internal pack fails. |
+| **Self-RAG** | The generator itself, prompted or trained to emit critique tokens | Whether to retrieve at all, whether a chunk is relevant, whether the draft is supported by the pack, whether the reply is useful. The same model writes and critiques. |
+
+**What you must have before you add it.**
+
+- An **abstain path** the product will actually show. A grader that can only say "looks good" or "search again" never refuses.
+- An **eval on the grader**. Precision of the grade, not a vibe. A second model that always approves the pack is theatre, and it adds a model call on the critical path to do it.
+- A **latency budget**. Corrective is how you spend time to avoid a wrong cite. If the product cannot wait, do not pretend the grade ran.
+
+**When it is worth it.** The cost of a wrong citation is higher than the cost of a slower answer or a refusal. Regulated policy answers, clinical or legal lookup, anything where a fluent invention is the incident. [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) is what you are refusing.
+
+**When it is not.** You have no abstain UX, no grader eval, or the find underneath is still naive. Grading garbage and searching again in the same bad index does not become a type. It becomes a loop around the original miss.
+
+A decision guide on how to choose among these shapes is coming soon. Default for enterprise text: **hybrid find, rerank, pack, govern**. Add a loop, a graph, or a grader only when the question needs that extra machinery.
+
+## When to use it, and when not to
+
+| Use RAG | Do not force RAG |
+| --- | --- |
+| Facts live in documents you own and they move | The model must acquire a skill (coding style, tool calling) |
+| You need citations on this answer | The whole source is already in the prompt, stably |
+| Many tenants, many corpora, one assistant | One shared index with "please do not search HR" in the prompt |
+| Eval can be recall, packing, groundedness | You are measuring only chat thumbs-ups |
+
+If the failure you fear is **fluent invention**, RAG is the find-and-pack layer. It does not replace validation. [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) still sits after the pack.
+
+## Key takeaways
+
+- **Treat RAG as find, pack, generate.** The vector store is a candidate index on that path, not the architecture.
+- **Keep the embedder and the generator separate in your head.** Retrieval quality is mostly the embedder, the chunks, and the pack. The chat model writes last.
+- **Design both clocks.** Ingest without ACL and freshness makes retrieve a leak or a stale answer. Retrieve without ingest lineage makes every miss undiagnosable.
+- **Start hybrid.** Exact tokens and paraphrases both show up in production questions.
+- **Do not skip the published query-time pieces.** [RAG Is Not a Database](/insights/rag-is-not-a-database) is the pack. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) is permission.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [What Is an Intent Router](/insights/what-is-intent-router) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime)
+:::

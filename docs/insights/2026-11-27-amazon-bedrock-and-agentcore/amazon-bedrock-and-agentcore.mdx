@@ -1,0 +1,394 @@
+---
+slug: amazon-bedrock-and-agentcore
+title: "Amazon Bedrock and AgentCore: What Each Does and When to Use It"
+description: "Amazon Bedrock is the managed model and GenAI layer. AgentCore is the managed agent runtime and operations layer. They combine, and neither requires the other."
+image: ./amazon-bedrock-and-agentcore.png
+tags:
+  - ai-intelligence
+  - arch
+  - agents
+  - llm
+  - policy
+  - rag
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-27
+---
+
+import Details from '@theme/Details';
+
+<br/>
+
+![Amazon Bedrock as the model and GenAI layer beside AgentCore as the agent runtime and operations layer](./amazon-bedrock-and-agentcore.png)
+
+# Amazon Bedrock and AgentCore: What Each Does and When to Use It
+
+Teams hear two AWS names and collapse them into one product. Amazon Bedrock is the managed place you call a foundation model, and the GenAI features around that call. Amazon Bedrock AgentCore is the managed place you run, connect, and govern an agent. A chat completion does not need AgentCore. An agent that uses tools does not need its model to live on Bedrock. Using both is a placement choice. It is not a dependency.
+
+This is a **decision guide**: what each service is for, how the pieces sit together, and when to use one, the other, or both. It builds on [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries), [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime), and [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+
+:::tip[THE CLAIM]
+**Bedrock is the model and GenAI capability layer. AgentCore is the agent execution and operations layer. Use Bedrock alone when the workload is a prompt, a grounded answer, or a managed Bedrock Agent. Use AgentCore when you need a managed place to run your own agent loop, tools, memory, and action policy. Combine them when Bedrock should supply the model, the knowledge base, or the guardrail, and AgentCore should supply the runtime and the controls around tool use.**
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **A prompt, a summary, or a classification** calls the Bedrock model API. A single completion has no agent session to host.
+- **A grounded FAQ** is Bedrock plus a Knowledge Base. Add AgentCore when the assistant must take actions, not only answer.
+- **An agent that calls several tools** wants AgentCore, or an equivalent runtime you operate yourself. The model can be Bedrock or another provider.
+- **Bedrock Agents, AgentCore Harness, and AgentCore Runtime are three different loop owners.** Same word, "agent", three places the loop can live.
+- **Guardrails, Policy, and IAM answer different questions.** Guardrails judge content. Policy judges whether an action may run. IAM judges AWS API access. Keep all three.
+- **Neither service requires the other.** Confirm the module exists in your Region before the diagram treats it as in scope.
+
+## How to read this guide
+
+| Section | Question it answers |
+| --- | --- |
+| **What Bedrock is** | What you get when you are calling models and GenAI features |
+| **What AgentCore is** | What you get when you are running agents |
+| **Side by side** | Which dimension belongs to which product |
+| **Three placements** | Bedrock only, AgentCore only, or both |
+| **One request** | How a banking policy agent uses both on a single question |
+| **Three loop owners** | Bedrock Agents, Harness, and Runtime |
+| **Three control layers** | Guardrails, Policy, and IAM |
+| **The choice** | Which shape fits the workload in front of you |
+
+---
+
+## What Amazon Bedrock is
+
+Amazon Bedrock is AWS's managed generative AI platform. You call foundation models through an API. AWS operates the model-serving fleet. You do not provision GPUs, load weights, or patch a CUDA stack to get an answer.
+
+That seat is the hyperscaler-managed rung on the [hosting ladder](/insights/model-hosting-options-regulated-industries). You pin inference to an AWS Region, under your account's IAM, on a shared-responsibility line: AWS and the model provider operate the weights. You operate what you send, what you keep, and what you allow the call to do.
+
+Bedrock is a **model platform with GenAI features**. It becomes an agent platform only in the specific feature called Bedrock Agents, and only inside that feature's configuration model. Everything else on Bedrock is a call, a retrieval, a filter, an evaluation, or a workflow of those calls.
+
+### The capabilities that matter in an architecture review
+
+| Capability | What it does | Where the boundary is |
+| --- | --- | --- |
+| **Model inference** | `InvokeModel` and the Converse API serve supported Amazon and third-party models. You send messages. You receive a completion. | The API does not host your agent process, your session store, or your tool gateway. |
+| **Knowledge Bases** | Managed retrieval-augmented generation. Ingest enterprise content, embed it, retrieve passages, and ground an answer in those passages. | A knowledge base is context for a question. It is not a system of record. See [RAG Is Not a Database](/insights/rag-is-not-a-database). |
+| **Guardrails** | Filters on model inputs and outputs: harmful content, denied topics, sensitive information, and prompt-attack detection, in the configuration you attach to the call. | A guardrail does not decide whether a refund API may be called. That is an action permission. |
+| **Evaluation** | Managed jobs that score model outputs against datasets and metrics Bedrock supports. | A model score is not an agent-trajectory score. Agent quality has its own service on the AgentCore side. |
+| **Customization** | Fine-tuning and related customization for models that support it, so a general model can lean toward your task or tone. | Customization is optional for most assistants, and it is unavailable for many models in the catalog. |
+| **Bedrock Agents** | A managed agent resource: instructions, a foundation model, action groups, and optional knowledge bases and guardrails. AWS runs that reasoning loop. | This is not AgentCore. You configure a Bedrock agent. You do not deploy a LangGraph or Strands project into it. |
+| **Flows** | Multi-step workflows that chain prompts, knowledge bases, and other Bedrock steps you laid out in advance. | A flow is a designed path. It is not a general runtime for arbitrary agent code. |
+
+You pick a model per call from the catalog AWS exposes in that Region. You can change models without moving the application onto a new GPU cluster. You still own the prompt, the retrieved context, the generation settings, and the decision to log or retain the exchange.
+
+### Knowledge Bases, in the shape architects review
+
+A Knowledge Base is Bedrock's managed RAG path. Content lands from a source you connect, commonly Amazon S3, plus other supported connectors. Bedrock chunks and embeds that content into a vector store. At question time your application, or a Bedrock Agent, retrieves passages and places them in the model context.
+
+Two boundaries stay yours.
+
+**What is allowed into the answer.** A knowledge base retrieves what you indexed and what the retrieve call is permitted to see. Access control on the source has to be applied at retrieval time. Otherwise the model is handed passages the user should not see. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) is that boundary: retrieve is a tool call with a subject, a purpose, and an allow or deny.
+
+**What the model is allowed to do with those passages.** Guardrails and your own checks sit on the generation step. Retrieval improves grounding. It does not grant permission to act on a downstream system.
+
+What Is RAG (coming soon) is the concept primer. This page only needs the Bedrock seat. Knowledge Bases ship with Bedrock. They do not require AgentCore. An application on Lambda, ECS, or EKS can call Retrieve, or RetrieveAndGenerate, and stop there.
+
+### Guardrails on a model call
+
+Attach a Guardrail to a model invocation, or to a Bedrock Agent, when the risk is the **text**. Typical filters, depending on what you configure:
+
+- Harmful content categories, such as hate, insults, sexual content, violence, and misconduct.
+- Denied topics you define, such as a bank refusing individualized investment advice.
+- Sensitive information, blocked or masked: names, emails, account numbers, credentials, and the entity types the guardrail supports.
+- Prompt-attack detection, for inputs that try to override the instruction.
+
+A guardrail that is not attached to the call does nothing for that call. Creating the resource in the account is not attachment.
+
+That sentence is the one teams miss once AgentCore is in the picture. The same Guardrail can be referenced from AgentCore Policy on supported Gateway paths, in Regions where that integration exists. The resource existing is not the same thing as every agent path enforcing it. The control-layer section below is the full split.
+
+---
+
+## What Amazon Bedrock AgentCore is
+
+Amazon Bedrock AgentCore is a modular platform for building, deploying, connecting, governing, and operating agents. AWS's own framing is the useful one: any framework, any foundation model, and services you can adopt independently. You do not take the whole catalog to get one benefit.
+
+AgentCore is where the **agent process** and the **operations around it** live. The model can be one Bedrock hosts (Nova, Claude, Llama, Mistral, and the rest of the catalog). It can also be a model outside Bedrock, including OpenAI, Gemini, or another OpenAI-compatible endpoint, on the paths that module documents. The platform claim is flexibility of framework and model. The enterprise claim is session isolation, a governed tool path, identity, and traces, without you operating that substrate yourself.
+
+### Harness and Runtime
+
+These two modules are the first split inside AgentCore. Learn them before the rest of the catalog.
+
+| Seat | You bring | AWS runs |
+| --- | --- | --- |
+| **Harness** | A model, a system prompt, and tools, invoked through one API | The agent loop: orchestration, tool execution, memory handling, and the reply. Each session runs in an isolated microVM, with filesystem and shell access. You can bring your own container when the default environment is not enough. |
+| **Runtime** | Your agent code, in a framework or in your own loop. Documented frameworks include Strands Agents, LangGraph, LlamaIndex, CrewAI, Google ADK, and the OpenAI Agents SDK. | A serverless host for that code. Session isolation, scaling, cold starts aimed at interactive agents, a longer run for asynchronous work, and support for multi-modal and multi-agent workloads. Protocols on the documented list include MCP and A2A. |
+
+Harness is the managed loop. Runtime is the managed host for a loop you wrote. Bedrock Agents, covered later, are a third seat, and they sit inside Bedrock rather than in AgentCore.
+
+A stage-by-stage picture of plan, act, and observe is What Is the Agentic Loop (coming soon). The framework choice you still make on Runtime is LangChain vs LangGraph (coming soon). AgentCore hosts that choice. It does not make it.
+
+### The rest of the modules
+
+Use this as a placement map. Each row is optional. "What AWS documents" is the current integration shape, not a promise that every pair is enabled in every Region.
+
+| Module | What it is for | What AWS documents | What you still decide |
+| --- | --- | --- | --- |
+| **Gateway** | The front door for side effects. Converts APIs, Lambda functions, and existing services into tools agents can call, including MCP tools, and connects to MCP servers you already run. | Your own OpenAPI and Lambda, existing MCP servers, and integrations such as Salesforce, Zoom, Jira, and Slack. | Which tools exist on this route. A gateway is the pipe. It is not the allow decision. [Is MCP Really Necessary for Business Agents](/insights/mcp-for-enterprise-business-agents) still applies: pin the tool list and the permission, then choose the protocol. |
+| **Memory** | Context the agent may see later. Short-term memory for the conversation. Long-term memory that can persist across sessions, be shared across agents, and learn from prior runs. | Works with frameworks including LangGraph, LangChain, Strands, and LlamaIndex. | What may be stored, for how long, and across which agents. Memory is not an audit log and not a policy store. |
+| **Identity** | Authentication and credential handling for the agent and for the tools it calls. Compatible with identity providers you already run, so you do not rebuild login. | Cognito, Okta, Microsoft Entra ID, Auth0, and other providers on the documented list. | Who is asking, and which software is acting. [Agent Identity](/insights/agent-identity) is that split. Identity is how AgentCore binds those principals to credentials. |
+| **Policy** | Deterministic allow or deny on tool calls that pass through Gateway. The interceptor sits on the tool call, before execution. | Author rules in natural language or in Dogwood, a policy language compatible with Cedar. Define which tools, which actions, and under which conditions. | The statements themselves. A model proposal is not permission. This is the same shape as [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime), supplied here as a managed enforcement point. |
+| **Observability** | A trace of each step: the path, intermediate outputs, latency, and failures. | OpenTelemetry-compatible telemetry, with views in Amazon CloudWatch. | Which signals you retain, for whom, and for how long. [AI Observability In Enterprise](/insights/ai-observability-in-enterprise) is that retention design. AgentCore is one capture path into it. |
+| **Evaluations** | A score for agent and tool behavior, before and after deployment, from real sessions rather than a demo transcript. | Sessions, traces, and spans from Strands or LangGraph agents instrumented with OpenTelemetry or OpenInference. Results show up in the observability view. | The cases and the bar. The service runs the job for supported frameworks. It does not invent the definition of a good outcome. |
+| **Browser** | A managed browser so an agent can open pages, fill forms, and extract information. | Cloud browser runtime. Clients include Playwright and BrowserUse. | Whether this agent may browse at all, and which sites. Treat browsing as a governed action with a site allow-list. |
+| **Code Interpreter** | A sandbox where the agent runs code to calculate or transform data, instead of guessing the result in prose. | Python, JavaScript, and TypeScript, in an isolated environment. | Whether this agent may execute code. The sandbox is the isolation boundary. Policy still decides if the tool is on the route. |
+| **Optimization** | A tuner. It reads traces, recommends changes to prompts and tool descriptions, and can validate them with controlled experiments. | Builds on Evaluations and Observability. Traffic splitting for A/B tests goes through Gateway. | Leave it off until you have traces and a definition of better. A tuner is not a control. |
+| **Registry** | A catalog of agents, MCP servers, tools, skills, and custom resources, with publish, review, approve, and search. | Resources may be on AWS, on premises, or in another cloud. Search is hybrid semantic and keyword. | What is allowed to be published, and who may approve it. The registry does not execute the tool. |
+| **Payments** | A way for an agent to pay an API or MCP server that charges per call, with a wallet and a spending limit. | x402 and the Machine Payments Protocol. Documented wallet providers include Coinbase CDP and Stripe (Privy). Ties to Gateway, Identity, and Observability. | Leave it off unless a tool actually bills the agent. A spending limit is part of the control design, not a default feature to enable. |
+
+Harness also integrates with Memory, Gateway, Browser, Code Interpreter, and Observability, and it can call Bedrock, OpenAI, Gemini, or an OpenAI-compatible provider. Runtime is the wider door: any of those frameworks, and any foundation model in or outside Bedrock. Read the module page for the combination you will actually deploy. A cell in this table can be missing in your Region.
+
+### What the platform deliberately leaves with you
+
+AgentCore removes the undifferentiated host. These decisions stay on your side of the line:
+
+- Which seat owns the loop: Harness, Runtime, or a Bedrock Agent with no AgentCore at all.
+- Which model endpoint that loop calls.
+- Which tools are published on the Gateway for this route.
+- Which policy statements permit those tools, for which principal, under which conditions.
+- What memory is allowed to store, for how long, and across which agents.
+- Which traces you keep, and which evaluation cases define a release.
+
+---
+
+## Side by side
+
+| Dimension | Amazon Bedrock | AgentCore |
+| --- | --- | --- |
+| **Primary job** | Serve foundation models and the GenAI features around a model call | Run and operate agents, with shared controls, at scale |
+| **Typical workload** | Prompt to completion, RAG, classification, generation, a managed Bedrock Agent | Multi-step reasoning, tool use, a session that must be isolated, traced, and permitted |
+| **Model choice** | Models AWS offers through Bedrock in that Region | Models in Bedrock or outside it, depending on the module and the framework |
+| **Where the loop runs** | On the model API, there is no loop. In Bedrock Agents, AWS runs the loop inside a Bedrock resource. In Flows, you pre-drew the path. | Harness runs AWS's loop. Runtime runs the loop in your code. |
+| **Tools and APIs** | Action groups on a Bedrock Agent, or tool handling you wrote in your own application | Gateway is the shared integration point for APIs, Lambda, and MCP |
+| **Memory** | Conversation state you keep in the application, or the session behavior of the feature you are using | A memory service for short-term conversation context and longer-term memory across sessions |
+| **Action authorization** | IAM on the AWS APIs, plus the checks your application makes before it calls a tool | Policy on Gateway paths you attach it to, plus IAM, plus Identity for credentials |
+| **Content safety** | Guardrails on the model invocation you attach them to | Guardrails only where you wire them, including a Policy condition on supported Gateway paths |
+| **Can it run alone?** | Yes. Call the model or a Knowledge Base from Lambda, ECS, EKS, or a Bedrock Agent. | Yes, with a model provider and agent logic the module supports. |
+
+---
+
+## Three ways to place them
+
+They are not built on each other. AgentCore is an agent platform that can call Bedrock. Bedrock is a model platform that anything with AWS credentials can call, including an agent that has never heard of AgentCore.
+
+```mermaid
+flowchart LR
+    App["Your application"] --> Choice{"Workload"}
+    Choice --> OnlyBedrock["Bedrock only<br/>model, RAG, or Bedrock Agent"]
+    Choice --> OnlyAgent["AgentCore only<br/>your model provider"]
+    Choice --> Together["Both<br/>AgentCore around a Bedrock call"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class Choice gate
+    class OnlyBedrock,OnlyAgent process
+    class Together runtime
+```
+
+<br/>
+
+### Bedrock without AgentCore
+
+The application calls the model directly. Or it retrieves from a Knowledge Base and then calls the model. Or it invokes a Bedrock Agent or a Flow. If you need orchestration beyond those features, it runs in your Lambda, ECS, or EKS service. IAM scopes the AWS calls. Guardrails sit on the model invocation. Tool permissions sit in your code and in the downstream APIs.
+
+Choose this when the product is a completion, a grounded answer, or a small managed agent whose tools fit Bedrock action groups. You take on a second platform when the loop itself needs a managed host and a shared policy point.
+
+### AgentCore without a Bedrock model
+
+The agent is deployed on Runtime, or invoked through Harness, and the model call goes to a supported provider that is not Bedrock. Gateway, Memory, Identity, Policy, and Observability still apply to the parts you turn on. You are using AWS for the agent substrate and another endpoint for the weights.
+
+Choose this when the model decision is already made outside Bedrock, because of a contract, an evaluation result, or a model Bedrock does not host, and the gap you actually have is production agent operations.
+
+### Both
+
+Agent code runs in AgentCore. The model call, the Knowledge Base, or both, go to Bedrock. Guardrails sit on the model invocation. They can also be referenced from Policy for Gateway tool traffic, where that integration is supported in the Region. Identity binds the caller. Memory keeps the context you have allowed. Observability records the trace.
+
+Choose this when Bedrock is your model and RAG standard, and the workload has outgrown a single completion: several tools, a session, a permission decision per tool, and an audit trail of what the agent attempted.
+
+The shorthand architects can repeat: AgentCore can sit around an agent that calls Bedrock. AgentCore is not a skin on top of Bedrock Agents. Bedrock is not a hidden dependency of Runtime.
+
+---
+
+## One request, end to end
+
+An internal banking assistant answers policy questions. When the policy allows, it starts a permitted servicing action. The user is an employee. The corpus is the bank's policy library. The tools are a small set of approved servicing APIs.
+
+This request is two patterns from [Enterprise AI Workflow Patterns](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control), and they should stay two routes. A policy summary is Pattern 0, a single inference, and can stop at Bedrock. Opening or changing a record is a tool-using route. If the steps are fixed by the bank, that is their Pattern 2. The vendor name on the runtime matters less than which pattern the route allowed.
+
+1. The employee asks in the web application. An [intent router](/insights/what-is-intent-router) has already decided this utterance may enter the policy-assistant route, and which tool surface that route exposes. Routing is not a feature to skip because AgentCore exists. It decides which agent is even eligible.
+2. Agent code runs in **AgentCore Runtime**. Strands or LangGraph are the usual frameworks here. The session is isolated from other sessions.
+3. The agent retrieves policy passages through a **Bedrock Knowledge Base**. Retrieval stays a governed action. The employee, the route, and the document permissions determine what may be fetched.
+4. The agent calls a foundation model through **Bedrock**. The prompt carries the question and the retrieved passages. **Guardrails** on that invocation mask account identifiers and block denied topics.
+5. If the route allows an action, the agent calls a tool on **AgentCore Gateway**. The gateway exposes only the approved APIs and MCP tools for this route.
+6. **Policy** evaluates the tool call before it runs. **Identity** supplies a credential for the principal who is allowed to act. That principal is the employee plus the agent identity. It is not "the model", and it is not a shared service account with production-wide rights.
+7. **Memory** retains the parts of the conversation the route marked as in scope. Credentials and full case files stay out unless a separate, explicit decision puts them there.
+8. **Observability** records the steps, the tool proposals, the policy decisions, and the model latency, so an incident review can reconstruct the run.
+
+```mermaid
+flowchart TB
+    User["Employee"] --> Router["Intent router"]
+    Router --> Runtime["AgentCore Runtime"]
+    Runtime --> Memory["AgentCore Memory"]
+    Runtime --> KB["Bedrock Knowledge Base"]
+    Runtime --> Model["Bedrock model API"]
+    Model --> Guard["Bedrock Guardrails"]
+    Runtime --> Gateway["AgentCore Gateway"]
+    Gateway --> Policy["AgentCore Policy"]
+    Policy --> Identity["AgentCore Identity"]
+    Policy --> Tools["Approved servicing APIs"]
+    Runtime --> Obs["AgentCore Observability"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class User actor
+    class Router,Policy,Guard,Identity gate
+    class Runtime,Model process
+    class Memory,Obs runtime
+    class KB,Gateway,Tools action
+```
+
+<br/>
+
+Read the colors as ownership. Blue is the person. Orange is a decision. Purple is the agent and the model doing work. Green is platform state and traces. Yellow is a source or a side effect.
+
+The same request can be built without AgentCore. Your service retrieves from the Knowledge Base, calls the model, and calls the servicing API behind your own policy check. You then own session isolation, credential vending, the policy point, and the trace schema. AgentCore is how AWS offers those as services. It is one way to draw the boxes.
+
+---
+
+## Three loop owners
+
+The naming is the trap. Bedrock Agents and Amazon Bedrock AgentCore both contain "Bedrock" and both contain "agent". They are different products. Harness adds a third seat that is easy to fold into one of the other two.
+
+| | Bedrock Agents | AgentCore Harness | AgentCore Runtime |
+| --- | --- | --- | --- |
+| **What you configure** | An agent resource in Bedrock: instruction, model, action groups, knowledge bases, guardrail | Model, system prompt, and tools, on one invoke API | A project in a framework you choose, deployed as the agent service |
+| **Who owns the loop** | AWS, inside Bedrock | AWS, inside Harness | Your code, hosted by Runtime |
+| **Tools** | Action groups, commonly Lambda behind an API schema | Tools passed on the invoke, including Gateway, Browser, and Code Interpreter where you integrate them | Whatever the framework calls. Prefer Gateway when you want Policy on the path |
+| **Model** | A Bedrock foundation model | Bedrock, OpenAI, Gemini, or an OpenAI-compatible provider, as Harness documents | Any model the framework can call, in Bedrock or outside it |
+| **Fit** | The tools and the knowledge fit the Bedrock agent resource, and you want AWS to own the loop | You want a managed loop and a single API, without adopting the Bedrock Agent resource | The agent is software your team maintains: custom control flow, an existing framework, or multi-agent code |
+
+Use **Bedrock Agents** when the managed resource is enough and the team will live in that configuration model. Use **Harness** when you want AWS to own the loop and you will express the agent as a model, a prompt, and tools. Use **Runtime** when the agent is software you maintain and AWS should host it, isolate sessions, and attach the shared services.
+
+Calling a Bedrock model from Runtime does not turn Runtime into a Bedrock Agent. Calling a Knowledge Base from Runtime does not either. The loop, the deploy unit, and the tool path stay on the AgentCore side.
+
+Centralized AI Routing Service with Amazon Bedrock (coming soon) is a related pattern: many Bedrock Agents behind one router, so applications do not hard-code agent IDs. That pattern is about Bedrock Agents. It is not an AgentCore deployment. Keep the two diagrams apart until you have a reason to merge them.
+
+---
+
+## Guardrails, Policy, and IAM
+
+Three mechanisms show up in the same design review. They stack. Each one leaves a hole the other two do not fill.
+
+| Control | Question it answers | Where it is enforced |
+| --- | --- | --- |
+| **Bedrock Guardrails** | Is this text acceptable? Harmful content, a denied topic, a sensitive span, a prompt attack. | On the model invocation, input and output, where you attach the guardrail |
+| **AgentCore Policy** | May this agent take this action, on this tool, under these conditions? | On Gateway, before the tool runs, on the paths where Policy is attached |
+| **IAM, plus your existing entitlements** | May this AWS principal call this API, and may this user or service perform this business operation? | IAM on AWS APIs, and the entitlements system on the downstream business API |
+
+Policy can call a Bedrock Guardrail while it evaluates a Gateway action. In the current AgentCore policy model, those checks are backed by Bedrock Guardrails. A condition names the guardrail type, the categories, and the content to assess. The guardrail returns a result, often a confidence score. Your statement decides the threshold and the effect.
+
+The policy path documents three guardrail types. Content filters (violence, hate, sexual content, misconduct, insults). Prompt-attack checks (jailbreak, prompt injection, prompt leakage). Sensitive-information entities (identity, financial, government and health identifiers, credentials). A category outside the supported set fails when you create the policy. Denied topics, which Bedrock Guardrails support on a direct model call, are a separate question: confirm they are on the policy path you are using before you assume the Gateway check covers them.
+
+Two effects are easy to blur.
+
+**A forbid stops the action** when the condition matches. The tool does not run. Use this when the tool would change a record, move money, or send a message.
+
+**suppressOutput withholds the response** after the tool has already run. The caller does not see the text. The side effect has happened. AWS documents suppressOutput as a guardrail-only effect. Use it when hiding the text is the goal and the tool's effect is safe to have occurred. It is the wrong effect for a payment or a case update.
+
+Regions are narrower for guardrails-inside-Policy than for Guardrails on a Bedrock model call. The integration is present in some commercial Regions, including N. Virginia, Ohio, Oregon, London, Stockholm, Tokyo, and Sydney, and absent in others. That list moves. A guardrail that works on Converse in Frankfurt may be unavailable as a Policy condition there. Attach the check on the path that carries the risk, and verify the Region before you depend on it. The gateway execution role also needs permission to invoke the guardrail check. Policy calls Guardrails with credentials derived from that role.
+
+<Details summary="Illustrative Policy shape: forbid a tool when a guardrail score is high">
+
+This is a shape, not a policy to deploy. Names, thresholds, categories, and Regions come from the current AWS documentation.
+
+```
+forbid (principal, action == AgentCore::Action::"RefundTool___process_refund", resource == AgentCore::Gateway::"<gateway-arn>")
+when guardrails {
+  BedrockGuardrails::ContentFilter(["VIOLENCE"], [context.input.reason])["VIOLENCE"]
+    .confidenceScore
+    .greaterThan(decimal("0.4"))
+};
+```
+
+The statement is data about a call the agent proposed. It is not a prompt. The model does not get to edit it.
+
+</Details>
+
+[Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) is the architecture this maps to. The agent proposes. An enforcement point decides. The tool runs after allow. AgentCore Policy is one managed enforcement point on Gateway. The bank's entitlements service is another, and it still has to answer whether this employee may service this customer. Keep both when the business rule does not fit the Gateway policy language.
+
+---
+
+## Which one to choose
+
+| Use case | Place it here | Why |
+| --- | --- | --- |
+| Summarization, classification, extraction, drafting | **Bedrock model API** | One call. There is no agent session to isolate or govern. |
+| Grounded FAQ or document assistant | **Bedrock plus a Knowledge Base.** AgentCore stays optional. | The hard part is corpus scope and retrieve permission, not an agent host. |
+| A managed agent with a few action groups and no custom loop | **Bedrock Agents** | You want AWS to own the loop, and you accept that configuration model. |
+| An agent that calls several internal APIs, behind an allow-list | **AgentCore Gateway plus Policy, plus a model.** The model on Bedrock is optional. | The risk is the action. The shared tool path and the policy point are the parts you are buying. |
+| A team already on Strands, LangGraph, or a similar framework, operating their own host | **AgentCore Runtime** for the host. Keep the framework. | You are buying isolation, scale, and the adjacent modules. You are not buying a new orchestration language. |
+| An agent on ECS, EKS, or Lambda that already has isolation, policy, and traces | **Stay there.** Adopt one AgentCore module only where it replaces something you are weak at. | A platform migration is not a control improvement. |
+| An enterprise standard for many teams | **The AgentCore modules you have operationalized, plus Bedrock where it is the model and RAG standard.** | A paved path is a small set of approved modules, a registry, and a policy baseline. Turning every service on is a catalog, not a standard. |
+
+If the [intent router](/insights/what-is-intent-router) can answer the request with a deterministic step, do that and keep the model off the path. AgentCore is for the requests the route has allowed to become an agent run.
+
+### What you still own
+
+| You own | The managed service owns |
+| --- | --- |
+| Model choice, prompt, and how you handle the output | Model-serving infrastructure, for models you call through Bedrock |
+| Corpus contents, sync, and who may retrieve | Knowledge Base ingestion and retrieval machinery |
+| Guardrail configuration, and every place it is attached | Guardrail evaluation on the calls you attached it to |
+| Tool catalog, policy statements, and thresholds | Gateway hosting, and Policy evaluation on attached paths |
+| Which identity provider, which principal, which credential scope | Identity integration and credential handling for the providers you configure |
+| What memory may store, and the retention rule | Memory storage and retrieval |
+| Evaluation cases and the release bar | Evaluation job execution for supported frameworks |
+| Region, data class, and logging decisions | The substrate inside the Region you selected |
+
+AgentCore's documented commercial shape is consumption-based, with no minimum fee. Bedrock bills on its own meters: model tokens, knowledge bases, guardrails, and the features you invoke. A design that uses both is two bills. That is a reason to keep a completion on Bedrock alone when there is no agent to operate.
+
+---
+
+## What to say in an interview
+
+> Amazon Bedrock is AWS's managed GenAI platform for foundation models and the features around a model call: inference, Knowledge Bases for RAG, Guardrails, evaluation, and customization where the model supports it. Bedrock Agents are a managed agent inside that platform. Amazon Bedrock AgentCore is a separate, modular agent platform: a runtime or a managed harness, a gateway, memory, identity, policy, and observability. I can use Bedrock with no AgentCore, AgentCore with a model that is not on Bedrock, or both, when I want Bedrock's model and RAG under AgentCore's execution and action controls.
+
+Three follow-ups usually come next.
+
+| Follow-up | Answer |
+| --- | --- |
+| **Does AgentCore require Bedrock?** | Runtime and Harness can call a supported model outside Bedrock. Bedrock is the usual model and RAG choice when you are standardizing on AWS. It is optional. |
+| **Are Guardrails and Policy the same control?** | Guardrails score content. Policy permits or denies an action. Policy can call a Guardrail as one condition on a Gateway path. You still attach each control on the path that carries that risk. |
+| **How is AgentCore different from Bedrock Agents?** | Bedrock Agents are a configured resource. AWS runs the loop inside Bedrock. AgentCore Runtime runs agent code you wrote. Harness is the middle path: a managed loop you invoke with a model, a prompt, and tools, without adopting the Bedrock Agent resource. |
+
+---
+
+## Key takeaways
+
+- **Name the layer, then the service.** Model, RAG, and content filters point at Bedrock. Agent host, tool path, and action policy point at AgentCore.
+- **Pick one loop owner.** Bedrock Agents, Harness, and Runtime are three products. Calling Bedrock from Runtime does not merge them.
+- **Stack Guardrails, Policy, and IAM.** Content, action, and cloud or business permission fail in different places.
+- **Adopt modules you will operate.** Gateway without Policy, or Memory without a retention rule, moves the incident into a new service.
+- **Confirm the Region** for the module, and again for guardrails inside Policy, before the diagram becomes a delivery plan.
+- **A single completion should stay a single completion.** AgentCore pays for itself when there is a session, a tool, and a decision worth isolating.
+
+:::info[Builds on]
+[LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries) · [RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) · [Agent Identity](/insights/agent-identity) · [Is MCP Really Necessary for Business Agents](/insights/mcp-for-enterprise-business-agents) · [AI Observability In Enterprise](/insights/ai-observability-in-enterprise) · [What Is an Intent Router](/insights/what-is-intent-router) · [Enterprise AI Workflow Patterns](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control)
+:::
+
+Official references, which move faster than this page: [Amazon Bedrock AgentCore overview](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html), [AgentCore FAQs](https://aws.amazon.com/bedrock/agentcore/faqs/), [AWS generative AI decision guide](https://docs.aws.amazon.com/decision-guides/latest/decision-guides/genai-guide.html), [Guardrails in AgentCore Policy](https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-bedrock-agentcore-policy-guardrails-generally-available/), and [Guardrails in AgentCore policies](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/policy-guardrails-in-policies.html).

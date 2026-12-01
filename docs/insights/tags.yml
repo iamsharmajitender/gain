@@ -75,3 +75,7 @@ under-the-hood:
 system-design:
   label: System Design
   description: Large-scale system design case studies — pipelines, tradeoffs, and how production architectures fit together end to end.
+
+deep-dive:
+  label: Deep Dive
+  description: Component-by-component walkthroughs. What each part is, what happens behind the scenes, and the call that matters.

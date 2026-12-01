@@ -87,6 +87,17 @@ Reference articles: `langchain-vs-langgraph.mdx` (decision guide), `policy-gover
 
 **Examples:** `eval-engineering-control-system-trustworthy-ai`
 
+### 6. Deep dive
+
+**When:** one product or mechanism, component by component, for a reader who already knows the names. Use `@write-deep-dive`. Do not classify these as explainers.
+
+| Position | Required |
+| --- | --- |
+| Open | Short hook. `:::tip[THE CLAIM]`. `<!-- truncate -->`. Then `## How to read this` (section, and what that section settles). |
+| Body | One `##` per part. Inside each: what it is, what happens behind the scenes, the call that matters, and one judgment paragraph. |
+| Close | `:::tip[TAKEAWAY]` (one paragraph). `:::info[Builds on]` when a published companion exists. |
+| Avoid | Deploy walkthrough, full SDK program, follow-me intro, subscribe close, and `## Key takeaways` that repeats every part. |
+
 Architecture companions live under `docs/architecture/` and are **not** an insight type. Use `@high-level-architecture`.
 
 ## Picking the type
@@ -98,6 +109,7 @@ Architecture companions live under `docs/architecture/` and are **not** an insig
 | "what is", "why it matters" (concept, not how-to) | Concept primer |
 | Stages, lifecycle, "under the hood", worked examples | Explainer |
 | Executive, maturity, "questions to ask", numbered program | Executive |
+| "deep dive", component by component, "behind the scenes", "what the call does" | Deep dive (`@write-deep-dive`) |
 
 When unsure, prefer **architecture breakdown** for trace/wire articles and **decision guide** for comparison matrices. High-level architecture companions are `@high-level-architecture`, not this rule.
 

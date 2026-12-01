@@ -22,7 +22,9 @@ pagination_prev: null
 pagination_next: null
 ```
 
-Docusaurus docs cannot be `draft` and `unlisted` at once. Draft with `draft: true` only. At publish, remove `draft` and set `unlisted: true`. Do not add insight `tags`, `authors`, or `homepage`. Do not put these files under `docs/insights/`.
+Docusaurus docs cannot be `draft` and `unlisted` at once. Draft with `draft: true` only. Do not add insight `tags`, `authors`, or `homepage`. Do not put these files under `docs/insights/`.
+
+A page with a parent System Design insight is a companion: at publish, remove `draft` and set `unlisted: true`. A standalone architecture page has no parent. At publish, remove `draft` only. Leave it listed on `/architecture`.
 
 ## Required body
 
@@ -35,10 +37,10 @@ Hero PNG co-located as `{slug}.png`, then six H2s in this order:
 5. Swim lanes per interaction
 6. Failure points (load, RPS, memory, and shed are rows here, not a second table)
 
-Open and close with a back-link to the parent System Design insight. No `:::tip[THE CLAIM]`, no `## Where I land`, no `## Key takeaways`.
+When a parent System Design insight exists, open and close with a back-link to it. A standalone page has no parent link. No `:::tip[THE CLAIM]`, no `## Where I land`, no `## Key takeaways`.
 
 ## Discovery
 
-One inbound link from the parent insight. No navbar item, no Insights card, no sitemap section, no docs sidebar entry.
+A companion has one inbound link from its parent insight, and stays off the architecture index (`unlisted: true`). A standalone page is a card on `/architecture`. Neither gets a navbar item, an Insights card, or a docs sidebar entry.
 
 Full packet: `.cursor/skills/high-level-architecture/SKILL.md` and `reference.md`.

@@ -1,0 +1,128 @@
+---
+slug: forward-deployed-owns-the-outcome
+title: "Forward Deployed Engineering: Own the Outcome, Not the Control Plane"
+description: "When an embedded engineer is the right shape for enterprise AI, and which planes they must not own."
+image: ./forward-deployed-owns-the-outcome.png
+tags:
+  - system-architecture
+  - pov
+  - gain
+  - agents
+  - policy
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-29
+---
+<br/>
+![Forward deployed pod owns the workflow while the shared platform keeps policy, identity, and runtime](./forward-deployed-owns-the-outcome.png)
+
+# Forward Deployed Engineering: Own the Outcome, Not the Control Plane
+
+Enterprise teams hear "forward deployed" and staff a pod inside the business. The pod ships the workflow. A quarter later it also holds the prompts, the keys, a private retrieval index, and an eval set nobody else can run. The business outcome is real. The platform is now a copy.
+
+The useful question is which shape owns that outcome, and which planes that shape is allowed to change. [G.A.I.N AIOM](/frameworks/gain-aiom) already assigns application, control, runtime, and data. This page is the delivery choice on top of those planes.
+
+This is a **decision guide**: a product team on the shared platform, a forward-deployed pod, or a center of excellence. Pick the shape by where the outcome is learned. Keep the control plane shared.
+
+:::tip[THE CLAIM]
+**A forward-deployed engineer owns the application-plane outcome. Gateway, policy, identity, retrieval access, and runtime stay on the shared platform.**
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- Embed a pod when the outcome is a domain workflow the platform team cannot learn from a ticket.
+- A product team on the shared platform is enough when the domain already owns the product and the workflow can be built against the shared gateway.
+- A center of excellence advises and writes the pattern. It does not ship the workflow, and it does not run the gateway.
+- The pod may change the workflow, the eval set, the domain tools, and the feedback loop.
+- Gateway, policy, identity, retrieval access control, and runtime stay on the platform.
+- A private index, a local key, or a prompt that bypasses policy is a second platform.
+
+## Three shapes, one question
+
+The question is where the outcome has to be learned.
+
+| Shape | Use when | Owns | Leaves on the platform |
+| --- | --- | --- | --- |
+| **Product team on the shared platform** | The domain already has a product owner, and the workflow can be built against the shared gateway | Application outcome | Control plane and runtime |
+| **Forward-deployed pod** | The workflow is still being discovered with the operators, and someone has to sit inside the business | Application outcome, in the field | Control plane and runtime |
+| **Center of excellence** | The enterprise needs standards, a pattern library, and a review before a team ships | Advice, patterns, and the backlog of what should become platform | The workflow and the gateway |
+
+```mermaid
+flowchart TB
+    Ask["Where is the outcome learned?"]
+    Product["Product team on the shared platform"]
+    Pod["Forward-deployed pod"]
+    CoE["Center of excellence"]
+    Platform["Shared control plane"]
+
+    Ask --> Product
+    Ask --> Pod
+    Ask --> CoE
+    Product --> Platform
+    Pod --> Platform
+    CoE --> Platform
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Ask actor
+    class Product,Pod process
+    class CoE gate
+    class Platform runtime
+```
+<br/>
+
+All three shapes consume the same platform. The pod is closer to the operator. It is the same front door.
+
+## What the pod may change
+
+| Change | Why it sits with the pod |
+| --- | --- |
+| **Workflow** | The steps, the handoff, and the refusal an operator will actually follow |
+| **Eval set** | The questions that prove this domain outcome, written next to the people who know a wrong answer |
+| **Domain tools** | The actions this workflow may call, registered on the platform and pinned to a version |
+| **Feedback loop** | What "good" means this quarter, returned as a product signal |
+
+Eval Engineering (coming soon) is where that eval set becomes a control system. Until then, the set still belongs to the pod and still runs on the platform. What Is AI Governance (coming soon) is the operating model around the same boundary. This page only decides who may change the workflow.
+
+## What stays on the platform
+
+| Stays | Why the pod consumes it |
+| --- | --- |
+| **Gateway** | One front door. The pod does not stand up a second endpoint with its own key. |
+| **Policy** | [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) gates the tool call. A prompt in the pod repo is a workflow choice. Policy is the gate. |
+| **Identity** | [Agent Identity](/insights/agent-identity) separates who is asking from which software is acting. The pod does not mint one shared service account for the whole business unit. |
+| **Retrieval access** | A private index is still a read. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). Access control is written on the chunk, on the platform index. |
+| **Runtime** | Models, GPUs, and the inference path. The pod selects a route the platform already offers. |
+
+[G.A.I.N AIOM](/frameworks/gain-aiom) names the same split as planes. Application is the outcome. Control is how AI is consumed. Runtime is where it executes. Data is what it is allowed to know. Forward deployment sits in the application plane.
+
+## The shadow platform
+
+The failure has a recognizable shape. The pod needed a faster answer, so it copied the control it was waiting on.
+
+- A key in a notebook, because the gateway request was still in a queue.
+- A folder of documents embedded on a laptop, because the shared index carried the wrong access tags.
+- A system prompt that tells the model to skip the policy tool, because the tool refused a case the operator wanted approved.
+- An eval spreadsheet that never runs on the platform, so a model change ships and the domain discovers it in production.
+
+Each copy is rational on the day it is made. Together they are a second control plane: no owner, no audit, and no path back into the shared runtime. The repair is that path. The pod's workflow, eval set, and tool pins land on the platform. A platform refusal is part of the product, and the pod changes the workflow until the operator can work with it.
+
+[Enterprise AI Workflow Patterns: Autonomy vs Control](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control) is the autonomy side of the same boundary. A more autonomous workflow still crosses the same gateway.
+
+## Key takeaways
+
+- Embed a pod for a domain outcome the platform team cannot learn from a ticket.
+- Keep gateway, policy, identity, retrieval access, and runtime on the shared platform.
+- Let the pod change the workflow, the eval set, the domain tools, and the feedback loop.
+- Treat a local key, a private index, or a bypass prompt as a second platform.
+- Let a center of excellence write the pattern. Keep it off the runtime.
+- When the workflow is already a product, put a product team on the shared platform.
+
+:::info[Builds on]
+[G.A.I.N AIOM](/frameworks/gain-aiom) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Agent Identity](/insights/agent-identity) · [Enterprise AI Workflow Patterns: Autonomy vs Control](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control)
+:::

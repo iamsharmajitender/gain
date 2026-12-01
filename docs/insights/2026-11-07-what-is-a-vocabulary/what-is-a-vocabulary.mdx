@@ -1,0 +1,322 @@
+---
+slug: what-is-a-vocabulary
+title: "What Is a Vocabulary: How Size, Shape, and Count Are Frozen Before Training"
+description: "An LLM vocabulary is a frozen list of V token ids. You choose the size. Corpus statistics fill the slots. That V sizes the embedding table and the LM head for the life of the model."
+image: ./what-is-a-vocabulary.png
+tags:
+  - ai-intelligence
+  - exp
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-07
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Frozen vocabulary table of V rows feeding an embedding matrix and an LM head, with size, count, and shape labeled](./what-is-a-vocabulary.png)
+
+# What Is a Vocabulary: How Size, Shape, and Count Are Frozen Before Training
+
+Meetings treat "128k vocab" as a dictionary of English words. It is not. It is a frozen list of `V` integer ids. You pick how many slots exist. A corpus-statistics procedure fills those slots with pieces. Two weight tensors are allocated to match. Training writes numbers into the rows. Inference looks them up and samples from the same list. Nobody adds a word later.
+
+A **vocabulary** is that ordered list. Each entry is one piece of text (a subword, a whole word, a byte, or a special marker) plus one integer id in `0 .. V-1`. That list is the entire alphabet the model will read and write for the life of that checkpoint. The tokenizer is the map onto the list. The embedding table is the learned geometry of the rows. Mix those three objects and you will debug the wrong layer.
+
+This is a **concept primer**. It unpacks the vocabulary dial in [Before Training an LLM](/insights/before-training-an-llm): size, count, and shape are three determinations of the same `V`, and they are finished before the first gradient.
+
+:::tip[THE CLAIM]
+**Size is a human dial. Count is corpus fill. Shape is `(V, D)` and `(D, V)`.** You choose how many slots. Statistics fill them. The embedding table and the LM head are allocated to match. Training fills row *values*. Inference only looks them up and samples an id from `0 .. V-1`. None of the three change at serve time. A new vocabulary is a new train.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **The vocabulary is the alphabet, not the English dictionary.** `V` pieces, `V` ids. The model never sees a string. It sees these integers.
+- **Size is chosen.** Target `vocab_size` is an architect dial (32k, 50k, 128k, 256k), not something the network discovers.
+- **Count is filled.** Special tokens, the base alphabet, then merges or unigram pieces, until the list has exactly `V` rows. That procedure is corpus statistics, not neural learning.
+- **Shape follows `V`.** Embedding table `(V, D)` and LM head `(D, V)`. Softmax is over `V` classes at every position.
+- **Training does not grow the list.** Gradients update the numbers in existing rows. They do not add id `V`.
+- **Inference cannot emit an unknown id.** Prefill looks up rows. Decode samples one of the `V` logits. The tokenizer files and the weight shapes must name the same alphabet.
+
+## What a vocabulary actually is
+
+Three objects get called "vocab" in the same design review. Only the first one is this page.
+
+| Object | What it is | Who determines it |
+| --- | --- | --- |
+| **Vocabulary** | Ordered list of `V` pieces, each with one id in `0 .. V-1`. | You choose `V`. A tokenizer trainer fills the slots from a corpus, then you freeze the files. |
+| **Tokenizer** | Encode and decode against that list. | The algorithm (BPE, WordPiece, Unigram) plus the frozen vocab files. Companion primer still in draft. |
+| **Token embedding table** | Learned matrix `(V, D)`. Id `i` is row `i`. | Architecture dials. Training fills the values. See [Before Training an LLM](/insights/before-training-an-llm). |
+
+The vocabulary is not the embedding table. The table cannot hold a row the list does not name. The tokenizer cannot emit an id the table does not have. They are a triple, frozen together: list, map, tensors.
+
+```mermaid
+flowchart LR
+    Text["Input text"] --> Tok["Tokenizer"]
+    Tok --> Ids["Ids in 0 .. V-1"]
+    Ids --> Vocab["Vocabulary V<br/>frozen list"]
+    Vocab --> Emb["Embedding<br/>(V, D)"]
+    Emb --> Stack["Transformer"]
+    Stack --> Head["LM head<br/>(D, V)"]
+    Head --> Logits["Logits over V"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Text actor
+    class Tok gate
+    class Ids,Vocab process
+    class Emb,Stack,Head runtime
+    class Logits action
+```
+<br/>
+
+There is no "word" outside the list. A string is one of the `V` pieces, or it is built from several of them, or (in older word-level schemes) it becomes `<unk>`. Byte-level BPE keeps the 256 raw bytes in the list, so almost every string is representable, just expensive when it is rare. Out-of-vocab is a vocabulary fact, not a GPU fact.
+
+## Size: you choose V
+
+`vocab_size` is a design hyperparameter, sitting next to `hidden_size` on the Stage 1 dial board in [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood). The model does not discover it. You pick a target, then you stop filling when the list reaches that number.
+
+What the dial buys:
+
+| Larger `V` | Smaller `V` |
+| --- | --- |
+| More whole words and common subwords get their own row | More strings must be built from smaller pieces |
+| Lower fertility: the same page costs fewer tokens | Higher fertility: the same page spends more of the window |
+| Better coverage for multilingual text and code, if the extra slots were spent there | English-heavy 32k lists explode on CJK, identifiers, and minified bundles |
+| Bigger embedding table and LM head (`V × D` at each end, unless tied) | Cheaper tables, fewer parameters at the edges of the network |
+| Softmax over more classes every decode step | Slightly cheaper last-layer matmul |
+
+Typical sizes, as a feel for the dial:
+
+| Target `V` | Where you meet it | What you are buying |
+| --- | --- | --- |
+| ~32k | Llama 2 | Smaller tables, higher fertility, thinner multilingual and code coverage |
+| ~50k | GPT-2 | The classic BPE teaching size |
+| ~100k-128k | Llama 3, many current open models | Lower fertility, more language and code rows, bigger `(V, D)` |
+| ~200k-256k | Gemini-class, some frontier vocabs | Still cheaper context per page of CJK or code. Still a larger embedding and head |
+
+The extra slots are a budget, not a free upgrade. English, other languages, code, punctuation, and special tokens compete for rows. A 128k list trained on English web text does not automatically spend those rows on Korean or on your ticket macros. **Size sets the ceiling. The corpus sets who occupies it.**
+
+:::important[Special tokens take size off the top]
+`<bos>`, `<eos>`, `<pad>`, `<unk>`, chat markers, tool-call markers: they are rows in `V`, not a side channel. Reserve them first. The merge procedure fills whatever is left. They occupy ids, they occupy the context window, and they occupy softmax mass. A "128k vocab" that already spent a few hundred ids on templates is 128k minus that, for ordinary pieces.
+:::
+
+## Count: how the V slots get filled
+
+After freeze, count *is* size: the file contains exactly `V` entries. The interesting question is how those `V` rows were chosen. That work happens **before training**, on CPU, with no gradients.
+
+1. **Collect a representative corpus.** Web, books, code, tickets, the languages you actually serve. The pieces will overfit whatever you sample. A code-heavy corpus spends rows on `def`, `self`, and camelCase splits. An English-news corpus does not.
+2. **Choose target `V`.** The size dial above.
+3. **Reserve special tokens.** They take ids `0 .. S-1` (or whatever range the trainer assigns) before ordinary pieces are added.
+4. **Install a base alphabet.** Characters, or the 256 UTF-8 bytes. Every later piece is a merge of these, so the model can still represent rare strings.
+5. **Grow (or prune) until the list has `V` rows.** BPE and WordPiece merge frequent adjacent pairs. Unigram starts large and prunes by likelihood. Stop at the target. This is counting, not learning.
+6. **Freeze the artefact.** `vocab.json`, `merges.txt`, `tokenizer.model`, or a named encoding. Ship it next to the weights.
+
+<Details summary="Toy fill: target V = 8, four specials, then four merges">
+
+Specials consume size before any "word" exists. The remaining slots are awarded to the most useful pieces in *this* corpus.
+
+```text
+target V = 8
+reserved:  <unk> <bos> <eos> <pad>     <- 4 slots gone
+base:      characters / bytes
+corpus:    "low" "low" "lower" "newest" "widest"
+
+merge 1: "lo"
+merge 2: "low"
+merge 3: "est"
+merge 4: "er"
+
+frozen count = 8
+ids 0-3 specials, ids 4-7 the pieces the corpus paid for
+```
+
+Change the corpus to Python source and those last four ids are different strings. Same size. Different count. The tensors still have 8 rows. The *meanings* of the rows moved.
+
+</Details>
+
+That is why two models can both advertise "128k vocab" and not share an alphabet. Size matched. Count (which strings occupy the ids) did not. Pointing tokenizer files from model A at weights from model B is a silent language swap: the integers line up, the pieces do not.
+
+[How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) Stage 1 is this freeze. Stage 2 fills the *values* of the rows. It does not change how many rows there are, or which string each id means.
+
+## Shape: the two tensors V sizes
+
+Once `V` is known, two parameter tensors are allocated. `D` is `hidden_size`. Both numbers are Stage 1 dials.
+
+| Tensor | Shape | What it does |
+| --- | --- | --- |
+| **Embedding table** | `(V, D)` | Id `i` looks up row `i`, a vector of width `D`. |
+| **LM head** | `(D, V)` | Each hidden vector is projected to `V` logits, one score per vocabulary id. |
+
+Every later tensor in the stack is sized by `D`, `L`, heads, and FFN width. Only these two care about `V`. That is why growing the vocabulary is not a serving flag: you would be reshaping the first lookup and the last projection, then training the new rows from scratch.
+
+Worked numbers from the Llama-2-scale 7B walkthrough in [Before Training an LLM](/insights/before-training-an-llm):
+
+| Dial | Value |
+| --- | --- |
+| `V` | 32,000 |
+| `D` | 4,096 |
+
+| Tensor | Elements | Parameters |
+| --- | --- | --- |
+| Embedding `(32000, 4096)` | `V × D` | **131 M** |
+| LM head `(4096, 32000)` | `D × V` | **131 M** |
+| Both, if untied | `2 × V × D` | **262 M** (~4 % of a 7B) |
+
+Tied embeddings share the same weight matrix for lookup and projection. You still produce `V` logits. You just do not store a second `(D, V)` copy, so you save 131 M parameters. The *shape contract* is unchanged: ids still index `V` rows, and softmax is still over `V` classes.
+
+A 128k vocab at the same `D` is four times that bill: about 525 M per table. Still a minority of a 7B or 70B stack, where FFN dominates. It is not free. It is also not the reason a 7B is 7B. `V` sizes the edges. Depth and FFN width size the middle.
+
+```mermaid
+flowchart TB
+    subgraph dials["Stage 1 dials"]
+        V["vocab_size V"]
+        D["hidden_size D"]
+    end
+
+    Emb["Embedding table<br/>(V, D)"]
+    Head["LM head<br/>(D, V)"]
+    Soft["Softmax over V"]
+
+    V --> Emb
+    D --> Emb
+    V --> Head
+    D --> Head
+    Emb --> Stack["Transformer stack<br/>shaped by D, not V"]
+    Stack --> Head
+    Head --> Soft
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class V,D actor
+    class Emb,Head process
+    class Stack runtime
+    class Soft action
+```
+<br/>
+
+Change `V` after the tables exist and both shapes are wrong. Inference loaders that "just pad the vocab" without resizing and training those rows are guessing.
+
+## Training: V is the class count
+
+[During Training an LLM](/insights/during-training-an-llm) is a loop over ids, not over words. A batch has shape `(B, T)`: `B` sequences, each `T` token ids, each id already in `0 .. V-1`. The forward pass ends at logits of shape `(B, T, V)`. Softmax turns each row into a distribution over the **entire vocabulary**. Cross-entropy looks at one of those `V` slots: the id that actually came next.
+
+<Details summary="Shapes with V in the picture (D = 4096, V = 32000, B = 4, T = 2048)">
+
+```text
+(B, T)      token ids in 0 .. V-1                      (4, 2048)
+  | embedding lookup, row = id
+(B, T, D)   each id replaced by its D-vector           (4, 2048, 4096)
+  | transformer blocks
+(B, T, D)   same shape, now context-aware
+  | LM head, project D -> V
+(B, T, V)   one logit per vocabulary id                (4, 2048, 32000)
+  | softmax over last dim
+(B, T, V)   probabilities, each row sums to 1
+  | loss = -log p(correct id)
+scalar      averaged over the batch
+```
+
+The stack never sees the string `"cat"`. It sees whatever integer that piece was assigned when the vocabulary was frozen. Move that string to a different id, and every trained row is lying.
+
+</Details>
+
+What training *is* allowed to do: move the numbers inside row `i` so that id `i` becomes a more useful vector, and so that the LM head puts more mass on the correct next id.
+
+What training is **not** allowed to do:
+
+| Temptation | Reality |
+| --- | --- |
+| Invent a row for a new domain term | No new id. The term is split into existing pieces, or it hits `<unk>`. |
+| Discover that 32k was too small | `V` is already allocated. You would restart Stage 1. |
+| Skip softmax over unused ids | The head still scores all `V` classes. Rare ids still occupy a row and a logit. |
+| Treat alignment as a vocab change | [Aligning an LLM](/insights/aligning-an-llm) edits values inside the same tensors. SFT does not grow `V`. |
+
+The loss only cares about the probability on the correct id. The other `V - 1` logits still have to exist, because at inference the model must be able to emit any of them.
+
+## Inference: lookup and sample from the same V
+
+After training stops, the list is still the list. [After Training an LLM](/insights/after-training-an-llm) is read-only: prefill, then decode.
+
+**Prefill.** The prompt is encoded with the frozen tokenizer into ids from this `V`. Each id looks up a row of `(V, D)`. If the serving stack loaded a different vocab file than the one used in training, those integers index the wrong rows. The request still returns 200.
+
+**Decode.** Each step produces `V` logits, samples one id (greedy, temperature, top-k, top-p), appends it, and stops on `<eos>` or a length cap. Sampling cannot emit `V` or `-1`. It can only pick a row that exists. Temperature changes *which* of the `V` ids is likely. It does not add a row.
+
+**Detokenize.** The sampled ids are mapped back through the same list. A different decoder than the encoder, or a dropped special token, yields a string the user did not actually "hear" from the model.
+
+```mermaid
+flowchart TB
+    Prompt["User prompt"] --> Enc["Encode with frozen vocab"]
+    Enc --> Prefill["Prefill: look up rows of (V, D)"]
+    Prefill --> Head["LM head: V logits"]
+    Head --> Sample["Sample one id in 0 .. V-1"]
+    Sample --> Append["Append to sequence"]
+    Append -->|"until EOS or cap"| Head
+    Append --> Dec["Detokenize from the same list"]
+    Dec --> Reply["Reply"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Prompt actor
+    class Enc,Dec gate
+    class Prefill,Head,Append process
+    class Sample runtime
+    class Reply action
+```
+<br/>
+
+Serving tricks (quantisation, KV cache, speculative decoding) must preserve this contract. A draft model that samples from a *different* `V` than the target model is not speculating. It is speaking a second language into the first model's embedding table.
+
+## What breaks when V is wrong
+
+The forward pass stays green. The ids are in range. The language is still wrong.
+
+| Failure | What actually broke |
+| --- | --- |
+| **Resize `V` at serve time** | Embedding and LM head shapes no longer match the checkpoint. New rows are untrained. Old ids may have shifted. |
+| **Tokenizer A, weights B** | Same integers, different pieces. Size may even match. Count (the occupied strings) did not. |
+| **Budget tokens as words** | Fertility is a property of which rows exist. Word count is not `V`, and it is not sequence length. |
+| **"Add our product names to the vocab"** | That is a new list, a new `(V, D)`, a new train. A serving config cannot append a row the head never scored. |
+| **Forget specials are in `V`** | Chat template ids, BOS/EOS, tool markers. They consume size, window, and logits. The "user text" count is not the prefill count. |
+| **Assume 128k means 128k English words** | Most rows are subwords, bytes, punctuation, and other languages. Headline `V` is slot count, not lemma count. |
+
+:::important[Green ids are not a matching alphabet]
+If you only check that every id is `< V`, you will ship a stack that never throws and always speaks with the wrong mouth. Pin `vocab_id` (file hash or encoding name) next to `model_id` and `hidden_size`. Load fails if any of the three disagree.
+:::
+
+## How it connects to related insights
+
+| Related insight | Relationship |
+| --- | --- |
+| [Before Training an LLM](/insights/before-training-an-llm) | Parent dial board. `vocab_size` is chosen with `hidden_size`. This page is how that `V` becomes size, count, and shape. |
+| [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) | Lifecycle map. Vocabulary freezes in Stage 1. |
+| [During Training an LLM](/insights/during-training-an-llm) | Loss is softmax over this `V`. Gradients fill row values, not new ids. |
+| [After Training an LLM](/insights/after-training-an-llm) | Prefill looks up rows. Decode samples one of `V` logits. |
+| [Aligning an LLM](/insights/aligning-an-llm) | SFT and preference tuning edit values inside the same `(V, D)` and `(D, V)`. They do not grow the list. |
+
+A primer on the tokenizer (the map onto this list), the context window (counted in these ids), embedding models, and transformer architecture are companion explainers still in draft.
+
+## Key takeaways
+
+- **Treat size, count, and shape as one freeze.** You choose `V`. The corpus fills `V` slots. The embedding table and LM head are allocated to `(V, D)` and `(D, V)`.
+- **Do not confuse the list with English.** Headline `V` is slot count. Most slots are subwords, bytes, specials, and other languages.
+- **Training fills values, not rows.** Alignment does the same. Inference only looks up and samples. None of them add id `V`.
+- **Ship the vocab files with the weights.** A matching integer range is not a matching alphabet.
+- **A new domain term is not a new row at serve time.** It is split with the frozen pieces, or it is a new model.
+
+:::info[Builds on]
+[Before Training an LLM](/insights/before-training-an-llm) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [During Training an LLM](/insights/during-training-an-llm) · [After Training an LLM](/insights/after-training-an-llm) · [Aligning an LLM](/insights/aligning-an-llm)
+:::

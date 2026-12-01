@@ -76,13 +76,60 @@ flowchart LR
 
 ### Step 1: forward pass
 
-A batch of tokenised sequences (shape `(B, T)`) flows through the model end to end. For every position in the batch, the model outputs a probability distribution over the entire vocabulary (size `V`), its prediction of the next token at that position.
+A batch of tokenised sequences flows through the model end to end. The batch is a rectangle of integer ids. Two numbers name its shape: **B** and **T**.
+
+##### What B and T are
+
+**B** is batch size: how many sequences sit in this step. **T** is sequence length: how many tokens in each sequence. Shape `(B, T)` means `B` rows of `T` ids.
+
+Toy, one sequence (`B = 1`, `T = 6`):
+
+```text
+The  cat  sat  on   the  mat
+464  3797 3332 319  262  2603
+shape (1, 6)
+```
+
+Stack a second sequence and you have `B = 2`, still `T = 6`, shape `(2, 6)`:
+
+```text
+row 0: The  cat  sat  on   the  mat
+row 1: The  dog  ran  in   the  park
+```
+
+A real step is the same rectangle, larger: the shape walk below uses `B = 4`, `T = 2048`. A full 7B step is often `B = 2048`, `T = 2048` (about 4 M tokens). **V** is vocabulary size (e.g. 32,000). It is not part of the input shape. It appears at the end, when each position scores every vocab id.
+
+##### How T relates to context length
+
+**Context length** (the training context window) **is T**. It is how many tokens one sequence may attend to in this forward pass. Causal masking is a `T × T` triangle. Position `t` may see ids `1…t`, never past `T`, and never into another row.
+
+**B does not lengthen the window.** `B = 2`, `T = 6` is two separate 6-token contexts in the same step, not one 12-token context. Row 0 cannot attend to row 1. Tokens processed this step is `B × T`. That is throughput, not memory of a longer prompt.
+
+Toy:
+
+```text
+T = 6  <- this sequence's context window
+B = 2  <- how many such windows you stack
+
+row 0: The cat sat on the mat     attends only inside these 6
+row 1: The dog ran in the park    attends only inside these 6
+```
+
+A document longer than `T` is **sliced** into more sequences of length `T` (packing). Those slices are extra rows or later batches. They are not one longer window. [Before Training an LLM](/insights/before-training-an-llm#the-context-window-how-much-the-model-can-see-at-once) is why T is a budgeted choice, not a free dial: attention cost is O(T²), and GPU memory trades **B against T**. Raise T (longer context) and you usually cut B so activations still fit.
+
+Training T is the length the model gets **good** at. The card on the API may quote a larger inference window (RoPE stretch, a short long-context mid-train). Quality still tracks the T that was actually batched here.
+
+:::tip[TAKEAWAY]
+**Only T is the context window.** B is how many of those windows run in parallel. Both burn GPU memory. Only T is how far one sequence can look.
+:::
+
+For every one of the `B × T` positions, the model outputs a probability over all `V` tokens: its guess for the **next** token at that position. Output shape `(B, T, V)`.
 
 <div className="gain-diagram-wrap">
 
 ```mermaid
 flowchart LR
-    T["Tokens<br/>(B, T)"] --> E["Embedding<br/>look up vectors"]
+    Tok["Tokens<br/>(B, T)"] --> E["Embedding<br/>look up vectors"]
     E --> Blk["32 transformer blocks<br/>attention + FFN + norm"]
     Blk --> FN["Final norm"]
     FN --> H["LM head<br/>project to vocab"]
@@ -91,7 +138,7 @@ flowchart LR
     S --> P["Next-token<br/>probabilities"]
 
     classDef s fill:#dbeafe,stroke:#60a5fa,color:#1e293b,stroke-width:2px
-    class T,E,Blk,FN,H,Lg,S,P s
+    class Tok,E,Blk,FN,H,Lg,S,P s
 ```
 
 </div>

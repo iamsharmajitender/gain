@@ -12,208 +12,335 @@ export interface DraftInsightPage {
 
 export const draftInsightPages: readonly DraftInsightPage[] = [
   {
+    "title": "Forward Deployed Engineering: Own the Outcome, Not the Control Plane",
+    "date": "2026-11-29",
+    "description": "When an embedded engineer is the right shape for enterprise AI, and which planes they must not own.",
+    "slug": "forward-deployed-owns-the-outcome"
+  },
+  {
+    "title": "What Is an Open Model: Weights, Source, and the Licence",
+    "date": "2026-11-29",
+    "description": "Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.",
+    "slug": "what-is-an-open-model"
+  },
+  {
+    "title": "Amazon Bedrock AgentCore: Where the Agent Loop Runs",
+    "date": "2026-11-28",
+    "description": "AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.",
+    "slug": "amazon-bedrock-agentcore"
+  },
+  {
+    "title": "Amazon Bedrock: The Model Call and What Sits on It",
+    "date": "2026-11-28",
+    "description": "Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.",
+    "slug": "amazon-bedrock-model-platform"
+  },
+  {
+    "title": "Amazon SageMaker AI: From Features to a Served Model",
+    "date": "2026-11-28",
+    "description": "SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path.",
+    "slug": "amazon-sagemaker-ai"
+  },
+  {
+    "title": "The Same Three AI Jobs on AWS, Azure, and Google Cloud",
+    "date": "2026-11-28",
+    "description": "SageMaker AI, Bedrock, and AgentCore map to Azure Machine Learning, Microsoft Foundry, and Foundry Agent Service, and to Vertex AI, Model Garden, and Agent Runtime on Google Cloud.",
+    "slug": "three-clouds-three-ai-jobs"
+  },
+  {
+    "title": "Amazon Bedrock and AgentCore: What Each Does and When to Use It",
+    "date": "2026-11-27",
+    "description": "Amazon Bedrock is the managed model and GenAI layer. AgentCore is the managed agent runtime and operations layer. They combine, and neither requires the other.",
+    "slug": "amazon-bedrock-and-agentcore"
+  },
+  {
+    "title": "Inside an LLM Inference Server: Files, Code, CPU, and GPU",
+    "date": "2026-11-26",
+    "description": "What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.",
+    "slug": "inside-an-llm-inference-server"
+  },
+  {
+    "title": "Inside an LLM Training Job: Files, Code, CPU, and GPU",
+    "date": "2026-11-26",
+    "description": "What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.",
+    "slug": "inside-an-llm-training-job"
+  },
+  {
+    "title": "Prompt Engineering: Why It Matters and What Good Looks Like",
+    "date": "2026-11-23",
+    "description": "Prompt engineering is the interface contract between your intent and the model. What a production-grade prompt includes, what fails silently, and what to watch for.",
+    "slug": "prompt-engineering-why-it-matters"
+  },
+  {
+    "title": "Context Packing Service: Fitting Evidence Into the Token Budget",
+    "date": "2026-11-22",
+    "description": "System design of context packing for enterprise RAG: dedupe, compress, expand, group, and fit ranked chunks into the generation model's token budget without losing citations or ACLs.",
+    "slug": "context-packing-service-system-design"
+  },
+  {
+    "title": "Embedding Models by Platform: Which Model, Which Dimension, When",
+    "date": "2026-11-20",
+    "description": "A November 2026 catalog of embedding models on OpenAI, Claude via Voyage, Google, AWS, Azure, Cohere, Mistral, and open weights, with dimensions and when to pick each.",
+    "slug": "embedding-models-by-platform"
+  },
+  {
+    "title": "Indexing and Retrieval Strategies: Dense vs Sparse and Hybrid Search",
+    "date": "2026-11-20",
+    "description": "Dense search finds paraphrase, sparse search finds exact tokens, and hybrid fuses the two ranked lists. Pick the index for the miss you cannot afford, and write that index at ingest.",
+    "slug": "dense-vs-sparse-and-hybrid-search"
+  },
+  {
+    "title": "Securing Data Access in a Shared Enterprise RAG Platform",
+    "date": "2026-11-20",
+    "description": "How a shared enterprise RAG platform limits retrieval to documents the caller may see: index split, metadata filters, document ACLs, and a check before the model.",
+    "slug": "shared-rag-access-control"
+  },
+  {
+    "title": "LlamaIndex Framework Guide: From Ingestion to Agents and Workflows",
+    "date": "2026-11-11",
+    "description": "A detailed technical guide to LlamaIndex in Python: readers, node parsers, indexes, retrievers, rerankers, query engines, agents, Workflows, evaluation and a production RAG skeleton.",
+    "slug": "llamaindex-framework-guide"
+  },
+  {
+    "title": "Embedding vs Cross-Encoder Reranker vs Chat Model: Three Jobs, One Transformer",
+    "date": "2026-11-09",
+    "description": "An embedding model scores text apart, a cross-encoder scores a pair together, and a chat model writes tokens. Same transformer block, different input shape, output, and cost. Use each for its own job.",
+    "slug": "embedding-vs-reranker-vs-chat-model"
+  },
+  {
+    "title": "How Vector Indexes Work: Storage, ANN, and Why Search Is Fast",
+    "date": "2026-11-09",
+    "description": "A vector database stores ids, vectors, and metadata. Search is fast because an ANN index skips most of the corpus. Exact kNN is a scan; HNSW, IVF, and PQ trade a little recall for hops instead of a full pass.",
+    "slug": "how-vector-indexes-work"
+  },
+  {
+    "title": "Embedding Models for RAG: Choose the Map, Then Freeze It",
+    "date": "2026-11-07",
+    "description": "An embedding model maps text to one vector so RAG can find. Hosted and open models differ in window, dimensions, prefixes, and residency. Pick on your corpus, then freeze model, dim, metric, and tokenizer as one key.",
+    "slug": "embedding-models-for-rag"
+  },
+  {
+    "title": "RAG Chunking Strategies: Split for Find, Keep Enough to Pack",
+    "date": "2026-11-07",
+    "description": "Chunking is a retrieval decision at ingest: token windows, structure, semantic splits, parent-child, tables, and code. Choose the boundary for the corpus, then watch overlap, metadata, and the embedder's window.",
+    "slug": "rag-chunking-strategies"
+  },
+  {
+    "title": "What Is a Tokenizer: How Text Becomes Integer Ids",
+    "date": "2026-11-07",
+    "description": "A tokenizer maps text to integer ids from a frozen vocabulary. The trainer writes that list. The tokenizer only encodes and decodes against it.",
+    "slug": "what-is-a-tokenizer"
+  },
+  {
+    "title": "What Is a Vocabulary: How Size, Shape, and Count Are Frozen Before Training",
+    "date": "2026-11-07",
+    "description": "An LLM vocabulary is a frozen list of V token ids. You choose the size. Corpus statistics fill the slots. That V sizes the embedding table and the LM head for the life of the model.",
+    "slug": "what-is-a-vocabulary"
+  },
+  {
+    "title": "Cosine Similarity in RAG: The Find Score, Not the Answer",
+    "date": "2026-11-06",
+    "description": "Cosine is the default RAG find score because embeddings are trained as directions. Mixing cosine, dot product, and L2, or skipping normalize, silently ranks the wrong chunks.",
+    "slug": "cosine-similarity-in-rag"
+  },
+  {
+    "title": "RAG Ingest Pipeline: Place Meaning on a Map Before Anyone Asks",
+    "date": "2026-11-06",
+    "description": "Ingest is the write path of RAG: parse, chunk, attach ACL, embed with model M, index dense and sparse. Retrieve can only find what this pipeline stored, under the keys you stored.",
+    "slug": "rag-ingest-pipeline"
+  },
+  {
+    "title": "RAG Retrieval Pipeline: The Find Score Is Not the Answer",
+    "date": "2026-11-06",
+    "description": "Retrieval is the read path of RAG: rewrite, embed the question with the same model M, hybrid find, filter, rerank, pack, then generate or abstain. The embedding model is the geometry of find. The chat model only sees the pack.",
+    "slug": "rag-retrieval-pipeline"
+  },
+  {
+    "title": "Types of RAG: Choose the Retrieve Shape, Not a Vendor",
+    "date": "2026-11-06",
+    "description": "Naive, hybrid, advanced, agentic, graph, and corrective RAG are retrieve shapes. Start hybrid for enterprise text. Add rewrite, rerank, a loop, or a graph only when the question needs that extra machinery.",
+    "slug": "types-of-rag"
+  },
+  {
     "title": "What Is a Context Window: How It Is Determined, and When It Degrades",
     "date": "2026-11-06",
     "description": "The context window is not a single dial. Positional encoding, training length, and KV-cache memory set the max. Quality usually drops before the card number.",
-    "slug": "what-is-a-context-window",
-    "href": "/insights/what-is-a-context-window"
+    "slug": "what-is-a-context-window"
   },
   {
     "title": "What Is an Embedding Model: How Meaning Becomes a Vector You Can Search",
     "date": "2026-11-06",
     "description": "An embedding model maps text to one vector so you can compare, not generate. It is the geometry under RAG, search, and cheap classification, and it is not the LLM token table.",
-    "slug": "what-is-an-embedding-model",
-    "href": "/insights/what-is-an-embedding-model"
+    "slug": "what-is-an-embedding-model"
   },
   {
     "title": "What Is Positional Encoding: How Order Is Injected, and When It Fails",
     "date": "2026-11-06",
     "description": "Attention has no sense of order on its own. Absolute tables, RoPE, and ALiBi decide whether a longer position is even representable, and quality fails when you leave the trained geometry.",
-    "slug": "what-is-positional-encoding",
-    "href": "/insights/what-is-positional-encoding"
+    "slug": "what-is-positional-encoding"
+  },
+  {
+    "title": "What Is RAG: Find Evidence at Ask Time, Then Generate",
+    "date": "2026-11-06",
+    "description": "RAG is retrieval-augmented generation: find chunks from your corpus at query time, pack them as evidence, then let the LLM write. It is not a database, not a file chat, and not fine-tuning.",
+    "slug": "what-is-rag"
   },
   {
     "title": "Durable Runs Across Workflow Patterns: Survive the Restart",
     "date": "2026-08-17",
     "description": "One Postgres runs row makes Patterns 0-3 restart-safe. Checkpoint shape changes: completion, loop step, stage plus idempotency, or stage plus inner loop.",
-    "slug": "durable-runs-across-workflow-patterns",
-    "href": "/insights/durable-runs-across-workflow-patterns"
+    "slug": "durable-runs-across-workflow-patterns"
   },
   {
     "title": "Versioned Capability Registry: Pin Tools Without MCP",
     "date": "2026-08-17",
     "description": "Publishers put one version in a capability registry. Agent developers refer to those versions in the tool manifest, without MCP.",
-    "slug": "versioned-capability-registry",
-    "href": "/insights/versioned-capability-registry"
+    "slug": "versioned-capability-registry"
   },
   {
     "title": "CPU vs GPU vs TPU - Under the Hood",
     "date": "2026-08-11",
     "description": "What CPUs, GPUs, and TPUs are built to do, how they differ under the hood, when to use each, and the gotchas that waste money and time.",
-    "slug": "cpu-vs-gpu-vs-tpu-under-the-hood",
-    "href": "/insights/cpu-vs-gpu-vs-tpu-under-the-hood"
+    "slug": "cpu-vs-gpu-vs-tpu-under-the-hood"
   },
   {
     "title": "Embedding Classifier: How It Works, Where to Use It, How to Scale",
     "date": "2026-08-11",
     "description": "Embed text once, classify with similarity or a small head: how embedding classifiers work, use cases, when to use them vs an LLM, scaling patterns, and failure modes.",
-    "slug": "embedding-classifier",
-    "href": "/insights/embedding-classifier"
+    "slug": "embedding-classifier"
   },
   {
     "title": "Responsible AI: Ethical, Accountable, Transparent, Explainable, Trustworthy",
     "date": "2026-08-11",
     "description": "Responsible AI as five outcome pillars under AI Governance: ethical, accountable, transparent, explainable, and trustworthy, distinct from Regulatory AI and the governance operating model.",
-    "slug": "responsible-ai-five-buckets",
-    "href": "/insights/responsible-ai-five-buckets"
+    "slug": "responsible-ai-five-buckets"
   },
   {
     "title": "What Is AI Governance: How We Ensure Responsible and Regulatory Outcomes",
     "date": "2026-08-11",
     "description": "AI Governance as the enterprise operating model: how controls make Responsible AI outcomes, Regulatory AI obligations, and AI risk management real in production.",
-    "slug": "what-is-ai-governance",
-    "href": "/insights/what-is-ai-governance"
+    "slug": "what-is-ai-governance"
   },
   {
     "title": "What Is AI Risk Management: What Can Go Wrong",
     "date": "2026-08-11",
     "description": "AI Risk Management as the discipline of identifying, assessing, mitigating, and monitoring AI risks and residual risk, distinct from Responsible AI principles and Regulatory obligations.",
-    "slug": "what-is-ai-risk-management",
-    "href": "/insights/what-is-ai-risk-management"
+    "slug": "what-is-ai-risk-management"
   },
   {
     "title": "What Is NVIDIA NeMo: Train, Customize, Guard, Deploy",
     "date": "2026-08-11",
     "description": "NVIDIA NeMo explained: Framework for LLM training and PEFT, Retriever for RAG, Guardrails for policy, microservices and NIM for deployment, plus when it fits and when it is overkill.",
-    "slug": "what-is-nvidia-nemo",
-    "href": "/insights/what-is-nvidia-nemo"
+    "slug": "what-is-nvidia-nemo"
   },
   {
     "title": "What Is Regulatory AI: The Must-We Layer",
     "date": "2026-08-11",
     "description": "Regulatory AI as compliance obligations for AI: laws, sector rules, required controls, evidence and reporting, distinct from Responsible AI principles and AI Governance as the operating model.",
-    "slug": "what-is-regulatory-ai",
-    "href": "/insights/what-is-regulatory-ai"
+    "slug": "what-is-regulatory-ai"
   },
   {
     "title": "Spotify Music Discovery: Query Cache and Personalization",
     "date": "2026-08-10",
     "description": "After inverted-index ranking: cache popular queries and typeahead, then personalize with taste, prefs, and listening history for suggestions and recommendations.",
-    "slug": "music-search-cache-personalization",
-    "href": "/insights/music-search-cache-personalization"
+    "slug": "music-search-cache-personalization"
   },
   {
     "title": "Active Token Concurrency: Turning a Spike into a Pace",
     "date": "2026-08-04",
     "description": "System design of active booking tokens: only a few thousand users enter hold and pay at once, token TTL and drain rate, and why a queue position is not a seat.",
-    "slug": "active-token-concurrency-control",
-    "href": "/insights/active-token-concurrency-control"
+    "slug": "active-token-concurrency-control"
   },
   {
     "title": "Redis Atomic Inventory: DECR for Scarce Seats",
     "date": "2026-08-04",
     "description": "System design of hot-path seat inventory in Redis: atomic DECR or Lua guard, hold TTL release, shard by train and date, and why Postgres stays the source of truth for confirmed tickets.",
-    "slug": "redis-atomic-inventory-counters",
-    "href": "/insights/redis-atomic-inventory-counters"
+    "slug": "redis-atomic-inventory-counters"
   },
   {
     "title": "Virtual Waiting Room: Absorbing the Open-Second Stampede",
     "date": "2026-08-04",
     "description": "System design of a virtual waiting room: queue the crowd at the edge, admit a trickle to booking, and shed when even waiting is too expensive.",
-    "slug": "virtual-waiting-room-system-design",
-    "href": "/insights/virtual-waiting-room-system-design"
+    "slug": "virtual-waiting-room-system-design"
   },
   {
     "title": "CUDA Architecture : How a GPU Actually Runs Your Model",
     "date": "2026-07-31",
     "description": "A learner's pass through the CUDA stack: SMs, warps, memory hierarchy, why most kernels are memory bound, RAPIDS for GPU dataframes and classical ML, and what that means for LLM work.",
-    "slug": "cuda-architecture-under-the-hood",
-    "href": "/insights/cuda-architecture-under-the-hood"
+    "slug": "cuda-architecture-under-the-hood"
   },
   {
     "title": "Encoder vs Decoder LLM Architecture: How Attention Direction Decides the Job",
     "date": "2026-07-31",
     "description": "Encoder-only, decoder-only, and encoder-decoder are three attention contracts, not three intelligence tiers. What each can see, what each is for, and when to pick which.",
-    "slug": "encoder-vs-decoder-llm-architecture",
-    "href": "/insights/encoder-vs-decoder-llm-architecture"
+    "slug": "encoder-vs-decoder-llm-architecture"
   },
   {
     "title": "Reasoning vs General vs Coding Models: How They Differ",
     "date": "2026-07-31",
     "description": "Three model families built from the same transformer: what changes in the data, the post-training objective, and the inference budget, and how to route work between them.",
-    "slug": "reasoning-vs-general-vs-coding-models",
-    "href": "/insights/reasoning-vs-general-vs-coding-models"
+    "slug": "reasoning-vs-general-vs-coding-models"
   },
   {
     "title": "Transformer Architecture: The Block Every Modern LLM Is Built From",
     "date": "2026-07-31",
     "description": "A learner's pass through the transformer: embeddings, attention, FFN, and residual stack, with a short map of the other model architectures you will still hear about.",
-    "slug": "transformer-architecture-under-the-hood",
-    "href": "/insights/transformer-architecture-under-the-hood"
+    "slug": "transformer-architecture-under-the-hood"
   },
   {
     "title": "HTTP vs WebSocket vs SSE - Under the Hood",
     "date": "2026-07-30",
     "description": "Three ways to move data after the first request: client-initiated request and response, a full duplex upgraded socket, and a one way server stream over plain HTTP. Handshakes, reconnects, and proxy reality.",
-    "slug": "http-vs-websocket-vs-sse-under-the-hood",
-    "href": "/insights/http-vs-websocket-vs-sse-under-the-hood"
+    "slug": "http-vs-websocket-vs-sse-under-the-hood"
   },
   {
     "title": "ZooKeeper - Under the Hood",
     "date": "2026-07-30",
     "description": "What a coordination service actually does: znodes, ephemeral nodes, watches, and quorum writes. Then how Kafka used ZooKeeper for a decade, why KRaft replaced it, and where etcd and Consul fit.",
-    "slug": "zookeeper-under-the-hood",
-    "href": "/insights/zookeeper-under-the-hood"
+    "slug": "zookeeper-under-the-hood"
   },
   {
     "title": "Google Document AI Under the Hood: OCR, Parsers, Processors, and Enterprise Document Intelligence",
     "date": "2026-07-22",
     "description": "How Google Cloud Document AI goes beyond OCR: a staged look at image processing, OCR, layout analysis, reading order, and the processor families that turn invoices, passports, and forms into structured business data.",
-    "slug": "google-document-ai-under-the-hood",
-    "href": "/insights/google-document-ai-under-the-hood"
+    "slug": "google-document-ai-under-the-hood"
   },
   {
     "title": "Building a Centralized AI Routing Service with Java and Amazon Bedrock",
     "date": "2026-07-21",
     "description": "How to build a centralized AI routing service in Java and Spring Boot that classifies intent and dispatches to the right Amazon Bedrock Agent, so applications stay decoupled from agent IDs and routing logic.",
-    "slug": "centralized-ai-routing-service-bedrock",
-    "href": "/insights/centralized-ai-routing-service-bedrock"
+    "slug": "centralized-ai-routing-service-bedrock"
   },
   {
     "title": "Building a Unified Observability Framework",
     "date": "2026-07-07",
     "description": "Business, service, and infrastructure observability in large regulated enterprises. A three-layer model where every business outcome traces to system behaviour and infrastructure state.",
-    "slug": "unified-observability-framework",
-    "href": "/insights/unified-observability-framework"
+    "slug": "unified-observability-framework"
   },
   {
     "title": "The First Principles of Technology",
     "date": "2026-07-06",
     "description": "First principles differ by decision layer. Five levels from business strategy to software engineering, and why applying the right principles at the right level matters.",
-    "slug": "first-principles-of-technology",
-    "href": "/insights/first-principles-of-technology"
+    "slug": "first-principles-of-technology"
   },
   {
     "title": "LangChain vs LangGraph — When to Use What in Production Agents",
     "date": "2026-07-03",
     "description": "LangChain and LangGraph are not rivals — they are layers of the same stack. This guide explains when to use chains, agents, or graphs; pseudo-code for both paths; and how memory, validation, and LLM selection fit a governed agentic loop.",
-    "slug": "langchain-vs-langgraph",
-    "href": "/insights/langchain-vs-langgraph"
+    "slug": "langchain-vs-langgraph"
   },
   {
     "title": "What Is the Agentic Loop — and How It Works End to End",
     "date": "2026-07-02",
     "description": "The agentic loop is the plan → act → observe cycle that turns a user goal into a completed workflow. This breakdown walks every stage — ingress, routing, proposal, policy, execution, validation, synthesis — and what each one owns in production.",
-    "slug": "what-is-agentic-loop",
-    "href": "/insights/what-is-agentic-loop"
+    "slug": "what-is-agentic-loop"
   },
   {
     "title": "Eval Engineering: The Control System for Trustworthy AI",
     "date": "2026-07-01",
     "description": "Testing tells you the AI ran. Evals tell you it behaved. For non-deterministic systems, evaluation is the control system that turns AI risk into a managed, measurable, board-defensible discipline.",
-    "slug": "eval-engineering",
-    "href": "/insights/eval-engineering"
+    "slug": "eval-engineering"
   }
 ];
 
-export const draftInsightsLinkable = true;
+export const draftInsightsLinkable = false;

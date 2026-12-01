@@ -1,0 +1,223 @@
+---
+slug: three-clouds-three-ai-jobs
+title: "The Same Three AI Jobs on AWS, Azure, and Google Cloud"
+description: "SageMaker AI, Bedrock, and AgentCore map to Azure Machine Learning, Microsoft Foundry, and Foundry Agent Service, and to Vertex AI, Model Garden, and Agent Runtime on Google Cloud."
+image: ./three-clouds-three-ai-jobs.png
+tags:
+  - platforms-engineering
+  - arch
+  - llm
+  - agents
+  - policy
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-28
+---
+
+<br/>
+
+![Three cloud columns with matching rows for training a model, calling a foundation model, and running an agent](./three-clouds-three-ai-jobs.png)
+
+# The Same Three AI Jobs on AWS, Azure, and Google Cloud
+
+Teams that already run on AWS ask for the Azure and Google Cloud names of SageMaker, Bedrock, and AgentCore. Those three AWS names are three jobs: train a model you own, call a foundation model someone else serves, and run an agent in production. The product names on the other clouds moved through 2025 and 2026. The jobs stayed put.
+
+Amazon Bedrock and AgentCore (coming soon) separates the model layer from the agent runtime on AWS. This page takes that split and names the matching product on Azure and on Google Cloud. [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries) is the decision that follows: once you know which product owns the call, where that call is allowed to run.
+
+This is a **decision guide**: match the job, read the current name in that cloud's column, and stay in the column where the data and the identity system already live. Names below are the ones in market on 28 November 2026. Recheck the console before a name goes into a standard.
+
+:::tip[THE CLAIM]
+**SageMaker AI trains and serves models you own. Bedrock calls foundation models the cloud serves. AgentCore runs the agent. Azure splits the same way between Azure Machine Learning and Microsoft Foundry, with Foundry Agent Service as the agent runtime. Google Cloud keeps custom training, Model Garden, and Agent Runtime under one platform brand, Gemini Enterprise Agent Platform. Pick the row for the job. Stay in the column where the data and identity already live.**
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Custom training, pipelines, a registry, and endpoints:** SageMaker AI, Azure Machine Learning, or Vertex AI inside Gemini Enterprise Agent Platform.
+- **Hosted foundation models:** Amazon Bedrock, Microsoft Foundry, or Model Garden and Gemini.
+- **A production agent runtime:** Bedrock AgentCore, Foundry Agent Service, or Agent Runtime (renamed from Vertex AI Agent Engine on 22 April 2026).
+- **A completion stays on the model API.** An agent that calls tools gets a runtime. That runtime can call a model from another catalog.
+- **SageMaker AI, Microsoft Foundry, and Agent Runtime are renames** of jobs you already know. Confirm the label in the console before you standardize it.
+- **The product name leaves data residency open.** The hosting ladder still decides who holds prompts, weights, logs, and tool payloads.
+
+## Three jobs, not three brands
+
+Match the workload to a row before you match it to a vendor page. A design review that starts with "we need Bedrock on Azure" usually needs one of these three, and sometimes two.
+
+| Job | What you are buying | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- | --- |
+| **Train, register, and serve a model you own** | GPUs or TPUs, experiments, pipelines, a registry, an endpoint | SageMaker AI | Azure Machine Learning | Vertex AI training, pipelines, registry, and endpoints |
+| **Call a hosted foundation model** | A catalog, a token API, retrieval, safety filters, model evaluation | Amazon Bedrock | Microsoft Foundry | Model Garden and Gemini |
+| **Run an agent in production** | A session-isolated runtime, tools, memory, identity, traces | Bedrock AgentCore | Foundry Agent Service | Agent Runtime |
+
+```mermaid
+flowchart TB
+    Train["Train a model you own"] --> Sage["SageMaker AI"]
+    Train --> AzureML["Azure Machine Learning"]
+    Train --> Vertex["Vertex AI"]
+    Call["Call a foundation model"] --> Bedrock["Amazon Bedrock"]
+    Call --> Foundry["Microsoft Foundry"]
+    Call --> Garden["Model Garden and Gemini"]
+    Agent["Run an agent"] --> AgentCore["Bedrock AgentCore"]
+    Agent --> FoundryAgent["Foundry Agent Service"]
+    Agent --> Runtime["Agent Runtime"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Train,Call,Agent actor
+    class Sage,Bedrock,AgentCore process
+    class AzureML,Foundry,FoundryAgent runtime
+    class Vertex,Garden,Runtime action
+```
+
+<br/>
+
+AWS, Azure, and Google Cloud are the three colors. The row is the decision. The rest of this page is what sits inside each cell, and what still sits with you after you pick one.
+
+## Custom models
+
+This row is the machine learning workbench: a training job you schedule, a pipeline you promote, a registry entry you govern, and an online or batch endpoint you operate. The weights are yours, or they are an open model you fine-tuned by running the job yourself.
+
+| | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| **Product** | SageMaker AI | Azure Machine Learning | Vertex AI custom training, pipelines, model registry, and endpoints |
+| **Where the brand sits** | Inside the broader Amazon SageMaker platform for data, analytics, and AI | Its own service, beside Microsoft Foundry | Presented inside Gemini Enterprise Agent Platform. Documentation URLs still contain `vertex-ai` |
+| **Accelerators** | GPUs, including large clusters on SageMaker HyperPod | GPU compute clusters, including Azure Arc for hybrid | GPUs and Google TPUs |
+| **Narrower door** | SageMaker Canvas for a visual path | Automated ML and the designer | BigQuery ML, for models that should stay next to warehouse tables |
+
+On 3 December 2024 AWS renamed the machine learning workbench to **SageMaker AI**. The unqualified name Amazon SageMaker now covers a wider data, analytics, and AI platform. In a design review, ask which SageMaker the speaker means.
+
+Microsoft's own architecture guidance still starts custom training, deep learning, and open-model fine-tuning in **Azure Machine Learning**, and starts generative applications and agents in **Microsoft Foundry**. Use that split. A catalog model you customize inside Foundry is a Foundry workload. A training job you schedule, with your pipeline and your registry, is Azure Machine Learning.
+
+Google's custom training, pipelines, registry, and endpoints still behave like Vertex AI. From 22 April 2026 Google presents those services as **Gemini Enterprise Agent Platform**. BigQuery ML is the SQL path for a model that should live next to the tables. It is a narrower door than the training platform.
+
+### A trained model on another cloud
+
+The checkpoint can move. The training job and the endpoint cannot.
+
+What you can carry is a set of files: `config.json`, the tokenizer, and the weights (`.safetensors` or `.bin`), or a LoRA adapter for a base model the destination already serves. Copy those files, register them, and stand up a new endpoint. A SageMaker inference container, an Azure Machine Learning environment, and a Vertex prediction container stay on the cloud that built them.
+
+| What you finished with | Run it on another cloud? |
+| --- | --- |
+| Open weights from a job you ran (Llama, Mistral, Qwen, or your own checkpoint) | Yes, when you have the files, the destination serves that architecture, and the licence allows that cloud |
+| A LoRA adapter | Yes, when the destination already serves that base model. Some import paths still mark LoRA as preview |
+| A closed catalog fine-tune (GPT on Azure, Claude on Bedrock, Gemini on Vertex) | No. The result is a deployment on the cloud that trained it. You do not receive weights you can copy |
+| The original endpoint, registry entry, pipeline, or identity role | No. Rebuild serving on the destination. The training invoice stays where the job ran |
+
+On the destination this is the workbench row again: SageMaker AI, Azure Machine Learning, or Vertex AI. Two catalogs also accept brought weights for architectures they already serve: Bedrock custom model import, and Foundry bring-your-own-weights through Fireworks on Foundry. Either path is a new serving bill.
+
+If the other cloud only needs to call the model, leave the endpoint where the weights were trained and call that endpoint. Foundry, Bedrock, or Agent Runtime is then the caller. The original cloud is still the one serving.
+
+## Foundation models
+
+This row is a model you call. The cloud operates the serving fleet. You pay for tokens, and you attach retrieval, safety filters, and evaluation to that call. You do not provision the GPUs behind the weights.
+
+| | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| **Product** | Amazon Bedrock | Microsoft Foundry, via Foundry Models | Model Garden, and the Gemini API |
+| **First-party models** | Amazon Nova and Titan, among the catalog | Models Microsoft ships in the catalog, plus Azure OpenAI deployments | Gemini |
+| **Other models in the same catalog** | Anthropic, Meta, Mistral, Cohere, and others, by region | OpenAI, Anthropic, Meta, Mistral, Cohere, and others, by region and deployment type | Open-weight and third-party models in Model Garden, by region |
+| **Prebuilt vision, speech, and document APIs** | Separate AWS AI services | Foundry Tools, the successor name for Azure AI services | Separate Document AI, Vision, and Speech APIs |
+| **Bill** | Per token, separate from SageMaker training and from AgentCore | Per token, separate from Azure Machine Learning and from hosted-agent compute | Per token, separate from custom training and from Agent Runtime |
+
+Microsoft renamed Azure AI Foundry to **Microsoft Foundry** in November 2025. Foundry Models is the catalog. Azure OpenAI deployments live inside it. Foundry Tools is the prebuilt-API family (vision, speech, language, document, content safety). A Tool is a finished API. A Foundry Model is a foundation model you call or customize.
+
+Google's first-party frontier model is Gemini. Model Garden is the wider shelf: Gemini, open-weight models, and third-party models. Both sit under the Gemini Enterprise Agent Platform brand. The call is still a model call.
+
+On all three clouds the token bill is the large line once traffic is real. Training compute and agent-runtime compute are different meters. A diagram that draws one box called "the AI platform" hides three invoices.
+
+## Agent runtimes
+
+This row is where an agent loop runs in production: a session-isolated host, tools, memory, identity, and traces. The model call inside that loop is still the foundation-model row, and it can point at another catalog.
+
+[Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) is the control you still own. The cloud runtime removes the undifferentiated host. It does not choose which route may call which tool, for which principal, under which conditions.
+
+| | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| **Product** | Bedrock AgentCore | Foundry Agent Service | Agent Runtime |
+| **Former name** | | | Vertex AI Agent Engine, until 22 April 2026 |
+| **A loop you wrote** | AgentCore Runtime. Bring Strands, LangGraph, CrewAI, or another supported framework | Hosted agents: your container, including Microsoft Agent Framework and LangGraph | Agent Runtime. Bring ADK, LangGraph, or another supported framework |
+| **A loop the platform runs from configuration** | AgentCore Harness. Bedrock Agents classic is in maintenance, with no new customers after 30 July 2026 | Prompt agents. Copilot Studio is the business-user seat | Agent Studio, then deploy to Agent Runtime |
+| **First-party SDK** | Strands Agents | Microsoft Agent Framework (Semantic Kernel and AutoGen, converged) | Agent Development Kit (ADK) |
+| **Runtime bill** | Consumption while the runtime is active, separate from model tokens | Prompt agents: no extra platform charge. Hosted agents: container compute. Model tokens are always extra | Consumption on Agent Runtime, separate from model tokens |
+
+AgentCore is a set of modules you adopt independently: Runtime, Harness, Gateway, Memory, Identity, Browser, Code Interpreter, Observability, and the policy and evaluation controls around them. You do not take the whole catalog to get a host.
+
+Foundry Agent Service has two seats with different bills. A prompt agent is declarative: instructions, a model, and tools, with no extra platform charge. You still pay Foundry Models tokens, and you pay for the tool connections you attach (Foundry IQ, Logic Apps, SharePoint, Fabric, Bing grounding, and anything else on that price page). A hosted agent is your code in a container Foundry operates, billed on that container.
+
+On Google Cloud, code execution and computer-use sandboxes live inside Agent Runtime. Agent Gateway and Agent Registry govern tools and registration. Confirm their status in your project: through early 2026 they were still in preview, so tool governance lagged the runtime. Sessions and Memory Bank are the memory path on this platform.
+
+The same placement rule as on AWS applies on the other two clouds. A prompt, a summary, or a classification stays on the model API. A grounded answer adds the retrieval product in the next section. An agent that takes actions gets the runtime. The runtime's model can be the catalog in the same column, or a catalog you have already standardized somewhere else.
+
+## The pieces around the jobs
+
+The three products are the seats. These are the controls architects confuse with the seats. A knowledge base is retrieval. A guardrail filters model text. An identity binds the caller and the software. A gateway is the tool path. Each one can exist without an agent runtime, and an agent runtime still needs you to decide them.
+
+| Piece | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| **Retrieval** | Bedrock Knowledge Bases | Foundry IQ, the managed retrieval service that continues Azure AI Search | Agent Search (formerly Vertex AI Search), Vector Search, and RAG Engine |
+| **Safety on model text** | Bedrock Guardrails | Foundry guardrails on Azure AI Content Safety | Model Armor |
+| **Agent identity** | IAM, plus AgentCore Identity | Entra ID, including a dedicated identity per agent | Cloud IAM, plus a per-agent Agent Identity |
+| **Tools and MCP** | AgentCore Gateway | MCP toolboxes and hosted-agent tools on Foundry Agent Service | Agent Runtime tools, plus Agent Gateway |
+| **Low-code agent** | Bedrock Agents classic, now the maintenance path. New work goes to AgentCore | Prompt agents, and Copilot Studio | Agent Studio, deployed onto Agent Runtime |
+| **Traces** | AgentCore Observability, OpenTelemetry into CloudWatch | Foundry observability and evaluations | Agent Runtime observability |
+
+[Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) is the retrieval decision: who may retrieve which corpus, under which identity. The product name in the table is only where that retrieval runs. [Agent Identity](/insights/agent-identity) is the split between the person asking and the software acting. Each cloud can bind both. The binding is your design. [Is MCP Really Necessary for Business Agents in Large Regulated Enterprises?](/insights/mcp-for-enterprise-business-agents) is the tool-protocol decision. Gateway support means the cloud can front an MCP server. It does not mean every API should become one.
+
+A guardrail on the model call and a permission check on a tool are different controls. Attach the first where the risk is the text. Attach the second where the risk is the action. [AI Observability In Enterprise](/insights/ai-observability-in-enterprise) is the retention question those traces still have to answer: which signals you keep, for whom, and for how long.
+
+## How each cloud packages them
+
+The jobs match. The consoles do not.
+
+**AWS keeps three products.** SageMaker AI, Bedrock, and AgentCore are separate services, with separate quotas and separate IAM surfaces. That is the clearest sentence in a design review, and it is two or three consoles in delivery. Generative serving stays on Bedrock. Classic training stays on SageMaker AI. The agent host stays on AgentCore. An application can use one of them.
+
+**Azure keeps classic machine learning beside the generative platform.** Azure Machine Learning remains the workbench for models you train. Microsoft Foundry is the control plane for the catalog, agents, evaluation, and safety. Identity is Entra ID, the same directory as Microsoft 365, which is why a Foundry agent can be published into Teams and Microsoft 365 Copilot without a second identity system. The split to remember: a training job is Azure Machine Learning. A model call or an agent is Foundry.
+
+**Google Cloud uses one platform brand for all three rows.** Custom training, Model Garden, Gemini, and Agent Runtime are presented as Gemini Enterprise Agent Platform. You still provision different resources, and you still receive different meters: training compute, model tokens, and agent runtime. The brand is one. The bill is three. Google also runs its own TPU line next to GPUs, which matters when the custom-training job is large enough to care about the accelerator. Teams with the corpus in BigQuery have a shorter path to BigQuery ML and to Gemini grounding than they do to a second cloud.
+
+## Where to start
+
+Open the column you already operate. A second cloud for the same job adds a second directory, a second network path, and a second bill, before it adds a better model.
+
+| The estate you already have | Open this |
+| --- | --- |
+| An AWS landing zone | SageMaker AI, Bedrock, or AgentCore, on the row the workload actually is |
+| Azure, and especially Entra ID, SharePoint, Fabric, or Teams | Azure Machine Learning for a model you train. Microsoft Foundry for a model you call or an agent you run |
+| Google Cloud, and especially BigQuery or a Gemini standard | Gemini Enterprise Agent Platform: Vertex AI training, Model Garden, or Agent Runtime |
+
+A new estate follows the data and the directory. A warehouse in BigQuery points at Google. Documents and identity in Entra, SharePoint, and Teams point at Microsoft Foundry. An existing AWS landing zone points at Bedrock and AgentCore. The demo that was easiest to click is a weak reason to add a cloud.
+
+Then apply the hosting ladder. [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries) runs from public SaaS to air-gapped, and it still applies after the product name is known. Prompts, weights, logs, and tool payloads are different data classes. The catalog, the endpoint, and the agent runtime can sit on different rungs of that ladder inside the same cloud.
+
+Two checks before the name goes into the standard:
+
+1. **Which row is this workload?** A completion that was drawn as an agent will arrive with a runtime, a session store, and a tool policy it does not use.
+2. **Which name is in the console this month?** SageMaker AI, Microsoft Foundry, Gemini Enterprise Agent Platform, and Agent Runtime are renames. The jobs underneath them are stable. The labels on the slides are not.
+
+## Provider references
+
+Each cell in the opening table, linked to that provider's own overview. Recheck the page if a console rename has moved the URL.
+
+| Job | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| **Train, register, and serve a model you own** | [What is Amazon SageMaker AI?](https://docs.aws.amazon.com/sagemaker/latest/dg/whatis.html) | [What is Azure Machine Learning?](https://learn.microsoft.com/en-us/azure/machine-learning/overview-what-is-azure-machine-learning) | [Custom training overview](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/training/overview) |
+| **Call a hosted foundation model** | [What is Amazon Bedrock?](https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html) | [What is Microsoft Foundry?](https://learn.microsoft.com/en-us/azure/foundry/what-is-foundry) | [Models on Gemini Enterprise Agent Platform](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/overview) |
+| **Run an agent in production** | [What is Amazon Bedrock AgentCore?](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html) | [What is Microsoft Foundry Agent Service?](https://learn.microsoft.com/en-us/azure/foundry/agents/overview) | [Agent Runtime](https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/runtime) |
+
+## Key takeaways
+
+- Name the job before the product: train a model you own, call a foundation model, or run an agent.
+- A checkpoint you hold can be served on another cloud. A closed fine-tune, and the endpoint that trained it, stay where the job ran.
+- Stay in the cloud where the data and the directory already are. Use the late-2026 names in the tables, and recheck them in the console.
+- Keep a completion on the model API. Add the agent runtime when the workload takes actions. The runtime can call a model outside that cloud's catalog.
+- Treat retrieval permission, agent identity, tool policy, and trace retention as your controls. The managed products host them.
+- Date the standard. These names were current on 28 November 2026, and the brands moved more than once in the two years before that.
+
+:::info[Builds on]
+[LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) · [Agent Identity](/insights/agent-identity) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Is MCP Really Necessary for Business Agents in Large Regulated Enterprises?](/insights/mcp-for-enterprise-business-agents) · [AI Observability In Enterprise](/insights/ai-observability-in-enterprise)
+:::

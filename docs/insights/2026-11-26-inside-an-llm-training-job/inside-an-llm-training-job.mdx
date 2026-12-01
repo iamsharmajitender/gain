@@ -1,0 +1,341 @@
+---
+slug: inside-an-llm-training-job
+title: "Inside an LLM Training Job: Files, Code, CPU, and GPU"
+description: "What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written."
+image: ./inside-an-llm-training-job.png
+tags:
+  - system-architecture
+  - exp
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-26
+---
+
+import Details from '@theme/Details';
+
+<br/>
+
+![An LLM training job turning text through a tokenizer and vocabulary into shards, then a CPU batch, a GPU step, and a checkpoint](./inside-an-llm-training-job.png)
+
+# Inside an LLM Training Job: Files, Code, CPU, and GPU
+
+[Before Training an LLM](/insights/before-training-an-llm) freezes the shape, the context length, and the vocabulary. [During Training an LLM](/insights/during-training-an-llm) is the four-step math inside one step: forward, loss, backpropagation, optimizer. This page is the job around that math. It names the files on disk, the code that launches the run, and which machine does which work.
+
+The run consumes integer ids. A frozen vocabulary of size V, and a tokenizer that encodes text against that list, sit in front of the GPUs. What Is a Vocabulary (coming soon) and What Is a Tokenizer (coming soon) define those two artefacts. Here they are inputs the job loads, ships, and keeps unchanged.
+
+This is a companion to Stage 2 of [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood).
+
+:::tip[THE CLAIM]
+Vocabulary size V is frozen before launch and is the class count of every step. The tokenizer only encodes and decodes against that list. CPUs batch the resulting ids. GPUs train on them.
+:::
+
+<!-- truncate -->
+
+```mermaid
+flowchart LR
+    Text["① Raw text"] --> Tok["② Tokenizer<br/>vocabulary V"]
+    Tok --> Shards["③ Token-id shards"]
+    Shards --> CPU["④ CPU<br/>batch (B, T)"]
+    CPU --> GPU["⑤ GPU step"]
+    GPU --> Ckpt["⑥ Checkpoint<br/>weights + tokenizer"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Text actor
+    class Tok,GPU process
+    class Shards,Ckpt source
+    class CPU runtime
+```
+<br/>
+
+The same job in three groups. Shape, T, V, and the tokenizer are files the step only reads. The CPU turns shards into a batch. The GPU updates the weights. The checkpoint is the file that comes back: those weights, the optimizer state, and the same tokenizer.
+
+```mermaid
+flowchart LR
+    subgraph frozen["Frozen, read only"]
+        Shape["Shape, T, and V"]
+        TokF["Tokenizer files"]
+    end
+    subgraph step["One step"]
+        Batch["CPU builds batch (B, T)"]
+        Update["GPU updates the weights"]
+        Batch --> Update
+    end
+    subgraph written["Written back"]
+        Ckpt["Checkpoint"]
+    end
+
+    TokF --> Batch
+    Shape --> Update
+    Update --> Ckpt
+    TokF --> Ckpt
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Shape,TokF,Ckpt source
+    class Batch runtime
+    class Update process
+```
+<br/>
+
+## 1. What is already frozen
+
+By the time a launch script starts, four things are files, not dials you tune mid-run:
+
+| Already frozen | Where it lives | What the job does with it |
+| --- | --- | --- |
+| **Model shape** | `config.json`: layers, hidden size, heads, FFN width | Allocates every weight tensor |
+| **Context length T** | The same config, as max sequence length | Caps each row of a batch |
+| **Vocabulary size V** | `config.json` plus the tokenizer files | Sizes the embedding table and the LM head |
+| **Tokenizer** | `tokenizer.json`, `vocab.json` + `merges.txt`, or `tokenizer.model` | Turns text into the ids those tensors index |
+
+One example of each, on the same Llama-2-scale 7B from [Before Training an LLM](/insights/before-training-an-llm). The job reads these files. It does not pick new numbers.
+
+<Details summary="Model shape: config.json">
+
+Four fields allocate the tensors. `hidden_size` is D. `intermediate_size` is the FFN width.
+
+```json
+{
+  "hidden_size": 4096,
+  "num_hidden_layers": 32,
+  "num_attention_heads": 32,
+  "intermediate_size": 11008
+}
+```
+
+32 layers of those matrices is why the stack is about 7B parameters. Launch checks that the checkpoint shapes match this block. A mismatch is a different model.
+
+</Details>
+
+<Details summary="Context length T: the cap on one row">
+
+```json
+{
+  "max_position_embeddings": 4096
+}
+```
+
+T is 4,096. A document of 5,000 tokens becomes two rows: one full row of 4,096, then a remainder. The remainder does not attend back into the first row. Every batch row is still length T, so the tensor the GPU sees is `(B, 4096)`.
+
+</Details>
+
+<Details summary="Vocabulary size V: the two tensors it sizes">
+
+```json
+{
+  "vocab_size": 32000
+}
+```
+
+| Tensor | Shape this config allocates |
+| --- | --- |
+| **Embedding table** | `(32000, 4096)` |
+| **LM head** | `(4096, 32000)` |
+
+Every id in a shard must sit in `0 .. 31999`. A tokenizer whose list is a different length will not load against this `vocab_size`.
+
+</Details>
+
+<Details summary="Tokenizer: the files and one encode">
+
+A GPT-2-style BPE ships the list and the split recipe as two files. Toy slice, same ids as the packed row in the next section:
+
+```text
+vocab.json
+{"<pad>": 0, "<bos>": 1, "<eos>": 2, "the": 3, "cat": 4, "sat": 5}
+
+merges.txt
+t h
+th e
+c a
+```
+
+Encode replays `merges.txt`, then looks up `vocab.json`. The training loop stores the ids:
+
+```text
+"the cat sat"  ->  3  4  5
+```
+
+SentencePiece jobs put that same list inside `tokenizer.model` instead of these two files. The contract is the same: a frozen piece-to-id map the run must not edit.
+
+</Details>
+
+[Before Training an LLM](/insights/before-training-an-llm) is why those numbers exist and why a 7B model is 7B before the first step. This page starts once the files exist. The training loop fills values. It does not resize V, and it does not invent new pieces.
+
+## 2. Vocabulary and tokenizer
+
+The vocabulary is the frozen list of V pieces. Each piece has an integer id in `0 .. V-1`. The tokenizer is the program that encodes a string into those ids and decodes ids back into a string. The trainer that *built* the list has already finished. Model training calls encode. It does not call the trainer.
+
+V shows up in exactly two parameter tensors. `D` is the hidden size.
+
+| Tensor | Shape | First use in a step |
+| --- | --- | --- |
+| **Embedding table** | `(V, D)` | Look up one row per token id |
+| **LM head** | `(D, V)` | Score all V ids. The loss reads one of them |
+
+A tied embedding stores that matrix once and uses it for both lookup and the final projection. The class count is still V. Softmax is still over V logits.
+
+Special tokens are ordinary rows in the same list. They mark structure inside a packed sequence:
+
+| Id role | What it marks in a training row |
+| --- | --- |
+| **bos** | Start of a document, when the recipe uses one |
+| **eos** | End of a document. Packing uses it as the seam between two documents in one row of length T |
+| **pad** | Filler so a short row still has length T. Large pre-training runs pack instead, so pad is rare until alignment |
+| **unk** | A piece the list cannot build. Byte-level tokenizers usually have no unk, because every byte is already a row |
+
+Toy vocabulary, `V = 8`, so the ids are readable. A real run uses 32,000 to 128,000 rows. The shape of the idea is the same.
+
+<Details summary="Toy vocabulary and one packed row (T = 8)">
+
+```text
+id  piece
+0   <pad>
+1   <bos>
+2   <eos>
+3   the
+4   cat
+5   sat
+6   dog
+7   ran
+
+row:  1  3  4  5  2  1  3  6
+      bos the cat sat eos bos the dog
+```
+
+Two short documents share one row of length T. The eos id is the seam. The model attends inside this row only. The next document continues in a later row, or in the next batch.
+
+</Details>
+
+The tokenizer files travel with the shards and, later, with the checkpoint. Same integers with a different piece list are a different language. `vocab.json` from model A on weights from model B lines the ids up and swaps the meaning.
+
+## 3. The dataset on disk
+
+A corpus arrives as text. The job that updates weights wants integers.
+
+| Stage | What is in the file | Typical container |
+| --- | --- | --- |
+| **Raw documents** | Web pages, books, code, each with a text field | JSONL, Parquet, sometimes WARC |
+| **Filter manifest** | Which documents survived dedup, language, and quality filters | Parquet of ids, or a kept/dropped column |
+| **Tokenized shards** | Sequences of ids in `0 .. V-1`, already encoded | Memory-mapped `.bin` of uint16 or uint32 ids plus an `.idx` of document offsets, Parquet of packed rows, or tar shards |
+| **Tokenizer beside the shards** | The piece → id list and the split recipe | `tokenizer.json`, or `vocab.json` + `merges.txt`, or `tokenizer.model` |
+
+Offline tokenization is the pattern this page follows. Encode runs once, while shards are built, on CPUs. The training loop then reads integers and skips the tokenizer until a human wants to decode a batch and read it. Some repos still encode inside the loader from raw text. That moves the same encode onto the CPU workers of the training job. The GPU still receives ids.
+
+Packing builds rows of length T. Documents are concatenated with an eos seam and sliced into windows of T tokens. A document longer than T becomes several rows. Those rows are separate sequences. They do not extend the context window. [Before Training an LLM](/insights/before-training-an-llm) is why T is a budget: attention cost grows with T squared, and GPU memory trades batch size B against T.
+
+A held-out shard uses the same tokenizer and the same T. It is scored and left out of the weight update. It is a file split, not a second vocabulary.
+
+## 4. The code that runs the job
+
+The repo is a handful of roles. Names differ by framework. The split of responsibility is stable.
+
+| Role | What it owns |
+| --- | --- |
+| **Config** | Shape, V, T, batch size, tokenizer path, parallelism, learning-rate schedule |
+| **Model** | Embedding, blocks, LM head. Reads V and D from the config |
+| **Data loader** | Opens shards, slices rows of length T, collates a batch of shape `(B, T)` |
+| **Training loop** | Moves the batch to the GPU, runs the four steps, logs loss and tokens per second |
+| **Checkpoint** | Writes weights, optimizer state, and the step number. Copies the tokenizer files next to them |
+| **Launch** | Starts one process per GPU and tells each process its rank |
+
+<Details summary="Repo roles (names vary, jobs do not)">
+
+```text
+configs/train.yaml          shape, V, T, paths, parallelism
+model/transformer.py        embedding (V, D), blocks, LM head (D, V)
+data/loader.py              shards -> batch (B, T) of ids
+train.py                    step: forward, loss, backward, optimizer
+checkpoint.py               weights + optimizer + step, plus tokenizer files
+launch.sh                   one process per GPU
+tokenizer/                  vocab + merges, or tokenizer.model
+data/shards/                token ids, not raw text
+```
+
+</Details>
+
+The launch script does not train. It starts the processes. Rank 0 usually writes the checkpoint and the log line everyone reads. Every rank runs the same step on its own slice of the batch, or on its own slice of the weights, depending on the split in the next section.
+
+## 5. One step, two kinds of machine
+
+A node is a box: host CPUs, host RAM, a NIC, and several GPUs (often eight) that share a fast link inside the box. The step splits across those parts.
+
+**CPU and host RAM.** Workers read the next shard, turn bytes into a rectangle of ids, and pin that rectangle so the GPU can pull it. Prefetch keeps the next batch ready while the current step runs. Host RAM holds the mapped shards and a few batches. It does not hold the optimizer state of a large model.
+
+**GPU memory.** The device holds the weights, the activations of this batch, and the optimizer state. The first operation on the batch is an embedding lookup: each id selects a row of the `(V, D)` table. The stack runs. The LM head produces logits `(B, T, V)`. Loss compares each position with the next id. Backward and the optimizer step update values. [During Training an LLM](/insights/during-training-an-llm) is that four-step math, including what B and T mean.
+
+| | **Host (CPU)** | **Device (GPU)** |
+| --- | --- | --- |
+| **Reads** | Shard files of token ids | A batch already shaped `(B, T)` |
+| **Writes** | The next pinned batch, plus logs | Updated weights and optimizer state |
+| **Memory** | Mapped shards, collated batches | Weights, activations, Adam moments |
+| **Fails when** | Shards cannot be read fast enough and the GPU waits | The batch or the optimizer state does not fit |
+
+Tokenization of the corpus is finished before this loop, in the offline path. The CPU inside the training job is I/O and batch assembly. The GPU is the four steps.
+
+## 6. How the job is split
+
+One GPU is the picture above. A real pre-training run is many GPUs because the weights, the activations, and the optimizer state do not fit in one device, and because the run wants more tokens per second.
+
+Inside one node, GPUs share a fast interconnect. Across nodes, the NIC (often InfiniBand or a high-speed Ethernet fabric) carries the collective that keeps replicas in step.
+
+| Split | What each GPU holds | What it changes | Why it exists |
+| --- | --- | --- | --- |
+| **Data parallel** | A full copy of the weights | A different microbatch. Gradients are averaged across replicas | More tokens per step once the model fits |
+| **Tensor parallel** | A slice of each layer's matrices, including the vocabulary matrices | A partial activation. GPUs in the group exchange slices every layer | One layer's math does not fit on one GPU |
+| **Pipeline parallel** | A contiguous band of layers | A microbatch that flows stage to stage | The stack is too deep for one device |
+| **Optimizer sharding** | A slice of the Adam moments (and, in fuller schemes, of the weights) | Its own slice, then a gather when the step needs the full parameter | Optimizer state is larger than the weights alone |
+
+The vocabulary tensors are the wide ones. Embedding is `(V, D)` and the LM head is `(D, V)`. Tensor parallel often cuts them on the V axis, so each GPU stores `V / N` rows and produces a partial logit vector. The loss still scores the full vocabulary. The middle of the network, the blocks sized by D and the FFN width, is where most parameters live. V sizes the edges.
+
+Data parallel is the split you meet first. Tensor and pipeline parallel appear when a single replica no longer fits. Optimizer sharding appears when the moments, not the forward pass, are what overflow memory. The names stack: a run can be data-parallel across nodes and tensor-parallel inside the node.
+
+## 7. What the job writes back
+
+A checkpoint is the run, made restartable. Weights alone are not enough.
+
+| File | Why resume needs it |
+| --- | --- |
+| **Weights** | The values learned so far. This is the model |
+| **Optimizer state** | Adam moments. Drop them and the next step is a cold start with warm weights |
+| **Step, tokens seen, learning rate** | Where the schedule is. The curve is part of the run |
+| **Config** | V, D, layers, T. The loader checks the shapes match |
+| **Tokenizer files** | The same piece → id list the shards were built with |
+
+Rank 0 writes this bundle. The other ranks wait, then everyone continues. Logs beside it are the human view: loss, tokens per second, gradient norm. They are not required to resume. The checkpoint is.
+
+Resume loads that bundle and the same shard order (or a shuffle seed stored with the step). A new tokenizer, or a V that does not match the embedding rows, is a different model. The job should refuse to start.
+
+## 8. Where this hands off
+
+The same machines run the next stage. The files change.
+
+[Aligning an LLM](/insights/aligning-an-llm) keeps this job shape and this vocabulary. Supervised fine-tuning and preference tuning feed different rows (prompts, answers, chosen and rejected pairs) through the same tokenizer. V stays put. The loop is the same four steps on a much smaller token count.
+
+[After Training an LLM](/insights/after-training-an-llm) loads the weights and the tokenizer, and leaves the optimizer state behind. Inference encodes a prompt with that same list, then samples the next id from the V logits. Nothing in that path updates a row.
+
+## Final takeaway
+
+A training job is a pipeline with a frozen alphabet. The vocabulary and the tokenizer turn text into ids before the GPUs start. CPUs assemble those ids into batches of shape `(B, T)`. GPUs run the step that [During Training an LLM](/insights/during-training-an-llm) describes, split across devices so the weights and the optimizer state fit. The checkpoint that comes back carries the weights, the optimizer, the step, and the same tokenizer. Change the piece list and the integers no longer mean what the weights learned.
+
+## Further reading
+
+Primary sources for the files, the host-to-device path, and the splits named above.
+
+| Topic | Resource | Why read it |
+| --- | --- | --- |
+| **7B shape** | [Llama 2: Open Foundation and Fine-Tuned Chat Models](https://arxiv.org/abs/2307.09288) · [Llama-2-7b `config.json`](https://huggingface.co/meta-llama/Llama-2-7b-hf/blob/main/config.json) | Llama 2 states a vocabulary of 32,000 and a context of 4,096, and keeps the Llama 1 architecture for the 7B. The released config is the file section 1 quotes: 32 layers, hidden size 4,096, 32 heads, and `intermediate_size` 11,008 |
+| **Tokenizer files** | [GPT-2 files on the Hub](https://huggingface.co/gpt2/tree/main) · [SentencePiece](https://github.com/google/sentencepiece) | A public GPT-2 checkpoint ships `vocab.json`, `merges.txt`, and `tokenizer.json` together. SentencePiece stores the vocabulary, the segmentation model, and the normalization rules in one `.model` file, which checkpoints name `tokenizer.model` |
+| **Token-id shards** | [Megatron Core datasets](https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/core/datasets/readme.md) | `IndexedDataset` is a memory-mapped `.bin` of token ids plus an `.idx` of sequence lengths and byte offsets |
+| **Pinned batches** | [PyTorch CUDA notes: pinned memory](https://pytorch.org/docs/stable/notes/cuda.html#use-pinned-memory-buffers) | Copies onto the GPU are faster from page-locked host memory. `DataLoader(pin_memory=True)` is how the CPU stages the next batch |
+| **Data parallel** | [DistributedDataParallel](https://pytorch.org/docs/stable/notes/ddp.html) | One process per GPU, a full copy of the weights, and gradients averaged across replicas |
+| **Tensor and pipeline parallel** | [Megatron-LM](https://arxiv.org/abs/1909.08053) · [Megatron-LM on GPU clusters](https://arxiv.org/abs/2104.04473) | The 2019 paper slices each layer, including the vocabulary matrices, across GPUs. The 2021 paper stacks that slice with pipeline stages and data parallel |
+| **Optimizer sharding** | [ZeRO](https://arxiv.org/abs/1910.02054) | Adam moments take more memory than the weights. ZeRO shards the moments first, then the weights, so one replica does not hold the full optimizer state |

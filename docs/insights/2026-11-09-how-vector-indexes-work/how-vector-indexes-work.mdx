@@ -1,0 +1,324 @@
+---
+slug: how-vector-indexes-work
+title: "How Vector Indexes Work: Storage, ANN, and Why Search Is Fast"
+description: "A vector database stores ids, vectors, and metadata. Search is fast because an ANN index skips most of the corpus. Exact kNN is a scan; HNSW, IVF, and PQ trade a little recall for hops instead of a full pass."
+image: ./how-vector-indexes-work.png
+tags:
+  - ai-intelligence
+  - exp
+  - rag
+  - llm
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-09
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Brute-force scan of every vector on the left, HNSW graph hops to nearest neighbours on the right, storage strip of id vector and metadata below](./how-vector-indexes-work.png)
+
+# How Vector Indexes Work: Storage, ANN, and Why Search Is Fast
+
+Teams buy a vector database, paste `similarity_search(k=5)` from a notebook, and assume the engine scored every stored embedding against the question. That would be a table scan: one cosine (or inner product, or L2) per row, cost growing with corpus size times dimension. At a few thousand chunks it works. At a few million 1536-d vectors it is the thing that makes "semantic search" feel like a batch job.
+
+This is an **explainer** of what actually sits on disk (and in RAM), how an approximate nearest-neighbour index is laid out, and why query time hops a graph or probes a few lists instead of walking the whole table. The embedding model that wrote the numbers is a companion primer (coming soon). The ruler that says "near" is a cosine-vs-IP-vs-L2 guide (coming soon). The pipeline around the neighbours is [RAG Is Not a Database](/insights/rag-is-not-a-database). Among storage models, vector is the "similar to this embedding" shape in [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood).
+
+:::tip[THE CLAIM]
+**A vector database is a candidate store: ids, vectors, and metadata. Search is fast because an ANN index skips most of the corpus.** Exact kNN is O(n). HNSW, IVF, and product quantization trade a little recall for hops and probes instead of a full pass. Neighbours are still not permission.
+:::
+
+<!-- truncate -->
+
+## What gets stored: the record, not the brand
+
+Pinecone, Weaviate, Milvus, OpenSearch, Azure AI Search, and `pgvector` disagree on APIs. They agree on the row.
+
+| Field | What it is | Why it exists |
+| --- | --- | --- |
+| **id** | Stable chunk (or item) key | Hydrate text, cite, de-dupe, delete |
+| **vector** | `D` floats from embedding model `M` | The thing you compare |
+| **payload / metadata** | Tenant, ACL, source, type, time | Filter before or after neighbour search |
+| **sparse terms** (optional) | BM25 or learned-sparse posting | Hybrid find; the ANN does not own exact tokens |
+
+The vector is not the document. It is a point in model `M`'s space. Change `M`, dimension, pooling, or normalize recipe and every stored number is in the wrong city. An ingest-pipeline explainer (coming soon) is the write path that produces this row. This page is the structure you search.
+
+Storage encodings you will actually see:
+
+| Encoding | Bytes per dim (typical) | When |
+| --- | --- | --- |
+| **float32** | 4 | Default; exact or HNSW in RAM |
+| **float16 / int8** | 2 / 1 | Fit more vectors in memory |
+| **PQ codes** | fractions of a byte | Billion-scale, or RAM is the bill |
+
+A million 1536-d float32 vectors are about **6 GB** before the graph, inverted lists, or payload. That number is why "keep it in a NumPy array and cosine in a loop" stops being an architecture.
+
+<Details summary="One stored row (conceptual)">
+
+```text
+chunk_id:      chunk-881
+doc_id:        policy-12
+vector:        [0.012, -0.44, 0.91, ...]   # dim D, model M
+sparse_terms:  refund, business, days      # if hybrid
+tenant:        acme
+acl:           finance.read
+source:        https://...
+model_key:     M / D / pool / metric / normalize
+```
+
+Query returns **ids and scores**. The engine does not write the answer. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is generation: next-token write, not nearest-neighbour search.
+
+</Details>
+
+:::tip[TAKEAWAY]
+**The product is a store of records. The speed comes from an extra structure on the vector column.** Ids and metadata are not optional decoration. Without them you cannot filter, cite, or delete.
+:::
+
+## Why brute-force kNN is slow
+
+Exact nearest neighbour is honest: score the query against **every** stored vector, keep the top `k`.
+
+Cost is `n × D` fused multiply-adds per query, plus the time to **read** those bytes. One million vectors, 1536 dimensions: about 1.5 billion operations and a multi-gigabyte scan. GPUs can hide some of that. A naive CPU loop per user question cannot. Ten million vectors is ten times worse. The metric (cosine, inner product, L2) does not change the shape. After L2-normalize, cosine is an inner product. You still visit every row.
+
+Exact search is the right tool when:
+
+- The corpus is small (thousands, maybe low tens of thousands)
+- You are measuring recall of an approximate index (ground truth)
+- You already have a shortlist and want a precise re-score of 50 vectors, not 5 million
+
+It is not how production RAG find runs at corpus scale. If your demo is fast on 800 chunks, you have not met the index yet.
+
+```mermaid
+flowchart LR
+  Q["Query vector"] --> Scan["Score every stored vector"]
+  Store["n vectors x D dims"] --> Scan
+  Scan --> Sort["Keep top-k"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Scan process
+  class Store shared
+  class Sort action
+```
+<br/>
+
+:::tip[TAKEAWAY]
+**Exact kNN is a full pass over `n × D`.** Fine for eval and tiny corpora. At millions of chunks, the architecture is "do not visit every vector."
+:::
+
+## Exact kNN vs approximate NN
+
+| | Exact (flat) | Approximate (ANN) |
+| --- | --- | --- |
+| **What it guarantees** | The true top-k for that metric | High probability of the true neighbours, not a proof |
+| **What you pay** | Time linear in `n` | A recall gap, plus build cost |
+| **Typical names** | FAISS `IndexFlatIP` / `IndexFlatL2`, pgvector with no ANN | HNSW, IVF, PQ, DiskANN, ScaNN |
+| **Use** | Ground truth, small `n`, re-score a shortlist | Online find |
+
+"Approximate" is the wrong scare word. You are not randomly dropping chunks. You are skipping regions of the space that the index has already decided are far. Tune the budget (`ef`, `nprobe`, beam width) and recall at 10 can sit at 0.95-plus on a well-built index. Tune it for "fast demo" and you miss the policy paragraph the question needed. That miss then looks like a model hallucination. It is often an index budget. [Hallucination is a system design problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) starts here as often as it starts in the generator.
+
+:::tip[TAKEAWAY]
+**ANN is a recall-vs-latency contract, not a different similarity metric.** Cosine vs IP vs L2 is a companion decision (coming soon). HNSW vs IVF is how many vectors you refuse to score.
+:::
+
+## How the index is laid out
+
+Build is the write-side job: take the stored vectors and add a structure that lets a query skip. Query is a walk of that structure, then a precise score of a **shortlist**.
+
+```mermaid
+flowchart TB
+  Emb["Embed chunk with model M"] --> Row["Store id, vector, metadata"]
+  Row --> Build{"Which ANN family?"}
+  Build --> H["HNSW: layered graph"]
+  Build --> I["IVF: cluster lists"]
+  Build --> P["PQ: compressed codes"]
+  Build --> D["DiskANN: graph on SSD"]
+  H --> Q["Query: hop or probe, then score a shortlist"]
+  I --> Q
+  P --> Q
+  D --> Q
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Emb actor
+  class Row,H,I,P,D process
+  class Build gate
+  class Q shared
+```
+<br/>
+
+### HNSW: hop a graph
+
+**Hierarchical Navigable Small World** is the default RAM index in a lot of production RAG (pgvector `hnsw`, most managed vector DBs).
+
+Imagine every vector is a city. You add roads to nearby cities, and a few long-distance highways. Search does not inspect every city. It starts at an entry point and keeps walking to a neighbour that is closer to the query, until it cannot.
+
+HNSW stacks that idea in **layers**:
+
+1. The **bottom layer** holds every point, with modest degree `M`.
+2. **Upper layers** hold fewer points (sparse highways).
+3. Search **enters at the top**, greedily hops until a local minimum, **drops one layer**, repeats.
+4. At the bottom you expand a candidate set of size `ef` (or `efSearch`) and return the best `k`.
+
+You visit tens or hundreds of vectors instead of millions. That is the whole speed trick: **greedy hops on a proximity graph**, not a scan.
+
+Knobs:
+
+| Knob | What it does |
+| --- | --- |
+| **M** | How many neighbours each node keeps. Higher: better recall, more RAM, slower build |
+| **efConstruction** | How hard you search while inserting. Higher: better graph, slower ingest |
+| **efSearch / ef** | How wide the query beam is. Higher: better recall, more latency |
+
+Inserts are incremental. Deletes are often "mark and lazily repair," not a free hole. A huge burst of inserts without enough `efConstruction` yields a worse graph than a planned rebuild.
+
+### IVF: probe a few lists
+
+**Inverted File** (IVF) is clustering, then inverted lists. Same family as "posting lists," different key.
+
+1. Train `nlist` **centroids** (coarse quantizer), usually k-means on a sample.
+2. Assign each vector to its nearest centroid. Store it in that centroid's list.
+3. At query time, find the `nprobe` centroids closest to the query.
+4. Scan **only those lists**. Score, keep top-k.
+
+If `nlist` is 4096 and `nprobe` is 8, you skip 4096 − 8 of the buckets. That is why it is fast. It is also why a bad `nprobe` misses a neighbour that sat in the next centroid over.
+
+IVF wants a **train** step. Add a million new vectors that drift from the original centroids and the lists stop matching the space. Rebuild the coarse quantizer when the corpus moves enough. HNSW does not have that particular train step; IVF does.
+
+### PQ: store less, compare anyway
+
+**Product quantization** does not change the hop vs probe story. It changes **what you store**.
+
+Split the `D`-dimensional vector into `m` sub-vectors. Replace each sub-vector with the id of a nearby codebook entry (often 256 entries: one byte). A 1536-d float32 vector (~6 KB) can collapse to a few dozen bytes. Distance is approximated from those codes (asymmetric distance computation) so you never inflate the full floats until a rerank of the shortlist.
+
+IVF + PQ (FAISS `IVF_PQ`, many disk-oriented stores) is the classic "this will not fit in RAM as float32" layout. Quality drops if the codebooks are too coarse. Always **rerank the shortlist with full-precision vectors** when you still have them.
+
+### DiskANN: the graph when RAM is the limit
+
+HNSW wants the graph and the vectors in memory. At billions of points that bill wins. **DiskANN** (Vamana-style graphs) keeps a similar "hop to a closer neighbour" search, but the graph lives on SSD with a beam search and a cache of hot neighbourhoods. Latency is higher than in-RAM HNSW. The point is scale, not beating a warm HNSW on a machine that already holds the index.
+
+ScaNN, NSG, Annoy, and LSH are other skip strategies. Learn HNSW and IVF+PQ first. They cover what most RAG indexes actually run.
+
+:::tip[TAKEAWAY]
+**HNSW hops a layered graph. IVF scans a few cluster lists. PQ compresses the payload. DiskANN moves the graph to SSD.** All four exist to avoid scoring `n` vectors. None of them changes the embedding model or the metric contract.
+:::
+
+## Why search is faster: skip, do not scan
+
+```mermaid
+flowchart LR
+  Q["Query vector"] --> Entry["Entry point or nearest centroids"]
+  Entry --> Walk["Hop graph or probe nprobe lists"]
+  Walk --> Short["Shortlist of candidates"]
+  Short --> Score["Exact score on the shortlist"]
+  Score --> TopK["Top-k ids"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q actor
+  class Walk,Score process
+  class Entry gate
+  class Short shared
+  class TopK action
+```
+<br/>
+
+The query vector is produced by the **same** model `M` that wrote the stored vectors. Then:
+
+1. **Skip** most of the corpus (graph hops or list probes).
+2. **Score** a shortlist with the real metric.
+3. Return **ids**. Hydrate text from the payload or from a system of record.
+
+That is why ANN is fast: the expensive `D`-wide distance runs on hundreds of rows, not millions. The index paid for that at build time (roads, centroids, codebooks).
+
+Two extra paths sit beside the dense index. They are not ANN variants.
+
+**Metadata filters.** `tenant = acme` is not a cosine. **Pre-filter** restricts which nodes or lists you may visit (best when the index supports it; selective filters can destroy HNSW's graph walk). **Post-filter** fetches extra `k` and drops rows that fail the predicate (can return fewer than `k` if you did not over-fetch). ACL belongs here as data you stored at ingest, not as a prompt that says "ignore HR." [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) is who may run the find at all.
+
+**Lexical / sparse.** BM25 and inverted postings match tokens: SKUs, error codes, names. That is a different layout, the one [inverted-index search](/insights/music-search-inverted-index) already unpacked for catalogs. Hybrid RAG runs **both** and fuses ranks. A cosine-only HNSW cannot invent `INV-4821` if those characters never shaped the embedding.
+
+A retrieval-pipeline explainer (coming soon) is the read path that sequences hybrid, filter, rerank, and pack. This page only needs: **the ANN is candidate fetch.**
+
+:::tip[TAKEAWAY]
+**Fast search is skip-then-score, then hydrate ids.** Filters and BM25 are other indexes on the same records. Do not ask HNSW to be a permission system or a keyword engine.
+:::
+
+## What the index does not do
+
+The vector index answers "which stored points are near this query point, cheaply?" That is a smaller question than teams shop for.
+
+| Job | Who owns it |
+| --- | --- |
+| Map text to a vector | Embedding model `M` (primer coming soon) |
+| Define "near" | Metric + normalize (cosine guide coming soon) |
+| Skip the corpus | ANN (this page) |
+| Exact tokens, SKUs | Sparse / BM25 index |
+| Who may see a hit | Policy and ACL on the payload. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) |
+| Whether the pack is enough | Rank, rerank, pack, refuse. [RAG Is Not a Database](/insights/rag-is-not-a-database) |
+| Write the reply | Generative LLM. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) |
+
+Buying Milvus instead of pgvector does not give you governance. A green top-k does not give you a grounded answer. Principles for the pipeline around this store: [G.A.I.N RAG](/frameworks/gain-rag).
+
+:::tip[TAKEAWAY]
+**The index is not the architecture.** It is the candidate store's skip list. Application, policy, and the generator still sit outside it.
+:::
+
+## What you trade: recall, latency, memory, rebuilds
+
+| Knob | Turns up | Turns down |
+| --- | --- | --- |
+| **ef / efSearch** (HNSW) | Recall | Query latency, CPU |
+| **nprobe** (IVF) | Recall | Query latency |
+| **M** (HNSW) | Graph quality, recall | RAM, build time |
+| **nlist** (IVF) | Finer buckets | Train cost; too high with tiny `nprobe` misses |
+| **PQ code size** | RAM headroom | Distance fidelity (rerank to compensate) |
+| **RAM HNSW vs DiskANN** | Tail latency | What you can hold in memory |
+
+Operational facts that do not show up on a vendor comparison slide:
+
+- **The index is married to model `M`.** Re-embed the corpus when the key changes. You cannot "reindex" float32 from a different encoder into the same graph and call it a migration.
+- **IVF centroids go stale.** HNSW graphs degrade if you delete and insert without maintenance. Plan rebuilds; do not treat the index as a write-ahead log.
+- **Measure recall@k on a golden set**, not only p95 latency. A too-small `ef` is a silent quality bug.
+- **pgvector is enough** when Postgres already holds the payload, `n` fits, and you want one operational plane. A dedicated vector DB earns its place for scale, disk graphs, multi-tenant isolation, or ops you do not want to teach Postgres. [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood) is that boundary: vector is a query shape, not a replacement ledger.
+
+<Details summary="Mental model for a query">
+
+```text
+embed(question) with model M
+    -> ANN skip (HNSW hops or IVF probes)
+    -> optional metadata / ACL constraint
+    -> score shortlist with the same metric
+    -> top-k ids
+    -> hydrate text + citations
+    -> (later) rerank, pack, generate
+```
+
+</Details>
+
+:::tip[TAKEAWAY]
+**Budget recall on purpose.** Latency knobs are quality knobs. Rebuild when the model or the corpus distribution moved, not when someone restarts the pod.
+:::
+
+## Final takeaway
+
+A vector database stores **rows**: an id, a dense vector from model `M`, and the metadata you will filter and cite. Brute-force search scores every row. That is honest, and it does not scale.
+
+An **ANN index** is extra structure on those vectors so a query can skip. HNSW hops a layered proximity graph. IVF probes a few cluster lists. PQ shrinks the bytes. DiskANN keeps a graph when RAM will not. You pay with approximate recall, RAM or SSD, and rebuild discipline.
+
+Buy a store if you need ops, filters, and tenancy. Understand the index if you need to explain a 40 ms find, or a missed neighbour that the generator then treated as truth. The neighbours are candidates. [RAG Is Not a Database](/insights/rag-is-not-a-database) still owns the pack.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood) · [Inverted Index Search](/insights/music-search-inverted-index) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood)
+:::

@@ -1,0 +1,214 @@
+---
+slug: cosine-similarity-in-rag
+title: "Cosine Similarity in RAG: The Find Score, Not the Answer"
+description: "Cosine is the default RAG find score because embeddings are trained as directions. Mixing cosine, dot product, and L2, or skipping normalize, silently ranks the wrong chunks."
+image: ./cosine-similarity-in-rag.png
+tags:
+  - ai-intelligence
+  - arch
+  - rag
+  - llm
+  - hallucinations
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-06
+---
+
+import Details from '@theme/Details';
+
+<br/>
+![Two unit vectors sharing a small angle labeled cosine, unnormalized arrows of different length labeled magnitude bias, then a find to rank to pack strip](./cosine-similarity-in-rag.png)
+
+# Cosine Similarity in RAG: The Find Score, Not the Answer
+
+Teams treat cosine vs inner product vs L2 as a vector-database dropdown. Same index, same chunks, three radio buttons. The demo still returns five neighbours. The metric looks like a vendor default.
+
+It is the ruler on the map. An embedding model places meaning in a space. The metric decides which stored point is "near" the question. Pick the wrong ruler, or skip normalize, and you rank the wrong chunks. The generator then writes a fluent answer on that pack. Wrong retrieval, confident cites: that is how [hallucination becomes a system design problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem).
+
+This is a **decision guide**: which similarity metric to use for RAG find, when cosine, inner product, and L2 agree, and what must sit after the score. The pipeline around that score is [RAG Is Not a Database](/insights/rag-is-not-a-database). Neighbours are not permission: [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+
+:::tip[THE CLAIM]
+**Cosine is the default RAG find score because embedding models are trained as directions.** L2-normalize at ingest and at query and cosine, inner product, and Euclidean L2 rank the same neighbours. Mix metrics, or skip normalize, and the index is silently wrong. Cosine is recall, not truth. Hybrid, re-rank, and governance still sit downstream.
+:::
+
+<!-- truncate -->
+
+## The bottom line first
+
+- **Treat the metric as an index contract**, not a vendor preference. Model id, dimension, pooling, normalize, and metric are one key.
+- **Default text RAG:** L2-normalize at ingest and at query. Cosine or inner product then rank the same.
+- **Mix cosine, IP, and L2, or skip normalize,** and you compare maps of different cities. The API still returns 200.
+- **Cosine cannot replace BM25** for SKUs, invoice numbers, error codes, and names. Hybrid exists for that.
+- **After find:** rank, filter, pack. A 0.82 neighbour is not evidence and not entitlement.
+- **Alert on score quality,** not only on empty result sets. Always-returning-k is how wrong retrieval ships.
+
+## What cosine actually scores
+
+Cosine measures the **angle** between two vectors, not their length: `cos(q, d) = (q · d) / (|q| |d|)`.
+
+Range is `-1` to `1`. `1` is the same direction. `0` is orthogonal. `-1` is opposite. Retrieval almost always keeps the top **positive** neighbours.
+
+If `q` and `d` are already unit length (L2-normalized), the denominators are `1`, and cosine is just a dot product. That is why production pipelines normalize twice: once when the chunk is indexed, once when the question is embedded.
+
+<Details summary="Cosine equals inner product on unit vectors">
+
+```text
+If |q| = 1 and |d| = 1:
+cos(q, d) = q · d = sum_i (q_i * d_i)
+```
+
+Inner-product indexes (IP) and cosine indexes then produce the same ranking. They disagree as soon as one side skipped normalize.
+
+On unit vectors, Euclidean L2 ranks the same set too:
+
+```text
+||q - d||^2 = 2 - 2 (q · d)
+```
+
+Larger cosine, smaller L2. Same order. Different number on the dashboard.
+
+</Details>
+
+The map that produced `q` and `d` is a frozen embedding model. This page is the ruler. The embedding-model primer (coming soon) is how text becomes a vector. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is generation. Do not mix those three objects.
+
+## The metric menu
+
+These are the scores vector databases actually expose for dense RAG: Pinecone, pgvector, FAISS, Weaviate, Milvus, Azure AI Search, OpenSearch.
+
+| Metric | What it measures | Better means | When it is the right choice | RAG catch |
+| --- | --- | --- | --- | --- |
+| **Cosine similarity** | Angle between vectors | Higher | Default for text embedders (OpenAI, Cohere, E5, GTE, Voyage) | Must use the same normalize recipe on ingest and query |
+| **Dot product / inner product (IP)** | Angle and length | Higher | Model trained with MIPS, or cosine after L2-norm | If vectors are not normalized, longer chunks can win because the vector is longer, not better |
+| **Euclidean / L2 distance** | Straight-line distance | Lower | Image embeddings, clustering, indexes that only speak L2 | Different ranking than cosine unless every vector is unit length |
+| **Manhattan / L1** | Sum of absolute diffs | Lower | Sparse or noisy coordinates; some engines expose it | Rare for dense text RAG. Do not pick it because it is in the dropdown |
+
+On **unit vectors**, cosine, IP, and L2 produce the **same ranking**. They disagree when magnitude is left in. That is the whole decision for most text RAG: normalize, then cosine or IP is a storage detail.
+
+A 2-wide toy. Real models use hundreds or thousands of dimensions. The trap is the same.
+
+Query `q = [1.00, 0.00]`.
+
+| Chunk | Vector | Length | Inner product vs q | Cosine vs q | IP winner? | Cosine winner? |
+| --- | --- | --- | --- | --- | --- | --- |
+| Right paraphrase | `[0.90, 0.20]` | `0.92` | `0.90` | `0.98` | no | **yes** |
+| Long off-topic | `[2.00, 2.00]` | `2.83` | `2.00` | `0.71` | **yes** | no |
+
+Raw inner product picks the long vector. Cosine picks the paraphrase. L2-normalize both chunks and the two scores agree again. Skip that step in production and "the index is working" while the wrong article sits at rank one.
+
+Late-interaction models (ColBERT) and learned-sparse retrievers (SPLADE) are **different find architectures**. They are not a fourth radio button next to cosine. This guide is the dense-vector dropdown.
+
+## Why RAG defaults to cosine
+
+Embedding models for retrieval are trained **contrastive**. A query and a passage that belong together are pulled together in vector space. Passages that do not are pushed away. The thing being rewarded is **direction**: paraphrases should point the same way.
+
+Consequences for the index:
+
+- **Magnitude is usually not the signal.** Chunk length, pooling, and a few large coordinates can inflate a vector without making it more about the question. Cosine throws that length away.
+- **Normalize once, search cheap.** After L2-norm, cosine is an inner product. ANN indexes (HNSW, IVF, DiskANN, FAISS `IndexFlatIP`) like that contract.
+- **The space is a training contract.** Cosine is not a law of language. It is whatever the contrastive pairs taught. Domain shift (legal, clinical, internal jargon) is a new geometry, not a longer prompt.
+
+```mermaid
+flowchart LR
+  Q["Query text"] --> E1["Embed query"]
+  C["Chunk corpus"] --> E2["Embed chunks once"]
+  E2 --> N1["L2-normalize"]
+  E1 --> N2["L2-normalize"]
+  N1 --> Idx["Vector index<br/>cosine or IP"]
+  N2 --> Score["Score vs index"]
+  Idx --> Score
+  Score --> TopK["Top-k candidates"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q,C actor
+  class E1,E2,N1,N2,Score process
+  class Idx shared
+  class TopK action
+```
+<br/>
+
+Same weights on both paths. If ingest used `model M, dim 768, cosine, mean-pool` and query uses anything else, you are not searching the corpus you think you indexed.
+
+## What cosine cannot do
+
+[RAG Is Not a Database](/insights/rag-is-not-a-database) already said it: relevance is not cosine similarity alone. The find score is stage one.
+
+| Layer | What it is | Role vs cosine |
+| --- | --- | --- |
+| **BM25 / keyword / sparse** | Lexical match | Catches `invoice-4821`, SKUs, error codes, names cosine often misses |
+| **Hybrid (dense + sparse)** | Fuse cosine rank with BM25 (RRF is common) | Default enterprise pattern for mixed paraphrase and exact-token questions |
+| **MMR / diversity** | Penalize near-duplicate neighbours | Stops five paraphrases of the same paragraph filling the context pack |
+| **Cross-encoder re-ranker** | Reads query and chunk *together* | Better ranking; too slow to run on the whole corpus |
+| **Metadata / ACL filters** | Tenant, doc type, time, clearance | Cosine will happily return a neighbour the caller must not see |
+
+Typical production stack: **hybrid retrieve (cosine + BM25) → filter → re-rank → pack context.** Cosine is the find score. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) still decides whether that find may run, and [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) still wraps the tool. Principles for that pipeline: [G.A.I.N RAG](/frameworks/gain-rag).
+
+A dual encoder embeds the query and the document *separately*, then compares the two vectors. That is why you can pre-compute every document vector and search with ANN. A cross-encoder scores the pair jointly. Do not ask the embedding model, or the cosine index, to do the re-ranker's job.
+
+## How to choose
+
+```mermaid
+flowchart TB
+  Q["What are you matching?"] --> Exact["Exact IDs, SKUs, error codes"]
+  Q --> Sem["Paraphrase and meaning"]
+  Exact --> BM["BM25 or hybrid first"]
+  Sem --> Card["Read the embedding model card"]
+  Card --> Norm{"Vectors L2-normalized?"}
+  Norm -->|yes| Cos["Cosine or IP: same ranking"]
+  Norm -->|no| Trained{"Did the model train with magnitude?"}
+  Trained -->|no: a direction embedder| Fix["Normalize, then cosine or IP"]
+  Trained -->|yes: MIPS / unnormalized IP| IP["Inner product. Do not strip length"]
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Q,Exact,Sem actor
+  class Norm,Trained gate
+  class Card,Fix process
+  class Cos,IP shared
+  class BM action
+```
+<br/>
+
+| Situation | Choose |
+| --- | --- |
+| Text RAG with a dual-encoder embedder (the usual case) | L2-normalize both sides. Index as **cosine** or **IP**. They rank the same. |
+| Vendor index only speaks L2 | Fine **if** every stored vector and the query are unit length. Then L2 ranks the cosine list. |
+| Model card says unnormalized inner product / MIPS | **IP**. Do not cosine-normalize away the magnitude the model learned. |
+| Image embeddings, some CLIP setups | Follow the model card. Often L2. Do not assume the text-RAG default. |
+| Questions that contain IDs, SKUs, ticket numbers | **Hybrid**: BM25 (or sparse) plus cosine. Not a different dense metric. |
+| You already have a shortlist of 20-50 chunks | **Cross-encoder re-rank**, then pack. Changing ANN from cosine to L2 will not do this job. |
+
+Pin the choice in the index key next to the model id. Changing the metric means re-embedding, or at least re-indexing, the corpus. There is no cheap "flip the dropdown" migration.
+
+## When the score lies
+
+A neighbour with a high cosine is a candidate. It is not a grounded answer, and it is not permission.
+
+| Failure | What happened | What to do |
+| --- | --- | --- |
+| **Metric mismatch** | Ingest cosine, query L2, or normalize on one side only | Treat model + dim + pool + metric + normalize as one deployable. Rebuild if any field changes. |
+| **Magnitude bias** | Unnormalized IP prefers long chunks | Normalize for direction embedders. Inspect length vs score on a golden set. |
+| **0.82 as truth** | Rank-1 chunk is on-topic and wrong (old policy, wrong product, near-miss) | Thresholds, hybrid overlap, re-rank, abstain. See [RAG Is Not a Database](/insights/rag-is-not-a-database). |
+| **0.82 as permission** | Neighbour the caller is not entitled to | Filter before pack. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). |
+| **Always-returning-k** | Empty-result alerts stay green; the wrong five chunks always arrive | Score floors, paraphrase eval set, overlap with lexical hits. The embedding call returning 200 is not a quality signal. |
+
+If you only alert on empty result sets, you will ship a retrieval path that always returns five chunks and routinely returns the wrong five.
+
+## Key takeaways
+
+- **Choose the metric the embedder was trained for, then freeze it** with model id, dimension, pooling, and normalize. The dropdown is not a tuning knob.
+- **For text RAG, L2-normalize both sides.** Cosine and inner product then rank the same. L2 does too, on those unit vectors.
+- **Use hybrid when the question has exact tokens.** A different dense metric will not recover `INV-4821`.
+- **Re-rank the shortlist.** ANN cosine is candidate fetch. A cross-encoder is ranking. Do not collapse those jobs.
+- **A high neighbour score is recall, not truth and not entitlement.** Rank, filter, pack, and abstain still sit downstream.
+
+:::info[Builds on]
+[RAG Is Not a Database](/insights/rag-is-not-a-database) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Hallucinations Is a System Design Problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) · [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime)
+:::

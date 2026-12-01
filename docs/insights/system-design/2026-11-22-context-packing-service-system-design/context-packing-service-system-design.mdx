@@ -1,0 +1,173 @@
+---
+slug: context-packing-service-system-design
+title: "Context Packing Service: Fitting Evidence Into the Token Budget"
+description: "System design of context packing for enterprise RAG: dedupe, compress, expand, group, and fit ranked chunks into the generation model's token budget without losing citations or ACLs."
+image: ./context-packing-service-system-design.png
+tags:
+  - ai-intelligence
+  - arch
+  - system-design
+  - rag
+  - llm
+  - hallucinations
+authors: [iamsharmajitender]
+draft: true
+date: 2026-11-22
+---
+
+<br/>
+![Ranked chunks flowing into a context packing stage then a compact evidence package for the generation model](./context-packing-service-system-design.png)
+
+# Context Packing Service: Fitting Evidence Into the Token Budget
+
+*Ranked chunks are candidates. The generation model only sees what packing keeps.*
+
+Enterprise RAG pulls passages from Confluence, SharePoint, and internal wikis. Retrieval and reranking surface the right neighbourhood. They do not decide what fits in the prompt. Paste the top ten and you still ship duplicates, overlapping sections, thin child chunks without their parent heading, and a token bill that crowds out the answer.
+
+This is an **architecture breakdown** of a dedicated Context Packing Service: the stage between rerank and generate that builds a compact, attributable evidence pack. Sibling framing: [RAG Is Not a Database](/insights/rag-is-not-a-database). When agents propose retrieve tools, [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) still owns who may see a chunk. Fluent answers on a thin pack are [a system design problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem), not a weak chat model.
+
+:::tip[THE CLAIM]
+**Context packing is a dedicated stage between rerank and generate.** It maximises useful, non-redundant, attributable evidence inside the model budget. It is not retrieval. It is not "summarise everything with an LLM" by default. Deterministic packing must produce a valid pack; LLM-assisted compression is an optional enhancement.
+:::
+
+**Full architecture:** [services, APIs, store keys, and the request path](/architecture/context-packing-service-architecture)
+
+<!-- truncate -->
+
+## Where it sits
+
+Pack after relevance is scored. Pack before the generation call.
+
+```mermaid
+flowchart LR
+    User["User / agent"] --> Orch["RAG orchestrator"]
+    Orch --> Retr["Retrieval"]
+    Retr --> Rank["Reranking"]
+    Rank --> Pack["Context Packing"]
+    Pack --> Gen["LLM generation"]
+    Gen --> Guard["Guardrails"]
+    Guard --> Out["Final response"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class User actor
+    class Orch,Guard gate
+    class Retr,Rank,Pack,Gen process
+    class Out action
+```
+<br/>
+
+| Position | Why |
+| --- | --- |
+| **Before rerank** | You have not established relevance. Packing optimises noise. |
+| **After rerank** | Scores and ranks exist. Keep, expand, compress, or drop with evidence. |
+| **Before generate** | The model receives a budget-compliant, cited pack. |
+
+Packing does not replace retrieve or rerank. It consumes their output and returns an evidence package to the orchestrator.
+
+## The packing engines
+
+One deployable service. Several logical engines. Start as modules, not microservices.
+
+```mermaid
+flowchart TB
+    In["Reranked chunks"] --> Dedup["Deduplication"]
+    Dedup --> Comp["Contextual compression"]
+    Comp --> Exp["Parent-child expansion"]
+    Exp --> Group["Semantic grouping"]
+    Group --> Budget["Token budget optimisation"]
+    Budget --> Order["Context ordering"]
+    Order --> Asm["Assembly and citations"]
+    Asm --> Pack["Evidence package"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class In actor
+    class Dedup,Comp,Exp,Group,Budget,Order,Asm process
+    class Pack runtime
+```
+<br/>
+
+| Engine | Job |
+| --- | --- |
+| **Deduplication** | Drop exact and near-duplicate passages across spaces and sites |
+| **Contextual compression** | Keep query-relevant sentences or a constrained summary |
+| **Parent-child expansion** | Pull parent or sibling context when a child hit is too thin |
+| **Semantic grouping** | Cluster related evidence so the model sees topics, not a shuffle |
+| **Token budget** | Fit instructions, history, query, evidence, and output reserve |
+| **Ordering** | Place evidence so related facts stay together |
+| **Assembly and citations** | Emit structured passages with document, chunk, URL, version |
+
+Technology options per engine belong in the architecture companion. The essay claim is the stage and the ownership: application logic first, embeddings and NLP where needed, generative models only when selective compression pays for itself.
+
+## Deterministic first
+
+| Strategy | Needs a generative LLM? |
+| --- | --- |
+| Exact dedupe, token count, budget select, order, cite | No |
+| Semantic dedupe, extractive compression, clustering | Embeddings / NLP, not a chat model |
+| Abstractive compression, map-reduce summarisation | Yes, optional |
+
+If the compression model is down, packing still returns a valid pack from deterministic steps. That is the availability and cost story: do not make every RAG query depend on a second LLM.
+
+## Worked example
+
+Question: "What are the API security requirements across our architecture standards and implementation guidelines?"
+
+Illustrative flow after rerank returns about 50 chunks:
+
+| Stage | Activity | Example outcome |
+| --- | --- | --- |
+| 1 | Receive reranked chunks | 50 chunks |
+| 2 | Exact and semantic dedupe | 38 unique |
+| 3 | Contextual compression | Drop irrelevant sentences |
+| 4 | Parent-child expansion | Expand 5 thin hits |
+| 5 | Semantic grouping | Group by security topic |
+| 6 | Token calculation | Model-compatible tokenizer |
+| 7 | Budget optimisation | Select within available context |
+| 8 | Ordering | Topic then authority |
+| 9 | Assembly | Structured evidence package |
+| 10 | Generation | Orchestrator calls the target LLM |
+
+Numbers are illustrative. Log drops (`dropped_for_budget`, `dropped_as_duplicate`) the same way you log retrieval hits.
+
+## Map-reduce when volume explodes
+
+Hundreds of documents can exceed even aggressive compression. The orchestrator may invoke map-reduce packing:
+
+1. **Map:** batch passages, extract query-focused intermediates, keep source ids.
+2. **Reduce:** merge, flag conflicts and exceptions, emit one consolidated pack.
+
+Use it when retrieval volume or question breadth warrants it. Skip it on ordinary queries. Extra latency and inference cost are real.
+
+## Access control stays upstream
+
+Packing must not weaken decisions made at retrieve time.
+
+- Accept only chunks already authorised for the caller.
+- Re-check ACL before parent expansion.
+- Do not mix authorised and unauthorised text in compression or summaries.
+- Intermediate summaries inherit source restrictions.
+- Avoid cross-user caches of packed contexts that contain sensitive passages.
+- Audit which document and chunk ids entered generation.
+
+Compression is never a permission bypass. Enforcement framing: [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+
+## Phased build
+
+| Phase | Ship |
+| --- | --- |
+| **1: Core** | Token counting, exact dedupe, metadata filters, relevance-based budget select, ordering, citations |
+| **2: Intelligent** | Semantic dedupe, extractive compression, parent-child expand, grouping, dynamic selection |
+| **3: LLM-assisted** | Abstractive compression, query-focused extraction, map-reduce, conflict callouts |
+
+Phase 1 is deterministic and cheap. Phase 3 stays behind complexity and volume gates.
+
+:::tip[TAKEAWAY]
+**The pack is a designed object:** budget, diversity, citations, and ACL inheritance. Rerank orders candidates. Packing decides what the generation model is allowed to see. If packing depends on a generative LLM to return anything at all, you have built a second single point of failure into every RAG answer.
+:::
