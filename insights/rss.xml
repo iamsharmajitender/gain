@@ -142,24 +142,24 @@
             <category>Observability</category>
         </item>
         <item>
-            <title><![CDATA[Load Balancer - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/load-balancer-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/load-balancer-under-the-hood</guid>
-            <pubDate>Sat, 18 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.]]></description>
-            <content:encoded><![CDATA[Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
             <title><![CDATA[HTTP/1.1 vs HTTP/2 vs HTTP/3 - Under the Hood]]></title>
             <link>https://jitendersharma.dev/insights/http-1-vs-http-2-vs-http-3-under-the-hood</link>
             <guid>https://jitendersharma.dev/insights/http-1-vs-http-2-vs-http-3-under-the-hood</guid>
             <pubDate>Sat, 18 Jul 2026 00:00:00 GMT</pubDate>
             <description><![CDATA[One HTTP application model, three wire contracts: text + TCP, multiplexed binary on TLS/TCP, and HTTP over QUIC on UDP. Head-of-line blocking, streams, and when each wins.]]></description>
             <content:encoded><![CDATA[One HTTP application model, three wire contracts: text + TCP, multiplexed binary on TLS/TCP, and HTTP over QUIC on UDP. Head-of-line blocking, streams, and when each wins.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Observability</category>
+        </item>
+        <item>
+            <title><![CDATA[Load Balancer - Under the Hood]]></title>
+            <link>https://jitendersharma.dev/insights/load-balancer-under-the-hood</link>
+            <guid>https://jitendersharma.dev/insights/load-balancer-under-the-hood</guid>
+            <pubDate>Sat, 18 Jul 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.]]></description>
+            <content:encoded><![CDATA[Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Explainer</category>
             <category>Under the Hood</category>
@@ -229,24 +229,24 @@
             <category>Compliance</category>
         </item>
         <item>
-            <title><![CDATA[CDN - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/cdn-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/cdn-under-the-hood</guid>
-            <pubDate>Tue, 14 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.]]></description>
-            <content:encoded><![CDATA[A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
             <title><![CDATA[TCP vs UDP - Under the Hood]]></title>
             <link>https://jitendersharma.dev/insights/tcp-vs-udp-under-the-hood</link>
             <guid>https://jitendersharma.dev/insights/tcp-vs-udp-under-the-hood</guid>
             <pubDate>Tue, 14 Jul 2026 00:00:00 GMT</pubDate>
             <description><![CDATA[TCP is a reliable byte stream with handshake, ACKs, and congestion control. UDP is datagrams with no delivery guarantee. Components, steps, use cases, and which failures people mislabel as app bugs.]]></description>
             <content:encoded><![CDATA[TCP is a reliable byte stream with handshake, ACKs, and congestion control. UDP is datagrams with no delivery guarantee. Components, steps, use cases, and which failures people mislabel as app bugs.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Observability</category>
+        </item>
+        <item>
+            <title><![CDATA[CDN - Under the Hood]]></title>
+            <link>https://jitendersharma.dev/insights/cdn-under-the-hood</link>
+            <guid>https://jitendersharma.dev/insights/cdn-under-the-hood</guid>
+            <pubDate>Tue, 14 Jul 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.]]></description>
+            <content:encoded><![CDATA[A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Explainer</category>
             <category>Under the Hood</category>
