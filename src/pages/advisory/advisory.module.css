@@ -95,6 +95,14 @@
   margin-bottom: 0;
 }
 
+@media (min-width: 1100px) {
+  .helpList {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem 2rem;
+  }
+}
+
 .helpItem {
   display: flex;
   gap: 1rem;

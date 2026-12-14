@@ -16,6 +16,8 @@
   --gain-green: #22c55e;
   --gain-purple: #a855f7;
   --gain-orange: #f97316;
+  /* Shared page column. Wider than a reading measure, short of the viewport. */
+  --gain-shell: 90rem;
 
   --ifm-font-family-base: 'Inter', system-ui, -apple-system, sans-serif;
   --ifm-heading-font-weight: 700;
@@ -361,7 +363,19 @@ button.gain-sidebar__link {
 
 /* ── Doc content ── */
 .theme-doc-markdown {
-  max-width: 900px;
+  max-width: none;
+}
+
+/* Article + contents use the same shell as Insights, flush to the sidebar. */
+@media (min-width: 997px) {
+  [class*='docMainContainer'] > .container {
+    width: min(100%, var(--gain-shell));
+    max-width: var(--gain-shell);
+    margin-left: 0;
+    margin-right: auto;
+    padding-left: 2rem;
+    padding-right: 1.25rem;
+  }
 }
 
 .theme-doc-markdown h1 {
@@ -4456,15 +4470,30 @@ html.gain-zoom-open {
 
 .gain-insights-page__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1200px);
+  grid-template-columns: minmax(0, 1fr);
   justify-content: center;
   gap: 2rem;
-  max-width: 1200px;
+  width: min(100%, var(--gain-shell));
+  max-width: var(--gain-shell);
   margin: 0 auto;
 }
 
 .gain-insights-page__inner--with-toc {
-  grid-template-columns: minmax(0, 760px) 220px;
+  grid-template-columns: minmax(0, 1fr) 16.5rem;
+}
+
+/* About and Advisory: two readable columns inside the same shell. */
+@media (min-width: 1100px) {
+  .gain-insights-page__main [class*='tabBox'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 2.5rem;
+    align-items: start;
+  }
+
+  .gain-insights-page__main [class*='tabBox'] > :not(p) {
+    grid-column: 1 / -1;
+  }
 }
 
 .gain-insights-tags-nav {
@@ -4611,9 +4640,11 @@ html[data-architecture-index] main {
   max-width: none;
 }
 
-html[data-architecture-index] main > .container {
-  max-width: none !important;
-  width: 100%;
+html[data-architecture-index] main > .container,
+html[data-architecture-index] [class*='docMainContainer'] > .container {
+  width: min(100%, calc(var(--gain-shell) + 3rem)) !important;
+  max-width: calc(var(--gain-shell) + 3rem) !important;
+  margin-inline: auto !important;
   padding: 2.5rem 1.5rem 4rem !important;
 }
 
@@ -4627,8 +4658,8 @@ html[data-architecture-index] .col {
 }
 
 html[data-architecture-index] .gain-architecture-index {
-  max-width: 1200px;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 
 @media (max-width: 996px) {
@@ -4836,7 +4867,7 @@ html[data-architecture-index] .gain-view-counter {
 }
 
 .blog-post-page .gain-insights-page__main .markdown {
-  max-width: 900px;
+  max-width: 46rem;
   font-size: 1rem;
   line-height: 1.7;
 }
