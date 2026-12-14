@@ -4,253 +4,267 @@
         <title>Jitender Sharma Blog</title>
         <link>https://jitendersharma.dev/insights</link>
         <description>Jitender Sharma Blog</description>
-        <lastBuildDate>Mon, 17 Aug 2026 00:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Sun, 13 Dec 2026 00:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
         <item>
-            <title><![CDATA[Enterprise AI Workflow Patterns: Autonomy vs Control]]></title>
-            <link>https://jitendersharma.dev/insights/enterprise-ai-workflow-patterns-autonomy-vs-control</link>
-            <guid>https://jitendersharma.dev/insights/enterprise-ai-workflow-patterns-autonomy-vs-control</guid>
-            <pubDate>Mon, 17 Aug 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Choose between single inference, fully autonomous agents, deterministic workflows, and guided hybrid agents. Comparison matrix, JSON contracts, and when to escalate from one call to a full agent.]]></description>
-            <content:encoded><![CDATA[Choose between single inference, fully autonomous agents, deterministic workflows, and guided hybrid agents. Comparison matrix, JSON contracts, and when to escalate from one call to a full agent.]]></content:encoded>
-            <category>AI &amp; Intelligence</category>
-            <category>Architecture</category>
-            <category>Agents</category>
-            <category>RAG</category>
-            <category>Policy</category>
+            <title><![CDATA[Key Agreement, Signatures, and Data Encryption Under the Hood]]></title>
+            <link>https://jitendersharma.dev/insights/key-agreement-signatures-and-encryption</link>
+            <guid>https://jitendersharma.dev/insights/key-agreement-signatures-and-encryption</guid>
+            <pubDate>Sun, 13 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.]]></description>
+            <content:encoded><![CDATA[How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>G.A.I.N</category>
+            <category>Quantum Computing</category>
         </item>
         <item>
-            <title><![CDATA[One Agent with Routes vs Specialized Agents: When to Split]]></title>
-            <link>https://jitendersharma.dev/insights/one-agent-routes-vs-specialized-agents</link>
-            <guid>https://jitendersharma.dev/insights/one-agent-routes-vs-specialized-agents</guid>
-            <pubDate>Sat, 15 Aug 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Enterprise agent architecture: when a shared runtime with governed routes is enough, and when different execution boundaries require specialized agents.]]></description>
-            <content:encoded><![CDATA[Enterprise agent architecture: when a shared runtime with governed routes is enough, and when different execution boundaries require specialized agents.]]></content:encoded>
-            <category>AI &amp; Intelligence</category>
+            <title><![CDATA[AES Explained: How One Secret Key Protects Billions of Transactions]]></title>
+            <link>https://jitendersharma.dev/insights/aes-encryption-under-the-hood</link>
+            <guid>https://jitendersharma.dev/insights/aes-encryption-under-the-hood</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.]]></description>
+            <content:encoded><![CDATA[AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking]]></title>
+            <link>https://jitendersharma.dev/insights/ecc-encryption-under-the-hood</link>
+            <guid>https://jitendersharma.dev/insights/ecc-encryption-under-the-hood</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.]]></description>
+            <content:encoded><![CDATA[Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?]]></title>
+            <link>https://jitendersharma.dev/insights/harvest-now-decrypt-later</link>
+            <guid>https://jitendersharma.dev/insights/harvest-now-decrypt-later</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.]]></description>
+            <content:encoded><![CDATA[An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA]]></title>
+            <link>https://jitendersharma.dev/insights/hashing-and-digital-signatures</link>
+            <guid>https://jitendersharma.dev/insights/hashing-and-digital-signatures</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.]]></description>
+            <content:encoded><![CDATA[A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?]]></title>
+            <link>https://jitendersharma.dev/insights/migrating-to-post-quantum</link>
+            <guid>https://jitendersharma.dev/insights/migrating-to-post-quantum</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></description>
+            <content:encoded><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms]]></title>
+            <link>https://jitendersharma.dev/insights/post-quantum-algorithms</link>
+            <guid>https://jitendersharma.dev/insights/post-quantum-algorithms</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></description>
+            <content:encoded><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Designing a Quantum-Ready Bank: A Future-State Reference Architecture]]></title>
+            <link>https://jitendersharma.dev/insights/quantum-ready-bank</link>
+            <guid>https://jitendersharma.dev/insights/quantum-ready-bank</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></description>
+            <content:encoded><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
             <category>Architecture</category>
-            <category>Agents</category>
-            <category>Policy</category>
-            <category>G.A.I.N</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
         </item>
         <item>
-            <title><![CDATA[Agent Identity: Who Is Asking vs Which Software Is Acting]]></title>
-            <link>https://jitendersharma.dev/insights/agent-identity</link>
-            <guid>https://jitendersharma.dev/insights/agent-identity</guid>
-            <pubDate>Thu, 06 Aug 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[User identity answers who is asking; agent identity answers which software is acting. Least privilege, audit, revoke, and dual gateway checks for real-time and batch.]]></description>
-            <content:encoded><![CDATA[User identity answers who is asking; agent identity answers which software is acting. Least privilege, audit, revoke, and dual gateway checks for real-time and batch.]]></content:encoded>
+            <title><![CDATA[How Does Encryption Work?]]></title>
+            <link>https://jitendersharma.dev/insights/how-encryption-works</link>
+            <guid>https://jitendersharma.dev/insights/how-encryption-works</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools.]]></description>
+            <content:encoded><![CDATA[Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[The Enterprise Architect's Guide to Post-Quantum Readiness]]></title>
+            <link>https://jitendersharma.dev/insights/post-quantum-readiness</link>
+            <guid>https://jitendersharma.dev/insights/post-quantum-readiness</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.]]></description>
+            <content:encoded><![CDATA[Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Architecture</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[RSA Explained: How Public and Private Keys Protect Our Digital World]]></title>
+            <link>https://jitendersharma.dev/insights/rsa-explained</link>
+            <guid>https://jitendersharma.dev/insights/rsa-explained</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.]]></description>
+            <content:encoded><![CDATA[RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions]]></title>
+            <link>https://jitendersharma.dev/insights/tls-pki-and-certificates</link>
+            <guid>https://jitendersharma.dev/insights/tls-pki-and-certificates</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></description>
+            <content:encoded><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Why Quantum Computing Threatens Today's Encryption]]></title>
+            <link>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</link>
+            <guid>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></description>
+            <content:encoded><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[Post-Quantum Cryptography: The Emerging Encryption Threat]]></title>
+            <link>https://jitendersharma.dev/insights/post-quantum-cryptography-threat</link>
+            <guid>https://jitendersharma.dev/insights/post-quantum-cryptography-threat</guid>
+            <pubDate>Sun, 06 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.]]></description>
+            <content:encoded><![CDATA[Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.]]></content:encoded>
             <category>Governance &amp; Trust</category>
-            <category>Architecture</category>
-            <category>Agents</category>
+            <category>Point of View</category>
+            <category>Compliance</category>
+            <category>Quantum Computing</category>
+        </item>
+        <item>
+            <title><![CDATA[The AI Governance Lifecycle: Controls a Regulated Bank Can Defend]]></title>
+            <link>https://jitendersharma.dev/insights/ai-governance-lifecycle</link>
+            <guid>https://jitendersharma.dev/insights/ai-governance-lifecycle</guid>
+            <pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[How a regulated bank turns AI governance into a lifecycle: classify the use case, bind what an agent may do, and prove the system stays inside risk appetite.]]></description>
+            <content:encoded><![CDATA[How a regulated bank turns AI governance into a lifecycle: classify the use case, bind what an agent may do, and prove the system stays inside risk appetite.]]></content:encoded>
+            <category>Governance &amp; Trust</category>
+            <category>Explainer</category>
             <category>Policy</category>
             <category>Compliance</category>
+            <category>Agents</category>
             <category>G.A.I.N</category>
         </item>
         <item>
-            <title><![CDATA[Spotify Music Streaming Pipeline: From Upload to Search and Play]]></title>
-            <link>https://jitendersharma.dev/insights/spotify-music-streaming-pipeline</link>
-            <guid>https://jitendersharma.dev/insights/spotify-music-streaming-pipeline</guid>
-            <pubDate>Wed, 05 Aug 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[How a Spotify-class stack turns a master upload into searchable catalog and playable audio: ingest, multi-bitrate encode, search index, multi-CDN delivery, and client ABR over HTTP range requests.]]></description>
-            <content:encoded><![CDATA[How a Spotify-class stack turns a master upload into searchable catalog and playable audio: ingest, multi-bitrate encode, search index, multi-CDN delivery, and client ABR over HTTP range requests.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Architecture</category>
-            <category>System Design</category>
-            <category>Observability</category>
-        </item>
-        <item>
-            <title><![CDATA[Spotify Music Discovery: Inverted Index Search Explained]]></title>
-            <link>https://jitendersharma.dev/insights/music-search-inverted-index</link>
-            <guid>https://jitendersharma.dev/insights/music-search-inverted-index</guid>
-            <pubDate>Wed, 05 Aug 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[System design of inverted index search with a Spotify worked example: catalog vs index, title artist album lyrics postings, autocomplete, fuzzy match, ranking, and play hydration.]]></description>
-            <content:encoded><![CDATA[System design of inverted index search with a Spotify worked example: catalog vs index, title artist album lyrics postings, autocomplete, fuzzy match, ranking, and play hydration.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Architecture</category>
-            <category>System Design</category>
-        </item>
-        <item>
-            <title><![CDATA[After Training an LLM: From Frozen Weights to Token-by-Token Inference]]></title>
-            <link>https://jitendersharma.dev/insights/after-training-an-llm</link>
-            <guid>https://jitendersharma.dev/insights/after-training-an-llm</guid>
-            <pubDate>Wed, 29 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[What happens once training stops: frozen weights, prefill vs decode, sampling, the KV cache, and the serving tricks that make inference faster without changing what the model knows.]]></description>
-            <content:encoded><![CDATA[What happens once training stops: frozen weights, prefill vs decode, sampling, the KV cache, and the serving tricks that make inference faster without changing what the model knows.]]></content:encoded>
+            <title><![CDATA[What Is Enterprise AI Strategy: Where to Invest, Why, and How to Scale]]></title>
+            <link>https://jitendersharma.dev/insights/what-is-enterprise-ai-strategy</link>
+            <guid>https://jitendersharma.dev/insights/what-is-enterprise-ai-strategy</guid>
+            <pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[AI strategy is the portfolio decision of where a bank uses AI, why the spend is justified, and how adoption scales past pilots into measurable outcomes.]]></description>
+            <content:encoded><![CDATA[AI strategy is the portfolio decision of where a bank uses AI, why the spend is justified, and how adoption scales past pilots into measurable outcomes.]]></content:encoded>
             <category>Strategy &amp; Architecture</category>
+            <category>Point of View</category>
+            <category>G.A.I.N</category>
+            <category>Policy</category>
+            <category>Compliance</category>
+        </item>
+        <item>
+            <title><![CDATA[Forward Deployed Engineering: Own the Outcome, Not the Control Plane]]></title>
+            <link>https://jitendersharma.dev/insights/forward-deployed-owns-the-outcome</link>
+            <guid>https://jitendersharma.dev/insights/forward-deployed-owns-the-outcome</guid>
+            <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[When an embedded engineer is the right shape for enterprise AI, and which planes they must not own.]]></description>
+            <content:encoded><![CDATA[When an embedded engineer is the right shape for enterprise AI, and which planes they must not own.]]></content:encoded>
+            <category>Strategy &amp; Architecture</category>
+            <category>Point of View</category>
+            <category>G.A.I.N</category>
+            <category>Agents</category>
+            <category>Policy</category>
+        </item>
+        <item>
+            <title><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
+            <link>https://jitendersharma.dev/insights/what-is-an-open-model</link>
+            <guid>https://jitendersharma.dev/insights/what-is-an-open-model</guid>
+            <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></description>
+            <content:encoded><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content:encoded>
+            <category>AI &amp; Intelligence</category>
             <category>Explainer</category>
             <category>LLM</category>
         </item>
         <item>
-            <title><![CDATA[Aligning an LLM: From Autocomplete to Assistant]]></title>
-            <link>https://jitendersharma.dev/insights/aligning-an-llm</link>
-            <guid>https://jitendersharma.dev/insights/aligning-an-llm</guid>
-            <pubDate>Mon, 27 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[How SFT and preference tuning (RLHF/DPO) turn a pre-trained next-token model into a helpful assistant: same training loop, different data, thin layer that shapes behavior not knowledge.]]></description>
-            <content:encoded><![CDATA[How SFT and preference tuning (RLHF/DPO) turn a pre-trained next-token model into a helpful assistant: same training loop, different data, thin layer that shapes behavior not knowledge.]]></content:encoded>
-            <category>Strategy &amp; Architecture</category>
-            <category>Explainer</category>
-            <category>LLM</category>
-        </item>
-        <item>
-            <title><![CDATA[During Training an LLM: From Random Weights to a Working Model]]></title>
-            <link>https://jitendersharma.dev/insights/during-training-an-llm</link>
-            <guid>https://jitendersharma.dev/insights/during-training-an-llm</guid>
-            <pubDate>Sat, 25 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[What happens inside the weight tensors as an LLM trains: random initialisation, the four-step training loop (forward, loss, backprop, optimizer), and what each component learns as a next-token model.]]></description>
-            <content:encoded><![CDATA[What happens inside the weight tensors as an LLM trains: random initialisation, the four-step training loop (forward, loss, backprop, optimizer), and what each component learns as a next-token model.]]></content:encoded>
-            <category>Strategy &amp; Architecture</category>
-            <category>Explainer</category>
-            <category>LLM</category>
-        </item>
-        <item>
-            <title><![CDATA[Adaptive Video Streaming Explained: How Netflix Streams One Chunk at a Time]]></title>
-            <link>https://jitendersharma.dev/insights/adaptive-video-streaming-explained</link>
-            <guid>https://jitendersharma.dev/insights/adaptive-video-streaming-explained</guid>
-            <pubDate>Tue, 21 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Netflix does not stream one file. Chunks, quality ladders, manifests, ABR decisions, buffering, seeking, and CDN caching, one segment at a time.]]></description>
-            <content:encoded><![CDATA[Netflix does not stream one file. Chunks, quality ladders, manifests, ABR decisions, buffering, seeking, and CDN caching, one segment at a time.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>System Design</category>
-        </item>
-        <item>
-            <title><![CDATA[Netflix Video Processing Pipeline: From Studio Upload to Global Streaming]]></title>
-            <link>https://jitendersharma.dev/insights/netflix-video-processing-pipeline</link>
-            <guid>https://jitendersharma.dev/insights/netflix-video-processing-pipeline</guid>
-            <pubDate>Tue, 21 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[How Netflix turns a studio mezzanine into globally streamed ABR assets: Cosmos microservices, encoding, quality, packaging, and Open Connect delivery.]]></description>
-            <content:encoded><![CDATA[How Netflix turns a studio mezzanine into globally streamed ABR assets: Cosmos microservices, encoding, quality, packaging, and Open Connect delivery.]]></content:encoded>
+            <title><![CDATA[The Same Three AI Jobs on AWS, Azure, and Google Cloud]]></title>
+            <link>https://jitendersharma.dev/insights/three-clouds-three-ai-jobs</link>
+            <guid>https://jitendersharma.dev/insights/three-clouds-three-ai-jobs</guid>
+            <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[SageMaker AI, Bedrock, and AgentCore map to Azure Machine Learning, Microsoft Foundry, and Foundry Agent Service, and to Vertex AI, Model Garden, and Agent Runtime on Google Cloud.]]></description>
+            <content:encoded><![CDATA[SageMaker AI, Bedrock, and AgentCore map to Azure Machine Learning, Microsoft Foundry, and Foundry Agent Service, and to Vertex AI, Model Garden, and Agent Runtime on Google Cloud.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Architecture</category>
-            <category>System Design</category>
-            <category>Observability</category>
+            <category>LLM</category>
+            <category>Agents</category>
+            <category>Policy</category>
         </item>
         <item>
-            <title><![CDATA[REST vs gRPC - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/rest-vs-grpc-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/rest-vs-grpc-under-the-hood</guid>
-            <pubDate>Sun, 19 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Resource APIs over HTTP/JSON versus function calls over HTTP/2 and protobuf. Stack placement, streaming, and when enterprises use both.]]></description>
-            <content:encoded><![CDATA[Resource APIs over HTTP/JSON versus function calls over HTTP/2 and protobuf. Stack placement, streaming, and when enterprises use both.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
-            <title><![CDATA[HTTP/1.1 vs HTTP/2 vs HTTP/3 - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/http-1-vs-http-2-vs-http-3-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/http-1-vs-http-2-vs-http-3-under-the-hood</guid>
-            <pubDate>Sat, 18 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[One HTTP application model, three wire contracts: text + TCP, multiplexed binary on TLS/TCP, and HTTP over QUIC on UDP. Head-of-line blocking, streams, and when each wins.]]></description>
-            <content:encoded><![CDATA[One HTTP application model, three wire contracts: text + TCP, multiplexed binary on TLS/TCP, and HTTP over QUIC on UDP. Head-of-line blocking, streams, and when each wins.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
-            <title><![CDATA[Load Balancer - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/load-balancer-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/load-balancer-under-the-hood</guid>
-            <pubDate>Sat, 18 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.]]></description>
-            <content:encoded><![CDATA[Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
-            <title><![CDATA[SQL vs NoSQL - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/sql-vs-nosql-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/sql-vs-nosql-under-the-hood</guid>
-            <pubDate>Sat, 18 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Relational tables, document stores, key-value, graph, vector, and time-series: what each model is, when to use it, when not to, and the tradeoffs under the hood.]]></description>
-            <content:encoded><![CDATA[Relational tables, document stores, key-value, graph, vector, and time-series: what each model is, when to use it, when not to, and the tradeoffs under the hood.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>RAG</category>
-        </item>
-        <item>
-            <title><![CDATA[LLM Hosting Options for Regulated Industries]]></title>
-            <link>https://jitendersharma.dev/insights/model-hosting-options-regulated-industries</link>
-            <guid>https://jitendersharma.dev/insights/model-hosting-options-regulated-industries</guid>
-            <pubDate>Fri, 17 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[From public SaaS to air-gapped on-prem: a practical ladder of LLM hosting options, and how to choose based on regulatory pressure and engineering maturity.]]></description>
-            <content:encoded><![CDATA[From public SaaS to air-gapped on-prem: a practical ladder of LLM hosting options, and how to choose based on regulatory pressure and engineering maturity.]]></content:encoded>
+            <title><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
+            <link>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</link>
+            <guid>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</guid>
+            <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></description>
+            <content:encoded><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content:encoded>
             <category>AI &amp; Intelligence</category>
             <category>Architecture</category>
-            <category>LLM</category>
-            <category>Compliance</category>
-            <category>G.A.I.N</category>
-        </item>
-        <item>
-            <title><![CDATA[HTTPS Encryption Lifecycle - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/https-encryption-lifecycle-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/https-encryption-lifecycle-under-the-hood</guid>
-            <pubDate>Thu, 16 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[One HTTPS call from TCP open through TLS handshake, session keys, AEAD records, and teardown. Where asymmetric trust ends and symmetric bulk encryption begins.]]></description>
-            <content:encoded><![CDATA[One HTTPS call from TCP open through TLS handshake, session keys, AEAD records, and teardown. Where asymmetric trust ends and symmetric bulk encryption begins.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-            <category>Compliance</category>
-        </item>
-        <item>
-            <title><![CDATA[HTTP vs HTTPS - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/http-vs-https-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/http-vs-https-under-the-hood</guid>
-            <pubDate>Wed, 15 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[HTTP is the application protocol for requests and responses. HTTPS is HTTP over TLS. Methods, status, headers, the TLS wrap, certificates, and which failures people mislabel as network or app.]]></description>
-            <content:encoded><![CDATA[HTTP is the application protocol for requests and responses. HTTPS is HTTP over TLS. Methods, status, headers, the TLS wrap, certificates, and which failures people mislabel as network or app.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
-            <title><![CDATA[Symmetric vs Asymmetric Encryption - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/symmetric-vs-asymmetric-encryption-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/symmetric-vs-asymmetric-encryption-under-the-hood</guid>
-            <pubDate>Wed, 15 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Symmetric crypto shares one secret for speed. Asymmetric uses key pairs for trust and key exchange. Where each appears in TLS, APIs, data at rest, and which mistakes look like security.]]></description>
-            <content:encoded><![CDATA[Symmetric crypto shares one secret for speed. Asymmetric uses key pairs for trust and key exchange. Where each appears in TLS, APIs, data at rest, and which mistakes look like security.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-            <category>Compliance</category>
-        </item>
-        <item>
-            <title><![CDATA[TCP vs UDP - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/tcp-vs-udp-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/tcp-vs-udp-under-the-hood</guid>
-            <pubDate>Tue, 14 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[TCP is a reliable byte stream with handshake, ACKs, and congestion control. UDP is datagrams with no delivery guarantee. Components, steps, use cases, and which failures people mislabel as app bugs.]]></description>
-            <content:encoded><![CDATA[TCP is a reliable byte stream with handshake, ACKs, and congestion control. UDP is datagrams with no delivery guarantee. Components, steps, use cases, and which failures people mislabel as app bugs.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
-        </item>
-        <item>
-            <title><![CDATA[CDN - Under the Hood]]></title>
-            <link>https://jitendersharma.dev/insights/cdn-under-the-hood</link>
-            <guid>https://jitendersharma.dev/insights/cdn-under-the-hood</guid>
-            <pubDate>Tue, 14 Jul 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.]]></description>
-            <content:encoded><![CDATA[A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Observability</category>
+            <category>Deep Dive</category>
+            <category>Agents</category>
+            <category>Policy</category>
         </item>
     </channel>
 </rss>

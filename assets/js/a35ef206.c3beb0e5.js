@@ -1,0 +1,1 @@
+"use strict";(globalThis.webpackChunkgain=globalThis.webpackChunkgain||[]).push([[50471],{95973(e){e.exports=JSON.parse('{"name":"docusaurus-plugin-content-docs","id":"enterprise-architecture"}')}}]);
