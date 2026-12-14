@@ -3,7 +3,7 @@
 
 import type {TypeTagId} from '@site/src/data/insightTags';
 
-export type InsightTabId = 'all' | 'system-design' | 'under-the-hood' | 'deep-dive';
+export type InsightTabId = 'all' | 'system-design' | 'under-the-hood' | 'deep-dive' | 'quantum-cryptography';
 
 export interface LatestInsight {
   title: string;
@@ -237,6 +237,72 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "description": "SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path.",
       "typeTag": "arch",
       "to": "/insights/amazon-sagemaker-ai"
+    }
+  ],
+  "quantum-cryptography": [
+    {
+      "title": "Key Agreement, Signatures, and Data Encryption Under the Hood",
+      "date": "2026-12-13",
+      "readTime": 8,
+      "description": "How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.",
+      "typeTag": "exp",
+      "to": "/insights/key-agreement-signatures-and-encryption"
+    },
+    {
+      "title": "AES Explained: How One Secret Key Protects Billions of Transactions",
+      "date": "2026-12-12",
+      "readTime": 16,
+      "description": "AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.",
+      "typeTag": "exp",
+      "to": "/insights/aes-encryption-under-the-hood"
+    },
+    {
+      "title": "Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions",
+      "date": "2026-12-12",
+      "readTime": 12,
+      "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
+      "typeTag": "exp",
+      "to": "/insights/tls-pki-and-certificates"
+    },
+    {
+      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
+      "date": "2026-12-12",
+      "readTime": 13,
+      "description": "A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.",
+      "typeTag": "arch",
+      "to": "/insights/quantum-ready-bank"
+    },
+    {
+      "title": "ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking",
+      "date": "2026-12-12",
+      "readTime": 16,
+      "description": "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.",
+      "typeTag": "exp",
+      "to": "/insights/ecc-encryption-under-the-hood"
+    },
+    {
+      "title": "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?",
+      "date": "2026-12-12",
+      "readTime": 13,
+      "description": "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.",
+      "typeTag": "exp",
+      "to": "/insights/migrating-to-post-quantum"
+    },
+    {
+      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
+      "date": "2026-12-12",
+      "readTime": 12,
+      "description": "An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.",
+      "typeTag": "exp",
+      "to": "/insights/harvest-now-decrypt-later"
+    },
+    {
+      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
+      "date": "2026-12-12",
+      "readTime": 12,
+      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
+      "typeTag": "exp",
+      "to": "/insights/hashing-and-digital-signatures"
     }
   ]
 };

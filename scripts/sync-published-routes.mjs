@@ -17,7 +17,7 @@ const DOMAIN_TAG_IDS = [
 ];
 
 const TYPE_TAG_IDS = ['pov', 'arch', 'lrn', 'exp'];
-const SERIES_TAG_IDS = ['system-design', 'under-the-hood', 'deep-dive'];
+const SERIES_TAG_IDS = ['system-design', 'under-the-hood', 'deep-dive', 'quantum-cryptography'];
 const HOMEPAGE_INSIGHTS_LIMIT = 8;
 
 const OUTPUT = path.join(root, 'src/data/publishedRoutes.generated.ts');
@@ -267,7 +267,7 @@ function toInsightCard({series, homepageExcluded, ...card}) {
 /**
  * Group homepage cards into tabs.
  * - `all`: curated latest strip. Respects `homepage: false` (unchanged behavior).
- * - series tabs (`system-design`, `under-the-hood`, `deep-dive`): latest posts with that tag,
+ * - series tabs (`system-design`, `under-the-hood`, `deep-dive`, `quantum-cryptography`): latest posts with that tag,
  *   INCLUDING `homepage: false` foundations posts (drafts are still excluded above).
  */
 function buildLatestInsightsByTab(posts) {
@@ -294,7 +294,7 @@ function writeLatestInsights(latestInsightsByTab) {
 
 import type {TypeTagId} from '@site/src/data/insightTags';
 
-export type InsightTabId = 'all' | 'system-design' | 'under-the-hood' | 'deep-dive';
+export type InsightTabId = 'all' | 'system-design' | 'under-the-hood' | 'deep-dive' | 'quantum-cryptography';
 
 export interface LatestInsight {
   title: string;

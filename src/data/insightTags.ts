@@ -46,13 +46,14 @@ export const TYPE_TAG_COLORS: Record<TypeTagId, string> = {
 };
 
 /** Series tags shown as their own filter row on the insights page. */
-export const SERIES_TAG_IDS = ['system-design', 'under-the-hood', 'deep-dive'] as const;
+export const SERIES_TAG_IDS = ['system-design', 'under-the-hood', 'deep-dive', 'quantum-cryptography'] as const;
 export type SeriesTagId = (typeof SERIES_TAG_IDS)[number];
 
 export const SERIES_TAG_LABELS: Record<SeriesTagId, string> = {
   'system-design': 'System Design',
   'under-the-hood': 'Under the Hood',
   'deep-dive': 'Deep Dive',
+  'quantum-cryptography': 'Quantum Cryptography',
 };
 
 function tagTo(id: string): string {
@@ -88,6 +89,7 @@ export const INSIGHT_TAG_GROUPS: TagGroup[] = [
       {id: 'system-design', label: 'System Design', to: tagTo('system-design')},
       {id: 'under-the-hood', label: 'Under the Hood', to: tagTo('under-the-hood')},
       {id: 'deep-dive', label: 'Deep Dive', to: tagTo('deep-dive')},
+      {id: 'quantum-cryptography', label: 'Quantum Cryptography', to: tagTo('quantum-cryptography')},
     ],
   },
   {
@@ -106,7 +108,6 @@ export const INSIGHT_TAG_GROUPS: TagGroup[] = [
       {id: 'rag', label: 'RAG', to: tagTo('rag')},
       {id: 'hallucinations', label: 'Hallucinations', to: tagTo('hallucinations')},
       {id: 'compliance', label: 'Compliance', to: tagTo('compliance')},
-      {id: 'quantum-computing', label: 'Quantum Computing', to: tagTo('quantum-computing')},
     ],
   },
 ];

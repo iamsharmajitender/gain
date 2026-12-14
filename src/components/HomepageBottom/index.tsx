@@ -16,6 +16,7 @@ const INSIGHT_TABS: readonly {id: InsightTabId; label: string}[] = [
   {id: 'system-design', label: 'System Design'},
   {id: 'under-the-hood', label: 'Under the Hood'},
   {id: 'deep-dive', label: 'Deep Dive'},
+  {id: 'quantum-cryptography', label: 'Quantum Cryptography'},
 ];
 
 const ARCHITECTURE_TAB = {id: 'architecture', label: 'Architecture'} as const;

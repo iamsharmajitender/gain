@@ -86,6 +86,10 @@ const config: Config = {
       {
         redirects: [
           {
+            from: '/insights/tags/quantum-computing',
+            to: '/insights/tags/quantum-cryptography',
+          },
+          {
             from: '/playbooks/pgar-runtime/domain/memory',
             to: '/playbooks/agents/orchestration/memory',
           },

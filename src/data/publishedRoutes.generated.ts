@@ -31,5 +31,6 @@ export const publishedInsightTypeTags = [
 export const publishedInsightSeriesTags = [
   "system-design",
   "under-the-hood",
-  "deep-dive"
+  "deep-dive",
+  "quantum-cryptography"
 ] as const;
