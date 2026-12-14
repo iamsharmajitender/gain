@@ -1,0 +1,212 @@
+---
+title: Templates and Reference Materials
+sidebar_label: Templates and Reference Materials
+slug: /templates
+description: "Field lists for architecture artefacts, a reading library of public standards, and a six-week study sequence."
+---
+
+# Templates and Reference Materials
+
+These are the field lists for the artefacts named throughout this section, plus the reading library. Copy the fields into the repository your practice actually uses. A template that is not the one reviews open is not a template.
+
+## Artefact field lists
+
+### How to use a field list
+
+Each list is the minimum a reviewer can check. Add local fields. Do not drop the owner, the date, and the link to the decision. Hypothetical examples elsewhere in this section are not sample data for these templates.
+
+Standards and vendor guides are listed separately from the templates so a framework is not mistaken for a form you must fill in unchanged.
+
+### Architecture principles
+
+| Field | Prompt |
+| --- | --- |
+| Identifier | Stable id |
+| Name | Short enough to say in a review |
+| Statement | The rule, written so a design can fail it |
+| Rationale | The outcome, cost, or risk that justifies it |
+| Implications | What teams do and what they stop doing |
+| Compliance | How a review checks the rule, and what evidence is required |
+| Domain | Business, data, application, technology, governance, or security |
+| Owner | Role that will defend it |
+| Status | Proposed, approved, or retired |
+| Version and date | So an exception can cite a specific statement |
+
+See [Architecture Principles](/enterprise-architecture/architecture-principles).
+
+### Architecture decision record
+
+| Field | Prompt |
+| --- | --- |
+| Identifier and title | One decision |
+| Status | Proposed, accepted, superseded |
+| Date and deciders | Including the forum |
+| Context | The forces, not a project diary |
+| Decision | What was chosen |
+| Consequences | What gets easier, what gets harder, what must happen next |
+| Principles and standards | Which ones this implements or waives |
+| Supersedes | Earlier record, if any |
+
+A public introduction to the practice is [adr.github.io](https://adr.github.io/). See [Architecture Governance](/enterprise-architecture/architecture-governance).
+
+### Architecture review submission
+
+| Field | Prompt |
+| --- | --- |
+| Title and sponsor | Who is asking, and for what change |
+| Capability and value stream | The business object, or an explicit statement that this is hygiene |
+| Data entities and owners | What is created or changed |
+| Systems and lifecycle | Including duplicates you already know about |
+| Reference architecture | Which one, and how this design varies |
+| NFRs | The measurable few that drive cost |
+| Risks and red flags | Evidence, not labels only |
+| Decision requested | Approve, reject, or exception |
+| Artefacts attached | Diagrams, ADR draft, exception draft |
+
+### Solution architecture document
+
+| Section | Covers |
+| --- | --- |
+| Problem and outcome | The capability and the change |
+| Scope | In, out, and the systems of record |
+| Current and target | At the level of this initiative |
+| Decisions | Links to ADRs |
+| Integration | Styles and contracts |
+| Data | Ownership, classification, retention |
+| Non-functional requirements | Targets and tests |
+| Security | Identity, secrets, and the threats you designed for |
+| Operability | Logs, alerts, restore |
+| Exceptions and debt | What you are leaving behind, with dates |
+| Roadmap fit | Which transition state this implements |
+
+### Architecture exception request
+
+| Field | Prompt |
+| --- | --- |
+| Standard or principle waived | Identifier and version |
+| Scope | The system and the boundary, not "the project" |
+| Reason | Why the standard cannot be met now |
+| Compensating control | What reduces the risk while the exception is open |
+| Owner | One person |
+| Expiry | A date, and what happens on that date |
+| Remediation | The roadmap item that closes it |
+
+### Current-state and target-state diagrams
+
+Label every diagram with the date, the scope, and whether it is current or target. Include capability, system, data owner, and platform only at the level the decision needs. A diagram with no date is not evidence. Store the source next to the [roadmap](/enterprise-architecture/architecture-roadmaps).
+
+### Capability map
+
+| Field | Prompt |
+| --- | --- |
+| Level | L1, L2, or L3 |
+| Name and definition | Understandable without the org chart |
+| Parent | For L2 and L3 |
+| Owner | Accountable role |
+| Value streams | Where it is used |
+| Strategy link | Outcome, or labelled hygiene |
+| Heatmap dimension | Only if this view is a heatmap, and only one dimension |
+
+See [Business Architecture](/enterprise-architecture/business-architecture).
+
+### Application inventory
+
+| Field | Prompt |
+| --- | --- |
+| Name | The name reviews use |
+| Purpose | One sentence |
+| Capability | L2 it implements |
+| Business owner and technical owner | Two roles if they differ |
+| Lifecycle | Plan, build, run, contain, or retire |
+| Data entities created | Join to the ownership matrix |
+| Integration style | API, event, batch, or private link |
+| Support position | Vendor and version, including end of support |
+
+### Data ownership matrix
+
+| Field | Prompt |
+| --- | --- |
+| Domain and entity | For example customer, account, or a sector-specific entity |
+| Definition | Glossary term |
+| Owner, steward, custodian | Three roles |
+| Source of truth | System allowed to create and change it |
+| Classification | The local scheme |
+| Critical quality rules | The few that protect a decision or a report |
+
+### Technology standards entry
+
+Use the fields on [Technology Standards](/enterprise-architecture/technology-standards): name, version range, status (approved, conditional, deprecated, prohibited), purpose, owner, baseline, lifecycle, alternatives, review date.
+
+### Technical debt register
+
+| Field | Prompt |
+| --- | --- |
+| Statement | The gap, not the preferred project |
+| Category | Lifecycle, structural, integration, quality, or exception |
+| Affected service | Capability and system |
+| Impact | Business, financial, operational, regulatory, security, customer |
+| Hard date | Support end, exception expiry, or none |
+| Owner | One person |
+| Remediation or acceptance | Roadmap id, or a dated acceptance |
+| Verification | What will prove it is closed |
+
+### Architecture risk assessment
+
+| Field | Prompt |
+| --- | --- |
+| Flag | One of the fifteen, or another named risk |
+| Evidence | What you saw |
+| Impact and likelihood | In words, using the dimensions on the [assessment page](/enterprise-architecture/architecture-assessment) |
+| Owner | One person |
+| Action and date | Including "accept until" |
+| Verification | The artefact or test that closes it |
+
+### Architecture roadmap item
+
+| Field | Prompt |
+| --- | --- |
+| Gap closed | The red flag, debt item, or missing capability |
+| Transition state | When the estate is different |
+| Dependencies | What must finish first |
+| Funding | Funded, unfunded, or deferred |
+| Owner | One person |
+| Measure | How you will know the gap closed |
+
+## Reading library
+
+Standards and frameworks are the method and the control language. Engineering references are how teams name patterns. Keep them distinct. Links below are the publishers' own pages.
+
+| Resource | Kind | Primary purpose |
+| --- | --- | --- |
+| [TOGAF Standard](https://www.opengroup.org/togaf) | Standard | EA method, ADM, capability, and governance |
+| [ArchiMate](https://www.opengroup.org/archimate) | Standard | Modelling across business, application, and technology |
+| [DAMA](https://www.dama.org/) | Framework | Data management and data governance (DAMA-DMBOK) |
+| [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) | Framework | Cloud workload quality |
+| [Microsoft Cloud Adoption Framework](https://learn.microsoft.com/azure/cloud-adoption-framework/) | Framework | Cloud adoption, governance, and operations |
+| [NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework) | Framework | Cybersecurity outcomes |
+| [NIST Risk Management Framework](https://csrc.nist.gov/pubs/sp/800/37/r2/final) | Framework | Security and privacy risk lifecycle |
+| [Martin Fowler](https://martinfowler.com/architecture/) | Engineering reference | Software architecture and distributed systems |
+| [microservices.io](https://microservices.io/) | Engineering reference | Microservice patterns |
+| [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/) | Engineering reference | Integration and messaging patterns |
+| [Confluent, event-driven architecture](https://www.confluent.io/learn/event-driven-architecture/) | Vendor learning guide | Event-driven style |
+| [OMG BPMN](https://www.omg.org/bpmn/) | Standard | Business process notation |
+| [ADR resources](https://adr.github.io/) | Practice note | Decision records |
+
+TOGAF Series Guides on business capabilities and value streams are published by The Open Group from the same TOGAF home. Prefer the guide itself over a secondary summary.
+
+### Six-week learning sequence
+
+A reading order for someone building the practice, not a certification path.
+
+| Week | Focus | Read with |
+| --- | --- | --- |
+| 1 | Foundations, domains, ADM, governance | [EA Fundamentals](/enterprise-architecture/ea-fundamentals), [Architecture Governance](/enterprise-architecture/architecture-governance), TOGAF |
+| 2 | Business architecture, capabilities, value streams | [Business Architecture](/enterprise-architecture/business-architecture) |
+| 3 | Data ownership, MDM, quality, glossary | [Data Architecture](/enterprise-architecture/data-architecture), DAMA |
+| 4 | Applications, APIs, integration, events | [Application Architecture](/enterprise-architecture/application-architecture), [Integration Architecture](/enterprise-architecture/integration-architecture) |
+| 5 | Technology, cloud, landing zones, resilience, baselines | [Technology Architecture](/enterprise-architecture/technology-architecture), [Security Architecture](/enterprise-architecture/security-architecture) |
+| 6 | Decisions, debt, assessment, maturity as a local scale | [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment), [Technical Debt](/enterprise-architecture/technical-debt) |
+
+### Related pages
+
+[Enterprise Architecture overview](/enterprise-architecture) · [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment)

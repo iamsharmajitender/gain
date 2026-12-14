@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-06
 ---
 
@@ -22,7 +21,7 @@ The chat model was not trained on your policies, your tickets, or last Tuesday's
 
 **RAG** is the second option. Retrieve, pack, generate. The model writes. The system finds.
 
-This is a **concept primer**: what RAG is, what it is for, and the two clocks it runs on. Query-time governance is already [RAG Is Not a Database](/insights/rag-is-not-a-database). Permission on the find is [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). Ingest, retrieve internals, and types of RAG are companion explainers (coming soon).
+This is a **concept primer**: what RAG is, what it is for, and the two clocks it runs on. Query-time governance is already [RAG Is Not a Database](/insights/rag-is-not-a-database). Permission on the find is [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). Ingest, retrieve internals, and types of RAG are [RAG Ingest Pipeline](/insights/rag-ingest-pipeline), [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline), and [Types of RAG](/insights/types-of-rag).
 
 :::tip[THE CLAIM]
 **RAG is retrieval-augmented generation: find evidence from a corpus at query time, pack a bounded context, then generate.** Find uses an embedding model. Generate uses a chat model. Those are different models. The index stores candidates, not truth. Neighbours are not permission.
@@ -72,7 +71,7 @@ flowchart LR
 ```
 <br/>
 
-**Find is not generate.** An embedding model maps a chunk (and later the question) to one vector so you can compare. A companion primer on that encoder is coming soon. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is the generator: next-token write, not nearest-neighbour search. If you are sampling tokens, you are not retrieving. If you are scoring vectors, you are not generating.
+**Find is not generate.** An embedding model maps a chunk (and later the question) to one vector so you can compare. A companion primer on that encoder is [What Is an Embedding Model](/insights/what-is-an-embedding-model). [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is the generator: next-token write, not nearest-neighbour search. If you are sampling tokens, you are not retrieving. If you are scoring vectors, you are not generating.
 
 ## What it is for
 
@@ -110,9 +109,9 @@ Same embedding model on both paths. Different owners, different SLAs.
 | **Ingest** (offline) | On source change, on a schedule, on model swap | Parse, clean, chunk, attach metadata and ACL, embed with model `M`, write dense and sparse indexes | Retrieve can only find what you stored, under the keys you stored |
 | **Retrieve** (online) | Every question | Rewrite if needed, embed the question with the same `M`, hybrid search, filter, rerank, pack, generate or abstain | A fluent answer on the wrong five chunks |
 
-The ingest-pipeline and retrieval-pipeline explainers (coming soon) unpack those clocks. This page only needs the split: **you cannot retrieve a chunk you never ingested, and you cannot generate grounded text from a pack you never built.**
+The [RAG Ingest Pipeline](/insights/rag-ingest-pipeline) and [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline) unpack those clocks. This page only needs the split: **you cannot retrieve a chunk you never ingested, and you cannot generate grounded text from a pack you never built.**
 
-The model id, dimension, pooling, normalize recipe, and similarity metric are **one key**. Change any of them and every stored vector is in the wrong coordinate system. A cosine-vs-IP-vs-L2 decision guide is coming soon.
+The model id, dimension, pooling, normalize recipe, and similarity metric are **one key**. Change any of them and every stored vector is in the wrong coordinate system. A cosine-vs-IP-vs-L2 decision guide is [Cosine Similarity in RAG](/insights/cosine-similarity-in-rag).
 
 ## Types at a glance
 
@@ -313,7 +312,7 @@ Two common ways to build the grader:
 
 **When it is not.** You have no abstain UX, no grader eval, or the find underneath is still naive. Grading garbage and searching again in the same bad index does not become a type. It becomes a loop around the original miss.
 
-A decision guide on how to choose among these shapes is coming soon. Default for enterprise text: **hybrid find, rerank, pack, govern**. Add a loop, a graph, or a grader only when the question needs that extra machinery.
+A decision guide on how to choose among these shapes is [Types of RAG](/insights/types-of-rag). Default for enterprise text: **hybrid find, rerank, pack, govern**. Add a loop, a graph, or a grader only when the question needs that extra machinery.
 
 ## When to use it, and when not to
 

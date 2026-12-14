@@ -1,0 +1,321 @@
+---
+slug: ai-governance-lifecycle
+title: "The AI Governance Lifecycle: Controls a Regulated Bank Can Defend"
+description: "How a regulated bank turns AI governance into a lifecycle: classify the use case, bind what an agent may do, and prove the system stays inside risk appetite."
+image: ./ai-governance-lifecycle.png
+tags:
+  - governance-trust
+  - exp
+  - policy
+  - compliance
+  - agents
+  - gain
+authors: [iamsharmajitender]
+date: 2026-12-01
+---
+
+<br/>
+
+![Mortgage operations agent inside a control ring, allowed to recommend and blocked from approving a loan](./ai-governance-lifecycle.png)
+
+# The AI Governance Lifecycle: Controls a Regulated Bank Can Defend
+
+A mortgage operations team wants an assistant that reads the pack, checks the checklist, and recommends the next action. The demo is convincing. The question a supervisor will ask is narrower: can this system approve a loan, or change a customer record, without a person who is allowed to do that?
+
+That question is AI governance for this use case. Policies, principles, and a committee earn their place when they produce a line the runtime can enforce, a test that must pass before production, and a record that still exists after an incident. The same line shows up in an insurer's claims queue, a hospital's prior-authorisation desk, and a card issuer's fraud review. The industry changes. The lifecycle does not.
+
+This is an **explainer**. It walks that lifecycle on one banking agent, then places the same permission line in three other regulated settings. The operating map for the control system is [G.A.I.N Governance](/frameworks/gain-governance). The sibling primers are [What Is AI Governance](/insights/what-is-ai-governance), [Responsible AI](/insights/responsible-ai-five-buckets), [Regulatory AI](/insights/what-is-regulatory-ai), and [AI Risk Management](/insights/what-is-ai-risk-management).
+
+:::tip[THE CLAIM]
+**AI governance is the lifecycle that keeps an AI system inside the organisation's risk appetite.** Inventory, classification, design review, evaluation gates, human approval, runtime limits, and a kill switch are the system. A principle that never becomes one of those gates stays on a poster.
+:::
+
+<!-- truncate -->
+
+## What the operating model owns
+
+Governance is the management system around every model, assistant, and agent the organisation is willing to stand behind. It names who decides, what is allowed, what must be evidenced, how a system changes, and how production is shown to still match policy.
+
+Six things sit in that system:
+
+| Piece | What it produces |
+| --- | --- |
+| **Policy and principles** | Banned uses, required outcomes, and the engineering requirements those outcomes become |
+| **Inventory** | Every system registered, with an owner, a class, and a lifecycle state |
+| **Risk assessment** | Threats, treatments, and residual risk a named person accepts |
+| **Approval** | A go-live decision with thresholds, not a meeting that "noted" the slide |
+| **Runtime controls** | Identity, data scope, tool scope, human approval, and a way to stop the system |
+| **Evidence** | Logs, eval results, incidents, and periodic reviews a supervisor can reconstruct |
+
+Enterprise architecture turns those requirements into principles, standards, and design controls. Risk and compliance set appetite and the obligations that apply. Engineering implements the controls on the platform. The committee is the forum. The lifecycle below is the work.
+
+## Classify the use case before anyone builds
+
+Impact decides the control set. A staff copilot that quotes an approved policy manual, and an agent that can write to a system of record, do not share a review pack.
+
+```mermaid
+flowchart LR
+    Inform["1 Inform\nPolicy Q&A"] --> Recommend["2 Recommend\nMortgage agent"]
+    Recommend --> Decide["3 Decide\nReturn incomplete packet"]
+    Decide --> Act["4 Act\nCard block inside a band"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Inform actor
+    class Recommend process
+    class Decide gate
+    class Act action
+```
+
+<br/>
+
+| Class | The system may | Control intensity | A regulated example |
+| --- | --- | --- | --- |
+| **Inform** | Answer from approved material. No write, no customer decision. | Inventory, source allow-list, staff-only access, basic logging. | A policy copilot for branch staff. |
+| **Recommend** | Read the case and propose the next action. A person decides. | Plus data minimisation, citation checks, hallucination thresholds, and a hard ban on writes. | Mortgage operations agent. Insurer claims triage. |
+| **Decide** | Choose a process outcome inside a rule the business already owns. | Plus a documented decision rule, challenge path, and fairness review. | Prior-authorisation intake that returns an incomplete packet to the clinician. It does not issue the authorisation. |
+| **Act** | Change state in a system of record, inside a pre-approved band. | Plus least privilege, step-up approval outside the band, rollback, and a kill switch. | Card fraud that may block a card only inside an amount band, a score band, and a rule version. Borderline scores wait for an analyst. |
+
+Four desks, one ladder:
+
+| Desk | System | Class | The line it cannot cross |
+| --- | --- | --- | --- |
+| **Bank** | Mortgage operations agent | Recommend | Approve the loan, alter the customer record, or send the customer a decision |
+| **Insurer** | Claims triage | Recommend | Settle, decline, or move the reserve |
+| **Hospital** | Prior-authorisation packet | Decide, on completeness only | Issue or deny the authorisation |
+| **Card issuer** | Fraud review | Act, inside a band | Block or reverse outside the approved band, or without the analyst queue on a borderline score |
+
+Classification is a control, because it fixes the permission set before design starts. A team that calls a credit decision "just a recommendation" will ship a write path and discover the class in the incident review.
+
+## Ten gates, from use case to retirement
+
+Every system on the inventory walks the same ten gates. Depth scales with class. A policy copilot has a thin file. An agent that can touch a customer record has a thick one. Skipping a gate is how a pilot becomes production without an owner.
+
+```mermaid
+flowchart TB
+    S1["1 Identify use case"] --> S2["2 Risk assessment"]
+    S2 --> S3["3 Architecture review"]
+    S3 --> S4["4 Data and model assessment"]
+    S4 --> S5["5 Development and testing"]
+    S5 --> S6["6 Production approval"]
+    S6 --> S7["7 Deployment"]
+    S7 --> S8["8 Monitoring and incidents"]
+    S8 --> S9["9 Periodic review"]
+    S9 --> S10["10 Retirement or replacement"]
+    S9 --> S2
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class S1 actor
+    class S2,S3,S6 gate
+    class S4,S5,S7 process
+    class S8,S9 runtime
+    class S10 action
+```
+
+<br/>
+
+| Gate | Question | Record that leaves the gate |
+| --- | --- | --- |
+| **1. Identify** | What job, for whom, in which channel? | Use-case card and named owner |
+| **2. Risk** | What can go wrong, and what residual risk is accepted? | Assessment aligned to enterprise risk management |
+| **3. Architecture** | Which controls sit on the path, and which standards apply? | Design review against AI architecture and security standards |
+| **4. Data and model** | What data, what model, what retention, what vendor? | Data assessment and model record |
+| **5. Build and test** | Does it clear the thresholds for this class? | Eval report. [Eval Engineering](/insights/eval-engineering) is the control system for that report. |
+| **6. Production approval** | Do governance, risk, privacy, and the business owner accept this version? | Signed approval, tied to a version |
+| **7. Deploy** | Is this the version that was approved? | Release record, feature flag, prompt and model versions |
+| **8. Monitor** | Is production still inside appetite? | Metrics, deny logs, incident runbook |
+| **9. Review** | Has the use, the model, or the rule drifted? | Periodic review. A failed review sends the system back to gate 2. |
+| **10. Retire** | What replaces it, and what evidence is retained? | Decommission record |
+
+:::tip[TAKEAWAY]
+A use case is governed when each gate has an owner, a record, and a condition that can stop the release. A committee that saw the slide has not governed it yet.
+:::
+
+## The mortgage agent, gate by gate
+
+The bank classifies the mortgage assistant as **Recommend**. Staff use it inside operations. Customers never see it as the decision-maker. It may review documents and recommend the next action. It may not approve a loan, change a customer record, or send a customer communication. Those three actions stay with a person whose authority already exists in the credit policy.
+
+| Gate | What this bank decides |
+| --- | --- |
+| **1. Identify** | Staff assistant for mortgage operations. Customer impact is indirect: a bad recommendation can still reach a credit decision if a person follows it blindly. |
+| **2. Risk** | Wrong or unsupported recommendation, hallucination of a policy clause, leakage of financial data, bias in what the agent flags, prompt injection from a document, and an unauthorised write if a tool is left open. Residual risk sits with the mortgage operations owner and model risk. |
+| **3. Architecture** | Read tools for the document store and the credit policy. A recommendation schema as the only model output. No credit-decision API and no customer-write API on the agent identity. |
+| **4. Data and model** | Packs and policy text the role may already see. Retention of prompts and traces matches the credit file. Hosting follows the bank's residency and vendor rules. See [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries). |
+| **5. Build and test** | Thresholds before anyone asks for production: task accuracy on a labelled pack set, citation faithfulness, hallucination rate, retrieval quality on the policy corpus, bias on a defined cohort cut, safety on adversarial documents, data leakage, and a cost and latency budget. |
+| **6. Approval** | Governance, model risk, privacy, and the business owner sign the version. A missed threshold is a no, or a narrowed scope, with the reason stored. |
+| **7. Deploy** | Staff route only. Prompt version, model version, and tool manifest are the release. A flag can take the route dark. |
+| **8. Monitor** | Recommendation acceptance, human override, tool denials, citation failures, and any attempt to call a forbidden action. An incident opens the runbook, which includes the kill switch. |
+| **9. Review** | Quarterly, and after any control breach or model change. A new document source is a new data assessment, not a quiet index update. |
+| **10. Retire** | Replacement is a new version through the same gates. Shutdown keeps the traces for the retention the credit file already requires. |
+
+The interesting failure is a helpful one. The agent drafts "approve, subject to valuation" because the pack looks complete. That sentence is a recommendation a credit officer may read. It is not an approval, and the runtime has no tool that could make it one. If a later release adds "update application status" as a convenience, the class has changed from Recommend to Act, and gate 2 opens again.
+
+The same shape fits the other desks. Claims triage may summarise the file and list missing evidence. It may not settle. Prior-authorisation intake may decide that a packet is incomplete and send it back. It may not issue the authorisation. Fraud may block a card inside the band the policy already allows, and only at that band.
+
+## Controls that make the line real
+
+Principles become requirements with an owner and a test. Otherwise the responsible-AI page and the agent manifest disagree, and the manifest wins at runtime.
+
+| Principle | What engineering has to show |
+| --- | --- |
+| **Fairness** | A cohort cut in the eval set, and a monitored distribution of what the agent flags |
+| **Transparency** | Staff UI shows model and prompt version. Customer disclosure applies on any channel the customer actually sees. |
+| **Accountability** | Inventory names the use-case owner, the model owner, and the control owner |
+| **Privacy** | Purpose-bound data scopes. Customer content is not training data unless the assessment says so. |
+| **Security** | Its own identity, least privilege, and a prompt-injection test on untrusted documents |
+| **Reliability** | Accuracy, hallucination, latency, and cost thresholds that can fail the build |
+| **Human oversight** | Any write to a system of record stops for an authorised person |
+| **Explainability** | The trace stores inputs, retrieved passages, tool calls, and the recommendation |
+| **Appropriate use** | The class forbids autonomous credit decisions. The tool list matches the class. |
+
+```mermaid
+flowchart TB
+    Staff["Mortgage staff"] --> PEP["Policy gate"]
+    PEP --> Agent["Mortgage agent"]
+    Agent --> Read["Read documents"]
+    Agent --> Rec["Draft recommendation"]
+    Agent --> Block["Approve or write"]
+    Read --> Trace["Audit trace"]
+    Rec --> Trace
+    Block --> Human["Authorised human"]
+    Human --> Trace
+    Trace --> Watch["Monitor"]
+    Watch --> Kill["Kill switch"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Staff actor
+    class PEP,Block,Human,Kill gate
+    class Agent process
+    class Read,Rec action
+    class Trace,Watch runtime
+```
+
+<br/>
+
+How each control earns its place on that path:
+
+- **Identity.** The agent is a principal, separate from the staff member using it. [Agent Identity](/insights/agent-identity) separates who is asking from which software is acting. Staff authority does not silently become a tool credential.
+- **Data access.** Retrieval of the pack and the credit policy is a governed read, scoped to the case and the role. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+- **Prompt and input validation.** Uploaded documents are untrusted. Instruction text inside a scan does not get to widen the tool list.
+- **Evaluation.** Thresholds are approval criteria. A green demo on five packs is not a result.
+- **Guardrails.** The output schema is a recommendation. Free text that looks like a decision is still a recommendation, and the UI says so.
+- **Human approval.** The credit officer approves. The agent prepares.
+- **Tool restrictions.** The manifest lists read and draft. Approve, update-customer, and send-customer are absent, not merely discouraged in the prompt.
+- **Audit.** Who asked, which version ran, what was retrieved, what was recommended, what the human did. [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) is the pattern that keeps that decision off the model.
+- **Versions.** Prompt, model, tool manifest, and policy pack move together. A silent prompt edit is an unapproved release.
+- **Observability.** Deny logs and override rates are production signals. [AI Observability in the Enterprise](/insights/ai-observability-in-enterprise).
+- **Incident and kill switch.** A control breach takes the route dark first and explains second.
+
+:::tip[TAKEAWAY]
+The line that matters is a permission. Review and recommend are in scope. Credit approval and customer-record writes stay with an authorised person. If the runtime cannot enforce that line, the classification was a slide.
+:::
+
+## What changes when the system is an agent
+
+An assistant that answers once is a short loop. An agent plans, calls tools, and continues. Each extra step is another place a Recommend system can become an Act system without a new approval. [Enterprise AI Workflow Patterns](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control) is where autonomy and control are chosen. Governance then binds the choice.
+
+| Requirement | Mortgage agent | Where the other desks feel it |
+| --- | --- | --- |
+| **Named objective** | "Prepare a recommendation for the credit officer." | Claims: "List missing evidence." Prior auth: "Test completeness." Fraud: "Score, and block only inside the band." |
+| **Least-privilege tools** | Read pack, read policy, draft recommendation. | A settle, authorise, or reverse tool is a different system. |
+| **Memory and retention** | Case memory lives with the credit file's retention. No cross-customer memory. | A claims agent that remembers a claimant across products needs a new privacy assessment. |
+| **Step limit** | A small, fixed budget of tool calls. No open-ended research. | An unbounded fraud agent will eventually try a tool it was curious about. |
+| **Human approval** | Every customer-visible or record-changing action. | Prior auth: a clinician or delegated officer issues the decision. |
+| **Continuous eval** | Sample recommendations against the citation and accuracy thresholds. | Fraud: the block band is re-checked when the score distribution shifts. |
+| **Shutdown** | One flag removes the route and the credentials. | Same switch on every desk. A runbook that says "open a ticket" is not a switch. |
+
+The objective is a boundary the agent can be graded against. "Help the mortgage team" will justify almost any tool. "Prepare a recommendation for the credit officer" will not.
+
+## Who owns which gate
+
+Governance works when the adjacent functions keep their own job. Collapsing them into one "AI team" produces a packet nobody outside the team can challenge.
+
+```mermaid
+flowchart TB
+    Owner["Use-case owner"] --> Gov["AI governance\nInventory, policy, approval"]
+    Gov --> Risk["Risk, privacy, legal\nAppetite and obligations"]
+    Gov --> Arch["Enterprise and solution architecture\nStandards and design review"]
+    Risk --> Plat["Security and platform\nIdentity, tools, eval, logs"]
+    Arch --> Plat
+    Plat --> Ops["Operations\nMonitor, incident, kill switch"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Owner actor
+    class Gov,Risk gate
+    class Arch process
+    class Plat runtime
+    class Ops action
+```
+
+<br/>
+
+| Function | Owns |
+| --- | --- |
+| **Use-case owner** | The job, the class, and the decision to keep or retire the system |
+| **AI governance** | Framework, inventory, approval path, and whether the file is complete |
+| **Model risk and operational risk** | Assessment method, thresholds, residual risk, and control testing |
+| **Legal, compliance, privacy** | Obligations for that product, channel, and jurisdiction |
+| **Enterprise and solution architecture** | Standards, the design review, and where controls sit in the target architecture |
+| **Cybersecurity** | Identity, tool credentials, injection testing, and the kill switch |
+| **Data governance** | Source approval, minimisation, retention, and training-use rules |
+| **Platform and engineering** | The manifest, the eval harness, the trace, and the release |
+| **Operations** | Monitoring, incident response, and the person who can take the route dark on a Friday |
+
+Hosting, vendor, and residency choices stay with architecture and security. They do not replace the lifecycle. A private endpoint with an open tool list is still an open tool list.
+
+## What you can hand a supervisor
+
+The deliverables are the file a reviewer can open without attending the original workshop:
+
+- Enterprise AI governance framework and the responsible-AI policy
+- Risk assessment method and the use-case classification model
+- System inventory, with class and lifecycle state
+- Architecture and security standards, and the control framework
+- Evaluation framework, with thresholds by class
+- Lifecycle process, from identification through retirement
+- Audit and monitoring requirements, and the incident framework, including shutdown
+- The operating model: forums, roles, and which function signs which gate
+
+Measures tell you whether the file matches production:
+
+| Measure | What it is asking |
+| --- | --- |
+| Systems registered and assessed | Is the inventory the estate, or the estate the team remembers? |
+| Systems meeting the requirements for their class | Are Recommend systems actually unable to write? |
+| Risk assessments completed before approval | Is residual risk accepted, or assumed? |
+| Evaluation coverage | Did this version clear the thresholds, on this data? |
+| Incidents and control breaches | How often did production leave the manifest? |
+| Systems with the human oversight their class requires | Where is the authorised person on Act, and on any write? |
+| Audit findings and time to remediate | Did the last review change a control? |
+| Internal and external compliance | Which obligation is mapped to which control for this use case? |
+| Time to approval | Is the path slow because it is thorough, or slow because the file has no standard? |
+
+A long approval time with a thin file is a process problem. A short approval time with no eval report is a control problem. Track both.
+
+## Final takeaway
+
+AI governance answers a practical question: how does this organisation develop, deploy, and operate AI systems inside a risk appetite it can defend. For the mortgage agent the answer is specific. It may review the pack and recommend the next action. It may not approve the loan or change the customer record. The ten gates exist so that line is classified, designed, tested, approved, watched, and still true after the team that built it has moved on.
+
+The insurer, the hospital, and the card issuer draw the line in different places. They use the same gates. A principle that never reaches a tool manifest, an eval threshold, or a kill switch has not governed anything.
+
+:::info[Builds on]
+[G.A.I.N Governance](/frameworks/gain-governance) · [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) · [Agent Identity](/insights/agent-identity) · [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) · [Enterprise AI Workflow Patterns](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control) · [AI Observability in the Enterprise](/insights/ai-observability-in-enterprise) · [LLM Hosting Options for Regulated Industries](/insights/model-hosting-options-regulated-industries)
+:::

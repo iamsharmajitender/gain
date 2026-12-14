@@ -1,0 +1,113 @@
+---
+title: Industry Architecture
+sidebar_label: Industry Architecture
+slug: /industry-architecture
+description: "How the five architecture domains show up in regulated industries, including banking, operational resilience, and critical infrastructure."
+---
+
+# Industry Architecture
+
+Industry architecture is the same five domains under the constraints of a sector: what must keep running, which data is sensitive, who regulates the outcome, and which third parties sit on the path. The domains do not change. The red flags get more expensive.
+
+## The domain
+
+### Purpose
+
+This page is a guide for architects working in regulated and safety-critical settings. It is not legal advice and it does not state your obligations. Laws and supervisory guides change. Confirm the current text with counsel and with the control owner before you treat a paragraph here as a requirement.
+
+The examples are banking and financial services, and aviation and other critical infrastructure. Use the same questions in another sector by renaming the critical services and the data classes.
+## How to design it
+
+### Banking and financial services
+
+Banking architecture is still business, data, application, technology, and governance. The emphasis is usually:
+
+| Domain | What tends to dominate |
+| --- | --- |
+| Business | Capabilities around customers, payments, credit, deposits, and the journeys that cross them. Siloed investment shows up as a second onboarding stack or a second ledger feed. |
+| Data | Customers, accounts, and transactions need one definition for finance, risk, and the channel. Conflicting reports are a control problem, not only a BI problem. |
+| Application | Duplicate product systems after mergers, and point-to-point feeds into finance and risk. |
+| Technology | Supported platforms on the payment and core path, tested recovery, and baselines on every environment that can touch production data. |
+| Governance | Decision records and time-bound exceptions, because "temporary" direct access becomes the design. |
+
+Map product lines onto capabilities before you map them onto vendors. A core-banking replacement that does not name the capabilities it will retire is a second estate waiting to happen. A worked example of the grain, from Level 1 to Level 3, is the [Banking capability model](/enterprise-architecture/banking-capability-model).
+
+### Controls around the service
+
+#### Regulatory and compliance
+
+Architecture does not interpret the law. It shows where a control sits and who owns the evidence.
+
+For each obligation your control owners have already accepted, record:
+
+- The control objective in internal language.
+- The capability and the system of record that produce the evidence.
+- The data owner for the fields the evidence depends on.
+- The retention of that evidence.
+- The exception path if a system cannot meet the control yet.
+
+Place that mapping in the architecture repository next to the system, not only in a compliance tool the architects never open. When the obligation changes, the control owner updates the objective and architecture updates the placement. Do not copy statutory text into a design document as if a paraphrase were the law.
+
+Public examples of the kind of regime architects are asked about include operational resilience expectations in several jurisdictions and, in Europe, digital operational resilience rules for financial entities. Names and scopes differ. Look up the current instrument. Do not rely on this page for the citation you will defend.
+
+#### Operational resilience
+
+Resilience architecture starts from the business service, not from the server. Identify the services whose failure would harm customers, the market, or safety. For each one, trace the value stream, the applications, the data, the platforms, the people, and the third parties.
+
+Then set impact tolerances in business terms (how long, how much data, how many customers) and test whether the design can meet them. That is the technology corrective action "resilience tests", aimed at the services that matter. A recovery test of a non-critical website does not answer this question.
+
+Single points of failure include suppliers, specialist staff, and a single site, not only a database. Write them into the same assessment as the technical ones.
+
+#### Data protection and auditability
+
+Customer, payment, and health-adjacent data need a class, a purpose, an owner, and a lineage to the report or the model that uses them. Auditability means you can show which system produced a figure and which control was in force. That is data architecture plus governance.
+
+Analytical copies and AI indexes are in scope. A restricted field copied into a prompt store or a feature table inherits the class. [Data Architecture](/enterprise-architecture/data-architecture) and [AI and Emerging Technology Architecture](/enterprise-architecture/ai-architecture) are the design pages. Privacy statutes differ by country. Record the purpose and the owner, then confirm the duty.
+
+#### Third parties
+
+A supplier that operates part of a critical service is part of the architecture. For each material supplier record the service they support, the data they hold, the exit path, the evidence you receive, and the person who owns the relationship. Concentration (one cloud region, one identity provider, one core vendor) is a single point of failure even when the contract is healthy.
+
+Exit is an architecture artefact: how you would leave, what data you would receive, and how long the transition state lasts. A contract clause without a design is not an exit.
+
+### Aviation and critical infrastructure
+
+Airlines, airports, energy, and similar operators share a pattern with banking and add a safety emphasis. Separate systems that inform a human from systems that control a physical process, and do not collapse those zones for convenience. Availability and integrity outrank a feature release. Change windows, segregation, and a tested fallback are the design, not a later operations problem.
+
+The same red flags apply. Unsupported software on a control-adjacent path, an integration nobody owns, and an exception with no expiry are how a local waiver becomes an operational surprise. Name the critical services, the zones, and the owner of each exception.
+
+This page does not describe how to bypass a safety control. Reviews should ask whether the zone, the change path, and the fallback exist.
+
+### Industry reference architectures
+
+Prefer a sector reference when it is maintained and when you can say what you adopted and what you rejected. A reference you cannot vary in writing will be ignored. Keep your own [reference architectures](/enterprise-architecture/reference-architectures) as the ones delivery must follow, and cite the industry model as an input.
+
+Examples of inputs, depending on sector, include payments and banking industry models, airline and airport data exchange models, and cloud frameworks already listed on [EA Fundamentals](/enterprise-architecture/ea-fundamentals). Adopt one only with an owner.
+## When it is failing
+
+### Where the red flags get expensive
+
+A generic target architecture that ignores the sector will standardise the wrong things and leave the material risks unnamed. In these industries the technology red flags (end of life, single points of failure, missing baselines) and the governance red flags (no target, unmanaged exceptions, no decision record) are the ones supervisors and incident reviews eventually read.
+## In the review
+
+### Checklist
+
+- Are critical business services named, with an impact tolerance the owner accepts?
+- Can you trace each of those services through capability, application, data, platform, and supplier?
+- Are end-of-life components and single points of failure on that path dated?
+- Does each regulatory control you claim have a system of record and an evidence owner?
+- Are third parties on the path listed with an exit?
+- Are AI and analytical copies inside the same data class as the source?
+- Which exceptions on a critical path expire, and which have quietly become the design?
+
+### Artefacts
+
+- Critical-service map joined to capabilities and systems.
+- Impact tolerances and the date of the last test.
+- Control-to-system map owned jointly with the control owner.
+- Supplier and exit view for material third parties.
+- Zone model where safety or duties require separation.
+
+### Related pages
+
+[Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment) · [Technology Architecture](/enterprise-architecture/technology-architecture) · [Security Architecture](/enterprise-architecture/security-architecture) · [Data Architecture](/enterprise-architecture/data-architecture)

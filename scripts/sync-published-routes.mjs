@@ -411,6 +411,8 @@ function scanArchitecturePages() {
     const page = {
       title,
       description: parseYamlValue(frontmatter, 'description'),
+      date: parseInsightDate(filePath, frontmatter),
+      readTime: estimateReadingTime(content),
       draft,
       image: findSiblingImage(filePath),
     };
@@ -425,12 +427,33 @@ function scanArchitecturePages() {
   return pages.sort((left, right) => left.title.localeCompare(right.title));
 }
 
+function latestArchitectureCards(pages) {
+  return pages
+    .filter((page) => !page.draft && page.href && page.date && page.date !== '1970-01-01')
+    .sort((left, right) => {
+      const byDate = right.date.localeCompare(left.date);
+      if (byDate !== 0) {
+        return byDate;
+      }
+      return left.title.localeCompare(right.title);
+    })
+    .slice(0, HOMEPAGE_INSIGHTS_LIMIT)
+    .map((page) => ({
+      title: page.title,
+      description: page.description,
+      date: page.date,
+      readTime: page.readTime,
+      href: page.href,
+    }));
+}
+
 function writeArchitecturePages(pages) {
   const imports = [];
   const serialized = pages.map((page, index) => {
     const entry = {
       title: page.title,
       description: page.description,
+      date: page.date,
       draft: page.draft,
     };
 
@@ -454,16 +477,28 @@ ${imports.join('\n')}
 ${imports.length ? '\n' : ''}export interface ArchitecturePage {
   title: string;
   description: string;
+  date: string;
   draft: boolean;
   /** Omitted for drafts unless sync ran with \`--include-drafts\`. */
   href?: string;
   image?: string;
 }
 
+export interface LatestArchitecture {
+  title: string;
+  description: string;
+  date: string;
+  readTime: number;
+  href: string;
+}
+
 export const architecturePages: readonly ArchitecturePage[] = ${JSON.stringify(serialized, null, 2).replace(
     /"image": "(architectureImage\d+)"/g,
     '"image": $1',
   )};
+
+/** Published architecture pages for the homepage tab. Newest first, eight max. Drafts stay off. */
+export const latestArchitecture: readonly LatestArchitecture[] = ${JSON.stringify(latestArchitectureCards(pages), null, 2)};
 `;
 
   fs.writeFileSync(ARCHITECTURE_OUTPUT, body);
@@ -471,7 +506,8 @@ export const architecturePages: readonly ArchitecturePage[] = ${JSON.stringify(s
   console.log(`[sync-published-routes] Wrote ${path.relative(root, ARCHITECTURE_OUTPUT)}`);
   console.log(
     `  architecture pages: ${pages.length}` +
-      (includeDrafts ? ` (${linked} linked, drafts included)` : ` (${linked} linked)`),
+      (includeDrafts ? ` (${linked} linked, drafts included)` : ` (${linked} linked)`) +
+      `; homepage architecture: ${latestArchitectureCards(pages).length} (published only, max ${HOMEPAGE_INSIGHTS_LIMIT})`,
   );
 }
 

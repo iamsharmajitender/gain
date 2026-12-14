@@ -11,7 +11,6 @@ tags:
   - policy
   - rag
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-27
 ---
 
@@ -89,7 +88,7 @@ Two boundaries stay yours.
 
 **What the model is allowed to do with those passages.** Guardrails and your own checks sit on the generation step. Retrieval improves grounding. It does not grant permission to act on a downstream system.
 
-What Is RAG (coming soon) is the concept primer. This page only needs the Bedrock seat. Knowledge Bases ship with Bedrock. They do not require AgentCore. An application on Lambda, ECS, or EKS can call Retrieve, or RetrieveAndGenerate, and stop there.
+[What Is RAG](/insights/what-is-rag) is the concept primer. This page only needs the Bedrock seat. Knowledge Bases ship with Bedrock. They do not require AgentCore. An application on Lambda, ECS, or EKS can call Retrieve, or RetrieveAndGenerate, and stop there.
 
 ### Guardrails on a model call
 
@@ -123,7 +122,7 @@ These two modules are the first split inside AgentCore. Learn them before the re
 
 Harness is the managed loop. Runtime is the managed host for a loop you wrote. Bedrock Agents, covered later, are a third seat, and they sit inside Bedrock rather than in AgentCore.
 
-A stage-by-stage picture of plan, act, and observe is What Is the Agentic Loop (coming soon). The framework choice you still make on Runtime is LangChain vs LangGraph (coming soon). AgentCore hosts that choice. It does not make it.
+A stage-by-stage picture of plan, act, and observe is [What Is the Agentic Loop](/insights/what-is-agentic-loop). The framework choice you still make on Runtime is [LangChain vs LangGraph](/insights/langchain-vs-langgraph). AgentCore hosts that choice. It does not make it.
 
 ### The rest of the modules
 
@@ -286,7 +285,7 @@ Use **Bedrock Agents** when the managed resource is enough and the team will liv
 
 Calling a Bedrock model from Runtime does not turn Runtime into a Bedrock Agent. Calling a Knowledge Base from Runtime does not either. The loop, the deploy unit, and the tool path stay on the AgentCore side.
 
-Centralized AI Routing Service with Amazon Bedrock (coming soon) is a related pattern: many Bedrock Agents behind one router, so applications do not hard-code agent IDs. That pattern is about Bedrock Agents. It is not an AgentCore deployment. Keep the two diagrams apart until you have a reason to merge them.
+[Centralized AI Routing Service with Amazon Bedrock](/insights/centralized-ai-routing-service-bedrock) is a related pattern: many Bedrock Agents behind one router, so applications do not hard-code agent IDs. That pattern is about Bedrock Agents. It is not an AgentCore deployment. Keep the two diagrams apart until you have a reason to merge them.
 
 ---
 

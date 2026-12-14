@@ -1,0 +1,98 @@
+---
+title: Architecture Patterns
+sidebar_label: Architecture Patterns
+slug: /architecture-patterns
+description: "A catalogue of reusable architecture patterns, the tradeoffs that come with them, and the anti-patterns to refuse."
+---
+
+# Architecture Patterns
+
+A pattern is a reusable solution to a recurring design problem, with consequences you accept on purpose. A reference architecture is the enterprise's chosen assembly of patterns. This page is the catalogue and the rules for adding to it.
+
+## The domain
+
+### Purpose
+
+Patterns are smaller than a reference architecture and more specific than a principle. "Circuit breaker", "strangler", and "claim check" are patterns. "The cloud reference" is not. Name the pattern, the problem it fits, the problem it does not fit, and the operational cost.
+
+The catalogue should be short enough that a review can say "this is the approved pattern" or "this is an anti-pattern we already refused".
+
+### Why it matters
+
+Unnamed designs get relitigated. Named patterns with explicit tradeoffs let a team move, and let the board spend time on the exceptions. They also stop a useful idea being applied where it makes things worse: events for a request that needs an immediate answer, microservices for a team of four and one database.
+
+## How to design it
+
+### Pattern groups
+
+| Group | Patterns to be able to name | Specified further in |
+| --- | --- | --- |
+| Architectural style | Modular monolith, microservices, event-driven, layered | [Application Architecture](/enterprise-architecture/application-architecture) |
+| Integration | API, publish/subscribe, batch transfer, claim check, strangler | [Integration Architecture](/enterprise-architecture/integration-architecture) |
+| Data | System of record, mastered entity, read model, data product with an owner | [Data Architecture](/enterprise-architecture/data-architecture) |
+| Cloud-native | Landing zone, twelve-factor deploy, immutable infrastructure, autoscaling with a limit | [Technology Architecture](/enterprise-architecture/technology-architecture) |
+| Security | Zero-trust access, token mediation, secrets from a store, segmented zones | [Security Architecture](/enterprise-architecture/security-architecture) |
+| Resilience | Timeout, retry with backoff, idempotency, circuit breaker, bulkhead, failover tested against an RTO | [Technology Architecture](/enterprise-architecture/technology-architecture) |
+
+[Martin Fowler](https://martinfowler.com/architecture/), [microservices.io](https://microservices.io/), and [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/) are the public catalogues most teams already cite. Prefer those names when they fit, so two architects do not invent two labels for one pattern.
+
+### Catalogue entry
+
+| Field | Content |
+| --- | --- |
+| Name | The common name |
+| Problem | The situation in which you consider it |
+| Forces | The constraints that make the choice hard |
+| Solution | The structure, in a few sentences and a sketch |
+| Consequences | What gets better and what gets harder |
+| Fit | When to use it here |
+| Refuse when | The anti-pattern conditions |
+| Owner | Who keeps the entry honest |
+| Status | Approved, conditional, or deprecated |
+
+Conditional means "allowed with a named precondition", for example a platform team and a pager. Deprecated means existing uses may remain and new uses need an exception.
+
+### Tradeoffs
+
+Every approved pattern states the cost. Events improve decoupling and complicate debugging. Microservices improve independence and increase operational load. A lake improves retention and will lack meaning without a glossary. If the catalogue entry has no cost, it is an advertisement.
+
+## When it is failing
+
+### Anti-patterns
+
+Record refusals, not only successes.
+
+| Anti-pattern | Why it fails here |
+| --- | --- |
+| Distributed monolith | Network failure modes without independent release |
+| Integration via shared tables | No contract, no owner, and a change that breaks silent consumers |
+| Permanent exception | A waiver with no date that deletes the standard |
+| Unowned event stream | Producers change the schema and consumers find out in production |
+| Platform per team | A new cluster or account outside the landing zone, with no baseline |
+
+## In the review
+
+### Checklist
+
+- Is this design an approved pattern, a conditional one, or a new shape?
+- Are the consequences accepted by the owner who will run it?
+- Does a reference architecture already assemble this pattern?
+- Is the team about to apply a pattern outside the "refuse when" conditions?
+- Should a repeated local variation become a catalogue update?
+
+### Artefacts
+
+- Pattern catalogue in the field list above.
+- A sketch per approved pattern.
+- A short anti-pattern list used in reviews.
+
+### Further reading
+
+- [Martin Fowler](https://martinfowler.com/architecture/).
+- [microservices.io](https://microservices.io/).
+- [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/).
+- [Confluent on event-driven architecture](https://www.confluent.io/learn/event-driven-architecture/).
+
+### Related pages
+
+[Reference Architectures](/enterprise-architecture/reference-architectures) · [Application Architecture](/enterprise-architecture/application-architecture) · [Integration Architecture](/enterprise-architecture/integration-architecture)

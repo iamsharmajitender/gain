@@ -9,7 +9,6 @@ tags:
   - llm
   - hallucinations
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-23
 ---
 
@@ -192,7 +191,7 @@ These are the failure modes that show up after the demo looks fine.
 | **Overclaiming** | "You never hallucinate" | Design abstention + validation; do not ask the model to rewrite physics |
 | **Brittle few-shot** | Examples that only match the happy path | Include one refusal and one "insufficient context" example |
 | **Invisible edits** | Prompt changed in a notebook, no version | Treat templates like code: id, version, owner, eval gate |
-| **No eval** | "Looks good on three examples" | Golden set for format, grounding, and refuse paths (Eval Engineering, coming soon) |
+| **No eval** | "Looks good on three examples" | Golden set for format, grounding, and refuse paths ([Eval Engineering](/insights/eval-engineering)) |
 
 :::important[PROMPTS ARE NOT POLICY]
 A system prompt that says "do not search HR" is a wish. The filter that drops HR chunks before they enter the window is a control. Same for tool calls: the model proposes; the platform permits. Put governance in identity, retrieval, and the policy gate, not in polite sentences.

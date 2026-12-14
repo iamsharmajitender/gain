@@ -1,0 +1,174 @@
+---
+title: Architecture Principles
+sidebar_label: Architecture Principles
+slug: /architecture-principles
+description: "How to write, approve, and use architecture principles so design reviews have stable rules."
+---
+
+# Architecture Principles
+
+Architecture principles are the short, stable rules that guide design when a standard does not yet name the product. They are how an enterprise says what it values before the debate turns into a tool comparison.
+
+## The domain
+
+### Purpose
+
+A principle is a decision policy. It has a name, a statement, a rationale, implications, and a compliance check. It is approved, published, and cited in reviews. A poster of values is not a principle catalogue.
+
+Principles sit above standards. [Technology Standards](/enterprise-architecture/technology-standards) name products and baselines. Principles explain why those standards exist and cover cases the catalogue has not listed yet. [Architecture Governance](/enterprise-architecture/architecture-governance) owns approval and enforcement.
+
+### Why it matters
+
+Without principles, every review is a fresh argument. With too many principles, nobody can remember them, and teams comply on paper. A small catalogue that is actually used beats a complete one that is not.
+
+Principles also make exceptions meaningful. You can only waive a rule that exists.
+
+### Terms
+
+A heading is not a principle. A record a review can use has five parts.
+
+| Part | What it contains |
+| --- | --- |
+| Name | A few words a reviewer can say aloud |
+| Statement | The rule, in one or two sentences, with a verb |
+| Rationale | Why the enterprise holds the rule, tied to risk, cost, or outcome |
+| Implications | What teams must do, and what they must stop doing |
+| Compliance | How a review checks the rule, and what evidence is required |
+
+Write the statement so a design can fail it. "We value excellence" cannot fail. "A business entity has one source of truth" can.
+
+## How to design it
+
+### The catalogue
+
+#### Where the examples sit
+
+Keep one catalogue, tagged by domain, so security and data rules are not maintained in a second document that contradicts the first.
+
+Illustrative sets for a large enterprise, and for a bank in particular, are written on the domain pages:
+
+- [Business Architecture](/enterprise-architecture/business-architecture#architecture-principles)
+- [Data Architecture](/enterprise-architecture/data-architecture#architecture-principles)
+- [Application Architecture](/enterprise-architecture/application-architecture#architecture-principles)
+- [Technology Architecture](/enterprise-architecture/technology-architecture#architecture-principles)
+- [Architecture Governance](/enterprise-architecture/architecture-governance#architecture-principles)
+- [Security Architecture](/enterprise-architecture/security-architecture#security-principles), as the cross-cutting set
+
+Mark them as examples. Replace them with the statements your board actually approves. Do not publish those tables as if they were your catalogue.
+
+#### What a record looks like
+
+The short row on a domain page is what a reviewer remembers. The record is what the board approves. This is the application principle "API-first", written out.
+
+**Name.** API-first architecture.
+
+**Statement.** Business capabilities should be exposed through standardised, secure, and reusable APIs wherever appropriate.
+
+**Rationale.**
+
+- Enables application interoperability.
+- Reduces point-to-point integration.
+- Promotes service reuse.
+- Supports faster digital product development.
+
+**Implications.**
+
+- APIs must follow enterprise standards.
+- API security must be implemented consistently.
+- API contracts and versioning must be governed.
+- API ownership and lifecycle management must be defined.
+
+**Compliance.**
+
+- Architecture reviews validate API standards.
+- API inventory and ownership must be maintained.
+- Exceptions require documented approval.
+
+The same shape applies to every row on the domain pages. A row with no rationale and no compliance check is still a heading.
+
+### Adoption
+
+#### How a review uses them
+
+Hypothetical. A bank wants a new digital mortgage application. The architect does not start from a product list. Each material decision cites a principle from the catalogue.
+
+| Principle | Design decision |
+| --- | --- |
+| Business alignment | Align the solution to the mortgage origination capability |
+| Reuse before build | Reuse existing customer identity and verification services |
+| API-first | Integrate through governed APIs |
+| Data ownership | Use authoritative customer and account data sources |
+| Security by design | Apply strong authentication, authorisation, and encryption |
+| Cloud first | Deploy on an approved cloud landing zone where appropriate |
+| Resilience by design | Give critical mortgage services a stated availability and recovery control |
+| Decisions must be documented | Record material architecture decisions in ADRs |
+
+The result is a design a review can accept or fail. A principle that never changes a decision in this kind of table is documentation nobody uses.
+
+#### How many to keep
+
+A practical starting point is about five principles in each area, and five to seven where application and technology choices are wider. Security stays a cross-cutting set of about five, in the same catalogue.
+
+| Area | Suggested number |
+| --- | --- |
+| Business | 5 |
+| Data | 5 |
+| Application | 5-7 |
+| Technology | 5-7 |
+| Governance | 5 |
+| Security (cross-cutting) | 5 |
+| Total | 30-34 |
+
+Above that, teams comply on paper. Far below it, the review has no rule to cite. The test is whether a solution architect can find the principle that applies, and whether a domain owner will defend it.
+
+#### Approval and governance
+
+1. A domain architect drafts the principle in the record above.
+2. Affected owners (business, data, security, operations) review the implications.
+3. The architecture review board approves, rejects, or sends it back.
+4. The catalogue version is published in the repository.
+5. Reviews cite the principle by name. Exceptions cite it too, with an expiry.
+
+Retire a principle in the same forum. A principle that no review has cited in a year is a candidate to delete or to rewrite until it can be failed.
+
+#### What good looks like
+
+- One catalogue, near the range above, tagged by domain.
+- Each principle has an owner who will defend the implications.
+- Standards and reference architectures point back to the principles they implement.
+- The exception register uses principle identifiers, not paraphrases.
+
+## When it is failing
+
+### Anti-patterns
+
+- Principles written as tool choices ("we use product X") belong in the standards catalogue.
+- Principles copied from a framework and never localised to a decision you actually face.
+- Two principles that contradict, with no rule for which one wins.
+- A waiver with no expiry, which deletes the principle in practice.
+
+## In the review
+
+### Checklist
+
+- Can a reviewer point to the statement a design violates?
+- Does the rationale name the business or risk outcome?
+- Are implications specific enough to change a design?
+- Is there an owner and a version?
+- Have exceptions against this principle been renewed without a fix?
+
+### Artefacts
+
+- Principles catalogue in the record above: name, statement, rationale, implications, and compliance.
+- A mapping from each principle to the standards and reference architectures that implement it.
+- Exception records that cite the principle identifier.
+
+The field list is on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+### Further reading
+
+- TOGAF's treatment of architecture principles, via [The Open Group](https://www.opengroup.org/togaf). Summarise and localise. Do not paste the standard into the catalogue.
+
+### Related pages
+
+[Architecture Governance](/enterprise-architecture/architecture-governance) · [Technology Standards](/enterprise-architecture/technology-standards) · [Reference Architectures](/enterprise-architecture/reference-architectures)

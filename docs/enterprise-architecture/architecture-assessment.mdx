@@ -1,0 +1,178 @@
+---
+title: Architecture Risk and Assessment
+sidebar_label: Architecture Risk and Assessment
+slug: /architecture-assessment
+description: "The fifteen architecture red flags, the detect-to-verify workflow, and a proposed maturity scale labelled as local, not as a standard."
+---
+
+# Architecture Risk and Assessment
+
+Assessment turns architecture from a set of descriptions into a list of owned risks. This page is the home for the fifteen red flags, the workflow, the impact dimensions, and the checklists.
+
+## The domain
+
+### Purpose
+
+Use this page when you need to find weaknesses, judge business impact, assign an owner, and check that remediation worked. Domain pages hold the design guidance. This page holds the review.
+
+The source graphic groups three red flags per domain, states one business impact for that domain, and lists corrective actions for the domain as a set. The row-by-row pairing later on this page is a practical reading aid. It is not a finer mapping printed on the graphic.
+
+Do not present a homemade numeric score as an industry standard. Where this page uses levels, they are marked as a proposed model.
+
+## How to design it
+
+### Workflow
+
+```mermaid
+flowchart LR
+  D["1 Detect"]
+  A["2 Assess impact"]
+  O["3 Assign owner"]
+  R["4 Remediate"]
+  V["5 Verify"]
+  D --> A --> O --> R --> V
+
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class D,A gate
+  class O,R process
+  class V shared
+```
+
+<br/>
+
+1. **Detect.** Use the fifteen flags and the domain checklists. Write the evidence, not only the label. "No data owner" needs the entity that has none.
+2. **Assess impact.** Judge likelihood and severity in business terms, using the dimensions below. Escalate when both are material.
+3. **Assign owner.** One accountable business or technology owner. A committee is not an owner. The owner can fund, accept, or escalate.
+4. **Remediate.** Actions, funding, dates, and dependencies, placed on the [roadmap](/enterprise-architecture/architecture-roadmaps) or the [debt register](/enterprise-architecture/technical-debt).
+5. **Verify.** The flag is closed only when the evidence has changed: the owner exists, the test was run, the exception has an expiry, the decision is recorded. Then sample it so it does not regress.
+
+### Impact dimensions
+
+Score each material flag in words. If a team later adds numbers, publish the scale and call it proposed.
+
+| Dimension | Ask |
+| --- | --- |
+| Business impact | Which outcome, capability, or value stream is affected? |
+| Financial impact | What spend is duplicated, or what cost arrives if this fails? |
+| Operational impact | What breaks in delivery or in running the service? |
+| Regulatory and compliance impact | Which internal control objective is weakened? Confirm legal duties with the owner of that duty. |
+| Security exposure | Which baseline, identity, or data class is missing? |
+| Customer impact | What does a customer or partner experience? |
+| Remediation urgency | Is there a hard date, such as end of vendor support? |
+
+Likelihood is how soon and how easily this becomes an incident or a bad investment. Material means the owner would brief a risk committee. Escalate those. Do not escalate every hygiene gap at the same volume.
+
+### Maturity scale
+
+**Proposed model, not an industry standard.** Use it only so a review can share four words. Do not report the numbers externally as a certification.
+
+| Level | Meaning |
+| --- | --- |
+| 1. Initial | The practice depends on individuals. Artefacts are local and often stale. |
+| 2. Defined | The artefact and the role exist and are written down. |
+| 3. Adopted | Delivery uses the artefact. New work can point to it. |
+| 4. Managed | The practice is measured, exceptions expire, and the artefact is updated from what production did. |
+
+Apply the level to a practice (capability ownership, decision records, baselines), not to "the enterprise" as a single grade. A bank can be managed on change control and initial on data ownership. The interesting result is the unevenness.
+
+### Ownership and closure
+
+Record each material flag as a risk or a debt item: statement, evidence, impact, likelihood, owner, action, date, verification method. Verification is a changed artefact or a test, not a status meeting. Close the item when verification passes. Reopen it if the next sample fails.
+
+Risk acceptance is allowed. It is an exception with an expiry, owned by someone who can carry the outcome. An unsigned acceptance is still an open risk.
+
+## When it is failing
+
+### The fifteen red flags
+
+| Domain | Red flag | Business impact |
+| --- | --- | --- |
+| Business | No capability-to-strategy mapping | Misaligned spend and duplicated effort |
+| Business | Unclear process ownership | Misaligned spend and duplicated effort |
+| Business | Siloed investments | Misaligned spend and duplicated effort |
+| Data | Multiple sources of truth | Conflicting reports and poor AI readiness |
+| Data | No data owner | Conflicting reports and poor AI readiness |
+| Data | Inconsistent definitions | Conflicting reports and poor AI readiness |
+| Application | Duplicate applications | High total cost of ownership and fragile change |
+| Application | Point-to-point integration | High total cost of ownership and fragile change |
+| Application | Unsupported legacy systems | High total cost of ownership and fragile change |
+| Technology | End-of-life platforms | Outages, vulnerabilities, and rising costs |
+| Technology | Single points of failure | Outages, vulnerabilities, and rising costs |
+| Technology | Missing security baselines | Outages, vulnerabilities, and rising costs |
+| Governance | No target architecture | Architecture drift and accumulating technical debt |
+| Governance | Repeated unmanaged exceptions | Architecture drift and accumulating technical debt |
+| Governance | No architecture decision records | Architecture drift and accumulating technical debt |
+
+Domain corrective actions, as a set:
+
+| Domain | Corrective actions | Detail |
+| --- | --- | --- |
+| Business | Capability heatmap, value-stream mapping, accountable owners | [Business Architecture](/enterprise-architecture/business-architecture) |
+| Data | Master data management, data catalogue, quality rules | [Data Architecture](/enterprise-architecture/data-architecture) |
+| Application | Application rationalisation, API standards, lifecycle roadmap | [Application Architecture](/enterprise-architecture/application-architecture) |
+| Technology | Technology standards, resilience tests, modernisation plan | [Technology Architecture](/enterprise-architecture/technology-architecture) |
+| Governance | Risk-based reviews, architecture decision records, time-bound exceptions with owners | [Architecture Governance](/enterprise-architecture/architecture-governance) |
+
+#### Reading aid: one action beside one flag
+
+This pairing is a practical way to start a workshop. Several actions still belong together. Fixing siloed investment with a value-stream map does not remove the need for owners.
+
+| Red flag | A first action to open |
+| --- | --- |
+| No capability-to-strategy mapping | Capability heatmap, then the strategy trace |
+| Unclear process ownership | Name accountable owners |
+| Siloed investments | Value-stream mapping |
+| Multiple sources of truth | Master data management |
+| No data owner | Name the owner and the steward |
+| Inconsistent definitions | Catalogue entries and quality rules |
+| Duplicate applications | Rationalisation against the capability |
+| Point-to-point integration | API standards and an integration reference |
+| Unsupported legacy systems | Lifecycle roadmap with a retirement or replacement date |
+| End-of-life platforms | Technology standards and a modernisation date |
+| Single points of failure | Resilience tests against the stated RTO and RPO |
+| Missing security baselines | Standards baseline, applied by the landing zone and checked in review |
+| No target architecture | Risk-based review that produces a target and records it |
+| Repeated unmanaged exceptions | Time-bound exceptions with owners |
+| No architecture decision records | ADRs for the decisions already being relitigated |
+
+## In the review
+
+### Domain checklists
+
+Use the checklist on each domain page during the detect step.
+
+| Domain | Checklist |
+| --- | --- |
+| Business | [Business Architecture](/enterprise-architecture/business-architecture) |
+| Data | [Data Architecture](/enterprise-architecture/data-architecture) |
+| Application | [Application Architecture](/enterprise-architecture/application-architecture) |
+| Technology | [Technology Architecture](/enterprise-architecture/technology-architecture) |
+| Governance | [Architecture Governance](/enterprise-architecture/architecture-governance) |
+
+A cross-domain pass adds three questions:
+
+- Does this initiative name a capability, a data owner, a system of record, a platform standard, and a decision record?
+- Which of the fifteen flags does the evidence support, and which are only rumours?
+- What will be true after remediation that is false today?
+
+### Artefacts
+
+- Red-flag assessment for the scope, with evidence.
+- Risk register entries for material items.
+- Links to the roadmap, the exception register, and the debt register.
+- A one-page result: flags found, owners, dates, and what was explicitly accepted.
+
+Field lists are on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+### Further reading
+
+- [TOGAF](https://www.opengroup.org/togaf) for architecture governance and change.
+- [NIST Risk Management Framework](https://csrc.nist.gov/pubs/sp/800/37/r2/final) as a public lifecycle for security and privacy risk. It is a source, not a claim of conformance.
+- [NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework) for outcome language around cybersecurity risk.
+
+### Related pages
+
+[Architecture Governance](/enterprise-architecture/architecture-governance) · [Technical Debt](/enterprise-architecture/technical-debt) · [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps)

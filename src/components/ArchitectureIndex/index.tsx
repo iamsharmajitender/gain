@@ -11,6 +11,17 @@ function isLinked(
   return Boolean(page.href);
 }
 
+function formatArchitectureDate(isoDate: string): string {
+  return new Date(`${isoDate.slice(0, 10)}T00:00:00.000Z`)
+    .toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
+    .toUpperCase();
+}
+
 export default function ArchitectureIndex(): ReactNode {
   const pages = architecturePages.filter(isLinked);
 
@@ -48,13 +59,20 @@ export default function ArchitectureIndex(): ReactNode {
                 {page.description ? (
                   <p className="gain-insight-card__desc">{page.description}</p>
                 ) : null}
-                {page.draft ? (
-                  <div className="gain-insight-card__meta">
+                <div className="gain-insight-card__meta">
+                  {page.date ? (
+                    <time
+                      className="gain-insight-card__date"
+                      dateTime={page.date.slice(0, 10)}>
+                      {formatArchitectureDate(page.date)}
+                    </time>
+                  ) : null}
+                  {page.draft ? (
                     <span className="gain-insight-card__draft" aria-label="Draft article">
                       Draft
                     </span>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
             </Link>
           </article>

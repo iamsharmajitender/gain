@@ -8,7 +8,6 @@ tags:
   - exp
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-26
 ---
 
@@ -22,7 +21,7 @@ import Details from '@theme/Details';
 
 [Before Training an LLM](/insights/before-training-an-llm) freezes the shape, the context length, and the vocabulary. [During Training an LLM](/insights/during-training-an-llm) is the four-step math inside one step: forward, loss, backpropagation, optimizer. This page is the job around that math. It names the files on disk, the code that launches the run, and which machine does which work.
 
-The run consumes integer ids. A frozen vocabulary of size V, and a tokenizer that encodes text against that list, sit in front of the GPUs. What Is a Vocabulary (coming soon) and What Is a Tokenizer (coming soon) define those two artefacts. Here they are inputs the job loads, ships, and keeps unchanged.
+The run consumes integer ids. A frozen vocabulary of size V, and a tokenizer that encodes text against that list, sit in front of the GPUs. [What Is a Vocabulary](/insights/what-is-a-vocabulary) and [What Is a Tokenizer](/insights/what-is-a-tokenizer) define those two artefacts. Here they are inputs the job loads, ships, and keeps unchanged.
 
 This is a companion to Stage 2 of [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood).
 

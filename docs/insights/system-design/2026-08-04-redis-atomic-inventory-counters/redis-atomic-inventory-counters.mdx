@@ -8,7 +8,6 @@ tags:
   - arch
   - system-design
 authors: [iamsharmajitender]
-draft: true
 date: 2026-08-04
 ---
 
@@ -23,7 +22,7 @@ import Details from '@theme/Details';
 
 Under an open-second spike, Postgres is the wrong place to run the race. Connection pools, row locks, and WAL amplify contention on one hot train/date/class row. The usual pattern moves **hot availability** into Redis: a counter (or small Lua script) that only decrements when stock remains, creates a **hold with TTL**, and later **confirms** into a durable store when payment succeeds.
 
-This is an **architecture breakdown** of atomic inventory on the hot path. Upstream: Virtual Waiting Room and Active Token Concurrency (both coming soon). Those decide who may attempt; this plane decides whether an attempt gets a seat.
+This is an **architecture breakdown** of atomic inventory on the hot path. Upstream: [Virtual Waiting Room](/insights/virtual-waiting-room-system-design) and [Active Token Concurrency](/insights/active-token-concurrency-control). Those decide who may attempt; this plane decides whether an attempt gets a seat.
 
 :::tip[THE CLAIM]
 **Availability may be a cached projection. Confirmation is an atomic lease against a quota bucket.** Redis `DECR` (or conditional Lua) owns the race. Postgres (or equivalent) owns money, PNR, and audit. Mixing those jobs is how you oversell seats or lose seats to expired holds that never return.

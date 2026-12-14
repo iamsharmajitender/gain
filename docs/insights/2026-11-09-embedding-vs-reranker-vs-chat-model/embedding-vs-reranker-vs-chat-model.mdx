@@ -9,7 +9,6 @@ tags:
   - llm
   - rag
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-09
 ---
 
@@ -102,7 +101,7 @@ The one row that drives everything else is **"Can the corpus side be pre-compute
 
 An embedding model reads **one** text and compresses it into **one** vector. The question and the chunk are encoded separately with the same weights (hence "bi-encoder", or dual encoder). Similarity is computed afterwards, outside the model, usually as cosine or dot product.
 
-**How it learns.** Contrastive training. Show it a query with its correct passage and many wrong ones (often the other passages in the same batch). Reward the model when the correct pair ends up close and the wrong pairs end up far apart. After enough of this, "close on the map" roughly means "about the same thing". What Is an Embedding Model (coming soon) walks through this in detail.
+**How it learns.** Contrastive training. Show it a query with its correct passage and many wrong ones (often the other passages in the same batch). Reward the model when the correct pair ends up close and the wrong pairs end up far apart. After enough of this, "close on the map" roughly means "about the same thing". [What Is an Embedding Model](/insights/what-is-an-embedding-model) walks through this in detail.
 
 **Why it is cheap at query time.** Every chunk was embedded once at ingest and stored in a vector index. At ask time you embed only the question, then ask the index for nearest neighbours. That is one forward pass plus an approximate nearest-neighbour (ANN) lookup in milliseconds, whether the corpus is ten thousand chunks or a hundred million.
 
@@ -126,7 +125,7 @@ A cross-encoder takes the question and **one** candidate passage, joins them int
 
 **Why it does not scale.** The score belongs to the **pair**. Change the question and you must run the whole model again on every passage. There is nothing to store at ingest. Scoring 50 candidates is 50 forward passes (batched, so tens of milliseconds on a GPU). Scoring a million is a million forward passes per question.
 
-**Where it sits.** After find and after access filtering, on the shortlist only. The read path in RAG Retrieval Pipeline (coming soon) puts it between ACL filtering and packing: find gets the right chunk **into** the list, rerank puts it **first**.
+**Where it sits.** After find and after access filtering, on the shortlist only. The read path in [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline) puts it between ACL filtering and packing: find gets the right chunk **into** the list, rerank puts it **first**.
 
 **What to watch.**
 
@@ -249,7 +248,7 @@ Pick by the **job**, not by which model is already deployed.
 
 A middle ground worth knowing: **late-interaction** models such as ColBERT keep one vector per token instead of one per chunk. They pre-compute the corpus like a bi-encoder and compare token by token like a lightweight cross-encoder. More storage, better precision than plain embeddings, still not a replacement for a reranker on hard queries.
 
-Encoder vs Decoder LLM Architecture (coming soon) explains why attention direction (both ways vs left to right) is what separates the first two from the third.
+[Encoder vs Decoder LLM Architecture](/insights/encoder-vs-decoder-llm-architecture) explains why attention direction (both ways vs left to right) is what separates the first two from the third.
 
 ## Key takeaways
 

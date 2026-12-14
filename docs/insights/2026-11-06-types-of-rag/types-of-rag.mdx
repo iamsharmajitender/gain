@@ -10,7 +10,6 @@ tags:
   - llm
   - agents
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-06
 ---
 
@@ -21,7 +20,7 @@ date: 2026-11-06
 
 Teams shop vector databases as if the brand were the architecture. The real choice is the **retrieve shape**: one shot of vectors, hybrid lexical plus dense, a rewrite-and-rerank stack, a loop that can search again, a graph of entities, or a grader that refuses a bad pack.
 
-This is a **decision guide** for that shape. What RAG is sits in a companion primer (coming soon). The write path and read path are ingest and retrieval explainers (coming soon). Query-time governance is [RAG Is Not a Database](/insights/rag-is-not-a-database). A loop that calls retrieve is still [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
+This is a **decision guide** for that shape. What RAG is sits in [What Is RAG](/insights/what-is-rag). The write path and read path are [RAG Ingest Pipeline](/insights/rag-ingest-pipeline) and [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline). Query-time governance is [RAG Is Not a Database](/insights/rag-is-not-a-database). A loop that calls retrieve is still [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action).
 
 :::tip[THE CLAIM]
 **Pick the retrieve shape from the question, then pick the store.** Enterprise text defaults to hybrid find plus rerank, with identity on the pack. Add a loop, a graph, or a corrective grader only when one-shot hybrid cannot answer. Naive top-k is a proof, not a production type.
@@ -83,7 +82,7 @@ Do not ship naive as the enterprise default. Keep it as a baseline in eval: if h
 
 **What you must have ingested:** sparse terms as well as vectors. Hybrid at query time cannot invent a BM25 index.
 
-This is the **safest first production shape**. The retrieval-pipeline explainer (coming soon) is this path with rerank and pack spelled out.
+This is the **safest first production shape**. [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline) is this path with rerank and pack spelled out.
 
 ## 3. Advanced RAG
 

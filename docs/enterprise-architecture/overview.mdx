@@ -1,0 +1,121 @@
+---
+title: Enterprise Architecture
+sidebar_label: Overview
+slug: /
+description: "Enterprise Architecture connects business strategy to capabilities, information, applications, and technology, and shows how to govern the result."
+---
+
+import ArchitectureDomainModel from '@site/src/components/ArchitectureDomainModel';
+
+# Enterprise Architecture
+
+Strategy, design, governance, and transformation.
+
+Enterprise Architecture connects business strategy to the capabilities, information, applications, and technology required to deliver business outcomes. This section is a working reference for architects and technology leaders: what each domain owns, which early warning signs matter, what to do about them, and which artefacts make the work repeatable.
+
+[Explore architecture domains](/enterprise-architecture/business-architecture) · [Explore architecture assessment](/enterprise-architecture/architecture-assessment)
+
+## What is Enterprise Architecture?
+
+Enterprise Architecture (EA) is the discipline for understanding the enterprise as a whole. It aligns strategy and execution, makes complexity visible, guides change, and tests whether technology investment is still serving a business outcome.
+
+EA is portfolio-wide. It decides what the enterprise builds and standardises: capabilities, information, applications, platforms, and the rules for changing them. A single programme still needs solution architecture. A running system still needs system design. Those sit inside the decisions EA has already made.
+
+Start with [EA Fundamentals](/enterprise-architecture/ea-fundamentals) if you need the method, roles, and lifecycle before the domain pages.
+
+## Why EA matters
+
+A useful architecture practice changes decisions, not slide titles.
+
+| Outcome | What changes in the portfolio |
+| --- | --- |
+| Business and technology alignment | Investment traces to a capability and a value stream, not only to a project name |
+| Better investment decisions | Duplicate products and platforms are visible before the next funding round |
+| Lower operational and technology risk | Single points of failure, end-of-life platforms, and missing baselines have owners |
+| Improved agility | Change crosses APIs and events instead of a new point-to-point link |
+| Stronger security, resilience, and compliance | Baselines and exceptions are time-bound and recorded |
+| Managed lifecycle and technical debt | Roadmaps name what is retired, not only what is launched |
+
+## Five architecture domains
+
+These five domains are the map for the rest of this section. The four architecture domains sit under strategy. Governance is the cross-cutting discipline, because a target architecture that nobody can enforce is a diagram.
+
+<ArchitectureDomainModel />
+
+Business architecture names the work. Data architecture names the information that work depends on. Application architecture names the systems that perform it. Technology architecture names the platforms those systems run on. Governance records the target, the exception, and the decision.
+
+## Architecture lifecycle
+
+Use this sequence for a domain, a programme, or the whole estate. Each step has a page later in this section.
+
+![Enterprise Architecture Lifecycle: strategy, current state, target, roadmap, governance, and measurement, looping back to the next assessment](./architecture-lifecycle.jpg)
+
+1. **Understand business strategy.** Confirm the outcomes, the customers, and what will not be funded.
+2. **Assess current state.** Inventory capabilities, data, applications, and platforms, including owners and known gaps.
+3. **Define target architecture.** Describe the future state in principles, reference architectures, and standards.
+4. **Develop architecture roadmap.** Sequence the gaps into transition states with dependencies and funding.
+5. **Govern implementation.** Review designs, record decisions, and time-box exceptions.
+6. **Measure and improve.** Check outcomes, debt, and exceptions, then feed the next current-state assessment.
+
+The lifecycle is the planning path. The red-flag path is separate: [Detect, assess impact, assign an owner, remediate, and verify](/enterprise-architecture/architecture-assessment).
+
+## Architecture artefacts
+
+These are the objects a review should be able to open. Templates live on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+| Artefact | Where it is specified |
+| --- | --- |
+| Business capability maps and value-stream maps | [Business Architecture](/enterprise-architecture/business-architecture) |
+| Data models and lineage | [Data Architecture](/enterprise-architecture/data-architecture) |
+| Application portfolio and dependency maps | [Application Architecture](/enterprise-architecture/application-architecture) |
+| Technology reference architectures | [Reference Architectures](/enterprise-architecture/reference-architectures) |
+| Principles and standards | [Principles](/enterprise-architecture/architecture-principles) · [Standards](/enterprise-architecture/technology-standards) |
+| Architecture decision records | [Architecture Governance](/enterprise-architecture/architecture-governance) |
+| Roadmaps | [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps) |
+| Risk, exception, and technical debt registers | [Assessment](/enterprise-architecture/architecture-assessment) · [Technical Debt](/enterprise-architecture/technical-debt) |
+
+## Architecture red flags
+
+Fifteen early warning signs sit across the five domains. The reference graphic groups business impact and corrective action at domain level. A one-flag-to-one-action reading is a practical aid on the assessment page, not a finer mapping from the source.
+
+| Domain | What you notice | Business impact |
+| --- | --- | --- |
+| Business | No capability-to-strategy mapping, unclear process ownership, siloed investments | Misaligned spend and duplicated effort |
+| Data | Multiple sources of truth, no data owner, inconsistent definitions | Conflicting reports and poor AI readiness |
+| Application | Duplicate applications, point-to-point integration, unsupported legacy | High total cost of ownership and fragile change |
+| Technology | End-of-life platforms, single points of failure, missing security baselines | Outages, vulnerabilities, and rising costs |
+| Governance | No target architecture, repeated unmanaged exceptions, no decision records | Architecture drift and accumulating technical debt |
+
+The full list, the assessment workflow, and the checklists are on [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment).
+
+## Architecture maturity
+
+Maturity is a way to ask whether a practice is defined, adopted, governed, and improved. It is not a score you can buy from a framework.
+
+This section does not treat any numeric model as an industry standard. [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment) includes a proposed four-level scale, labelled as proposed, for teams that need a shared vocabulary in a review.
+
+## Reference frameworks
+
+Use these as sources. This section summarises how to apply them. It does not replace the standard.
+
+| Resource | Use it for |
+| --- | --- |
+| [TOGAF Standard](https://www.opengroup.org/togaf) | Method, architecture domains, capability, and governance |
+| [ArchiMate](https://www.opengroup.org/archimate) | A modelling language across business, application, and technology |
+| [DAMA](https://www.dama.org/) | Data management and data governance |
+| [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) | Cloud workload quality |
+| [Microsoft Cloud Adoption Framework](https://learn.microsoft.com/azure/cloud-adoption-framework/) | Cloud adoption, governance, and operations |
+| [NIST Cybersecurity Framework](https://www.nist.gov/cyberframework) | Cybersecurity risk outcomes |
+
+The reading library and a six-week study sequence are on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+## How this section is organised
+
+| Group | Pages |
+| --- | --- |
+| Overview | This page, [EA Fundamentals](/enterprise-architecture/ea-fundamentals) |
+| Domains | Business, Data, Application, Technology, Governance |
+| Practices | Principles, reference architectures, patterns, non-functional requirements, roadmaps, standards, technical debt, security, integration, AI |
+| Assessment | [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment) |
+| Industry and resources | [Industry Architecture](/enterprise-architecture/industry-architecture), [Banking capability model](/enterprise-architecture/banking-capability-model), [Templates and Reference Materials](/enterprise-architecture/templates) |
+| Use cases | [One-hour unconditional home loan](/enterprise-architecture/usecase/one-hour-unconditional-home-loan) |

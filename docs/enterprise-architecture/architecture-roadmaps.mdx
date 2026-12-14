@@ -1,0 +1,112 @@
+---
+title: Architecture Roadmaps
+sidebar_label: Architecture Roadmaps
+slug: /architecture-roadmaps
+description: "How to move from current state to target state through gaps, transition architectures, and a funded sequence."
+---
+
+# Architecture Roadmaps
+
+An architecture roadmap is the funded sequence from the current estate to the target architecture. It is a set of transition states with dependencies, owners, and outcomes. A list of projects in date order is not a roadmap.
+
+## The domain
+
+### Purpose
+
+Roadmaps exist because the target is not reachable in one release. Each transition state must be operable: the business can run, the controls still hold, and the next step is smaller than the last. [EA Fundamentals](/enterprise-architecture/ea-fundamentals) places the roadmap after the gap analysis and before governance of delivery.
+
+## How to design it
+
+### Current state, target, and gaps
+
+#### Current state and target
+
+Describe both states in the same language: capabilities, data owners, applications, platforms, and the red flags still open.
+
+| View | Current state answers | Target state answers |
+| --- | --- | --- |
+| Business | Which capabilities are funded and who owns the process | Which capabilities remain, merge, or stop |
+| Data | Where truth sits today | Which source of truth and which definitions win |
+| Application | Which systems implement the capability | Which system remains, and which are retired |
+| Technology | Which platforms are supported | Which standards and baselines are in force |
+| Governance | Which exceptions are open | Which exceptions have closed |
+
+The target is an architecture decision, recorded. If there is no target, the roadmap has no destination. That is the governance red flag "no target architecture".
+
+#### Gap analysis
+
+A gap is a difference that matters: a missing capability, a second source of truth, an unsupported platform, an unowned exception. Rank gaps by business impact and likelihood, using the same dimensions as [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment). A gap with no impact does not belong on the near-term roadmap.
+
+Write the gap as the obstacle, not as the project. "Two claims systems" is a gap. "Buy a vendor" is already a solution, and it may be the wrong one.
+
+### Sequence and investment
+
+#### Transition architectures
+
+Each transition state is a picture of the estate at a planning boundary (a quarter, a release train, a regulatory date). For that state, say:
+
+- What is true that was not true before.
+- What is still temporarily tolerated, and the exception that allows it.
+- What must not be broken for the business to operate in this state.
+- Which dependencies have to finish first.
+
+A transition that only adds the new system and never switches consumers is not a transition. It is a parallel run with no end.
+
+#### Dependencies and sequencing
+
+Sequence by dependency and by risk, not by who asked first.
+
+- Retire a system after consumers have moved, not before.
+- Establish the source of truth before new channels write to a copy.
+- Put the landing zone and the baseline in place before the migration wave that assumes them.
+- Close or reissue unmanaged exceptions before you declare the domain governed.
+
+Show dependencies as a short list on each item. A roadmap nobody can sequence in a conversation is too fine-grained.
+
+#### Investment and prioritisation
+
+Each item has a cost range, a benefit stated as an outcome (risk removed, cost removed, capability enabled), and a sponsor. Architecture proposes the sequence. The funding forum decides. An unfunded item stays on the roadmap as unfunded, so the gap remains visible. Deleting it to make the picture tidy hides the red flag.
+
+Hygiene and growth can share a roadmap if they are labelled. An end-of-life payment engine is not a growth bet, and it should not have to compete as one without the risk being explicit.
+
+### Governance
+
+#### Outcomes and measures
+
+Tie at least the major items to a measure the capability owner recognises: cycle time, duplicate cost removed, incidents from the retired platform, exception count, or a regulatory milestone. A roadmap measured only by "percent of projects delivered" can succeed while the red flags remain.
+
+#### Roadmap governance
+
+- One owner for the roadmap artefact, and an owner for each item.
+- A review at the planning cadence, not only when a steering committee is worried.
+- Changes to the target go through an ADR. Changes to dates go through the owner.
+- Items that slip past an end-of-life date escalate as risks, not as quiet edits.
+- Completed items update the current-state view. Otherwise the next assessment starts from folklore.
+
+## When it is failing
+
+### What a project list misses
+
+Without a roadmap, modernisation is a pile of local upgrades. End-of-life platforms stay because nobody sequenced their retirement. Duplicate applications stay because both sponsors have a go-live and neither has a decommission. The corrective actions on the domain pages (lifecycle roadmap, modernisation plan) are this artefact, applied to one domain.
+
+## In the review
+
+### Checklist
+
+- Is the target named, and is the current state based on inventories rather than memory?
+- Are gaps written as gaps, with impact?
+- Does each transition state remain operable?
+- Are retirements sequenced after consumers move?
+- Is funding status visible, including what was deferred?
+- Which measure will show the red flag has closed?
+
+### Artefacts
+
+- Current-state and target-state description in the same structure.
+- Gap list linked to red flags or debt items.
+- Roadmap with transition states, dependencies, owners, and funding status.
+- Decision records for the target and for any accepted delay past a support date.
+
+### Related pages
+
+[Architecture Governance](/enterprise-architecture/architecture-governance) · [Technical Debt](/enterprise-architecture/technical-debt) · [Technology Architecture](/enterprise-architecture/technology-architecture)

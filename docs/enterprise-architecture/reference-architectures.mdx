@@ -1,0 +1,97 @@
+---
+title: Reference Architectures
+sidebar_label: Reference Architectures
+slug: /reference-architectures
+description: "What reference architectures are for, which ones an enterprise should keep, and how teams are allowed to adapt them."
+---
+
+# Reference Architectures
+
+A reference architecture is an approved pattern for a recurring problem. It shows the building blocks, the trust boundaries, and the decisions that teams should reuse instead of redesigning.
+
+## The domain
+
+### Purpose
+
+Reference architectures sit between principles and a project design. Principles say what must be true. A reference architecture shows one way to satisfy them for a class of system: a channel experience, a data platform, an integration path, a security zone, an AI workload. The project design specialises the reference. It does not ignore it.
+
+If the enterprise has no target architecture, teams cannot tell a reference from a slide. [Architecture Governance](/enterprise-architecture/architecture-governance) is where the target is named and kept.
+
+### Why it matters
+
+Reusable structure cuts design time and stops every team from inventing a network, an identity path, and a logging path. It also makes exceptions visible: a design that departs from the reference must say so.
+
+A reference that is never updated becomes a reason to build the wrong thing with confidence. Each reference has an owner and a review date.
+
+## How to design it
+
+### What a reference contains
+
+| Part | Purpose |
+| --- | --- |
+| Problem and scope | Which class of system this applies to, and what it does not cover |
+| Principles | The principles it implements |
+| Diagram | Building blocks, data flows, and trust boundaries |
+| Decisions | Choices already made, so teams do not reopen them |
+| Standards | Products and baselines the reference assumes |
+| Variation | What a team may change, and what requires an exception |
+| Operability | Logging, resilience, and the owner of the shared parts |
+
+### The set most enterprises need
+
+Keep the set small. Add a reference when a second team would otherwise redesign the same shape.
+
+| Reference | What it standardises |
+| --- | --- |
+| Enterprise | How business, data, application, and technology layers fit, and where governance sits |
+| Cloud | Landing zone, account structure, network, identity, and the path for a new workload. See [Technology Architecture](/enterprise-architecture/technology-architecture) |
+| Data | Sources of truth, analytical platforms, and how consumers receive mastered data. See [Data Architecture](/enterprise-architecture/data-architecture) |
+| Integration | Approved styles: API, event, batch. See [Integration Architecture](/enterprise-architecture/integration-architecture) |
+| Security | Identity, zones, secrets, and logging expectations. See [Security Architecture](/enterprise-architecture/security-architecture) |
+| AI | Where models, indexes, tools, and policy sit relative to systems of record. See [AI and Emerging Technology Architecture](/enterprise-architecture/ai-architecture) |
+
+Domain pages own the detail. This page owns the rule that those designs are references with owners, not one-off diagrams.
+
+### How to adapt and govern them
+
+1. Start from the reference that matches the problem.
+2. Record the variations in the solution design.
+3. If a variation breaks a principle or a standard, raise an exception with an expiry.
+4. If the same variation appears three times, update the reference or the standard. Do not collect permanent local forks.
+5. Retire a reference that no longer matches the target architecture.
+
+The architecture review board checks material departures. Patterned use of the reference can be peer-reviewed and logged, which is the risk-based review model in [Architecture Governance](/enterprise-architecture/architecture-governance).
+
+## When it is failing
+
+### Anti-patterns
+
+- A reference drawn as every system in the company, which nobody can specialise.
+- Vendor architecture diagrams adopted without an owner or a decision on what was rejected.
+- References that contradict the standards catalogue.
+- "Reference" used as the name for the last project's design, with its incident history left out.
+
+## In the review
+
+### Checklist
+
+- Does a reference exist for this class of system?
+- Is the owner and the review date current?
+- Does the solution state how it varies from the reference?
+- Do the variations require an exception?
+- Has the same variation been approved often enough to change the reference?
+
+### Artefacts
+
+- A catalogue of references with owner, scope, and status.
+- One diagram and one decision list per reference.
+- A note in the solution template that forces a "compliance to reference" statement.
+
+### Further reading
+
+- [TOGAF](https://www.opengroup.org/togaf) for architecture content and building blocks.
+- [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) and the [Microsoft Cloud Adoption Framework](https://learn.microsoft.com/azure/cloud-adoption-framework/) as inputs to a cloud reference, not as a substitute for your own.
+
+### Related pages
+
+[Architecture Principles](/enterprise-architecture/architecture-principles) · [Architecture Patterns](/enterprise-architecture/architecture-patterns) · [Technology Architecture](/enterprise-architecture/technology-architecture)

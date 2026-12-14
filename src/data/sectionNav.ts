@@ -45,6 +45,7 @@ export const sitemapTabs = [
   {id: 'frameworks', label: 'G.A.I.N Framework'},
   {id: 'blueprints', label: 'Blueprints'},
   {id: 'playbooks', label: 'Playbooks'},
+  {id: 'enterprise-architecture', label: 'Enterprise'},
   {id: 'insights', label: 'Insights'},
   {id: 'about', label: 'About'},
   {id: 'advisory', label: 'Advisory'},

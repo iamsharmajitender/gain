@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-06
 ---
 
@@ -22,7 +21,7 @@ import Details from '@theme/Details';
 
 Retrieve cannot find a paragraph you never stored, a tenant flag you never attached, or a vector you embedded with a different model than the question will use. Ingest is the write path. It runs offline. It is where most "RAG does not work" bugs are born, then blamed on the chat model.
 
-This is an **explainer** of that write path. What RAG is sits in a companion primer (coming soon). What happens at question time sits in a retrieval-pipeline explainer (coming soon). Query-time governance is already [RAG Is Not a Database](/insights/rag-is-not-a-database).
+This is an **explainer** of that write path. What RAG is sits in [What Is RAG](/insights/what-is-rag). What happens at question time sits in [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline). Query-time governance is already [RAG Is Not a Database](/insights/rag-is-not-a-database).
 
 <!-- truncate -->
 
@@ -86,7 +85,7 @@ The embedding model takes **one** string and returns **one** vector. Chunking is
 
 There is no universal token count. Policy handbooks like heading boundaries. Logs and tickets like whole records. Tables often need a special path (row-as-chunk, or do not embed the table at all and retrieve it as structured data).
 
-A types-of-RAG guide (coming soon) is where parent-child and hierarchical indexes belong as a retrieve *shape*. This stage only needs: **chunk for the embedder you will query with**, and keep enough metadata to reconstruct the parent at pack time.
+[Types of RAG](/insights/types-of-rag) is where parent-child and hierarchical indexes belong as a retrieve *shape*. This stage only needs: **chunk for the embedder you will query with**, and keep enough metadata to reconstruct the parent at pack time.
 
 :::tip[TAKEAWAY]
 **Chunk for find, keep enough to pack.** Size is a retrieval decision, not a tokenizer default.
@@ -114,7 +113,7 @@ Write ACL as data, not as a comment in the text. "Confidential" in the first sen
 
 ## 5. Embed with model M
 
-This is the geometry under find. An embedding model maps each chunk to one dense vector. Nearby vectors were trained to mean "similar." It does not write the answer. A dedicated embedding-model primer is coming soon. Here you only need the **contract**.
+This is the geometry under find. An embedding model maps each chunk to one dense vector. Nearby vectors were trained to mean "similar." It does not write the answer. A dedicated embedding-model primer is [What Is an Embedding Model](/insights/what-is-an-embedding-model). Here you only need the **contract**.
 
 ### Pin one deployable key
 
@@ -424,7 +423,7 @@ Dense is the map from section 5. Sparse is a **word index**: which chunks contai
 
 Pick **one** dense ANN for this index (usually HNSW). pgvector is the store that can run HNSW. You still write sparse terms beside it.
 
-Hybrid retrieve (the retrieval-pipeline explainer, coming soon) only works if ingest wrote both. Query time cannot invent a BM25 posting you never stored.
+Hybrid retrieve ([RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline)) only works if ingest wrote both. Query time cannot invent a BM25 posting you never stored.
 
 ##### Example: one chunk, two indexes
 

@@ -1,0 +1,87 @@
+---
+title: Non-Functional Requirements
+sidebar_label: Non-Functional Requirements
+slug: /non-functional-requirements
+description: "How to define measurable quality attributes for availability, performance, resilience, security, and cost, and how to test them."
+---
+
+# Non-Functional Requirements
+
+Non-functional requirements (NFRs) state the quality of a system: how available, fast, safe, operable, and affordable it must be. A design that meets the functional story and misses the NFRs is not fit for the capability it serves.
+
+## The domain
+
+### Purpose
+
+Write NFRs as measurable statements tied to a business scenario. "The system must be highly available" is not a requirement. "Checkout completes for 99.9% of attempts in a calendar month, excluding the published maintenance window" is a requirement.
+
+Each NFR has a target, a measure, a scenario, and an owner who will accept the cost of meeting it. The cost matters. Availability, latency, and residency are purchased with redundancy, engineering time, and constraints on where data may live.
+
+### Why it matters
+
+Unstated NFRs are filled in by platform defaults and by the last incident. That is how single points of failure and missing baselines survive review. [Technology Architecture](/enterprise-architecture/technology-architecture) implements many of these targets. This page is where the targets are set and tested.
+
+## How to design it
+
+### Quality attributes
+
+| Attribute | Specify | Validate by |
+| --- | --- | --- |
+| Availability | The percentage or the allowed downtime, and the window it is measured in | Agreed uptime measure, excluding or including maintenance on purpose |
+| Scalability | The load the design must absorb, and whether scale is horizontal, vertical, or a business throttle | A test at the stated load, plus the limit at which you shed traffic |
+| Performance and latency | The user or system operation, the percentile, and the budget | A test from the caller's side, not only a component benchmark |
+| Resilience and recoverability | RTO, RPO, and the failures you designed for | A restore or a failover test, dated |
+| Security and privacy | The data class, the threat you are designing against, and the control objective | Review against [Security Architecture](/enterprise-architecture/security-architecture), plus evidence of the control |
+| Maintainability and operability | Time to diagnose, deploy, and roll back | A drill or the last real release |
+| Interoperability | The contracts other systems may depend on, and the versions you support | Contract tests with those consumers |
+| Observability | The signals required before production, and the retention | A check that an incident can be traced. See the [observability playbooks](/playbooks/observability) |
+| Cost efficiency | The unit you care about (per transaction, per environment) and the budget | A recurring cost view with an owner |
+
+Regulatory and privacy obligations are inputs to the security and data NFRs. Do not invent a control here. Cite the internal control objective the security and data owners already hold.
+
+### How to write one
+
+Use one sentence plus the measure.
+
+> For [scenario], the [system] must [quality] of [target], measured by [method], owned by [role].
+
+Example (hypothetical): "For weekday claim submission, the intake API must respond in under 500 ms at the 95th percentile, measured at the gateway, owned by the claims technical owner."
+
+Reject requirements that have no scenario, no number, or no owner. They cannot be tested and they cannot be traded off honestly.
+
+### Tradeoffs
+
+NFRs compete. Lower latency can raise cost. Higher availability can slow change if every release needs two sites. A stricter data class can rule out a SaaS feature. Record the tradeoff in the decision record when you choose not to meet an attribute. Silent misses become incidents.
+
+[Architecture Decision Records](/enterprise-architecture/architecture-governance) are the right place for "we accepted RPO of one hour because the capability owner refused the cost of synchronous replication."
+
+## When it is failing
+
+### Anti-patterns
+
+- Copying a vendor's default SLA into the requirement and calling it done.
+- One enterprise-wide latency number applied to batch reconciliation and to payments.
+- Availability targets with no exclusion for a maintenance window you know you need.
+- Security NFRs written as "must be secure".
+- Tests that only run the happy path on a single node.
+
+## In the review
+
+### Checklist
+
+- Is each NFR measurable, scenario-based, and owned?
+- Does the capability owner accept the cost?
+- Which failures were designed for, and which were explicitly accepted?
+- When did you last test restore, failover, or the latency budget?
+- Do observability signals exist for the attributes you claim?
+- Is a miss recorded as debt or as an accepted risk?
+
+### Artefacts
+
+- NFR table in the solution architecture document.
+- Test evidence attached to the attributes that justify the design's cost.
+- A link from each material tradeoff to an ADR.
+
+### Related pages
+
+[Technology Architecture](/enterprise-architecture/technology-architecture) · [Security Architecture](/enterprise-architecture/security-architecture) · [Architecture Patterns](/enterprise-architecture/architecture-patterns)

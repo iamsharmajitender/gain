@@ -10,7 +10,6 @@ tags:
   - agents
   - policy
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-28
 ---
 
@@ -24,7 +23,7 @@ import Details from '@theme/Details';
 
 AgentCore is a set of modules for running an agent. Harness is the loop you declare. Runtime is the loop you deploy. Memory stores events and records. Gateway is the front door for tools, other agents, and model traffic. Policy evaluates a Cedar statement on each gateway tool call. Identity issues a workload token. Browser and Code Interpreter are tools AWS hosts. Observability is the trace those calls already emit.
 
-You can adopt one module. A Bedrock `Converse` call can sit inside either loop. The model call does not create the session. Amazon Bedrock and AgentCore: What Each Does and When to Use It (coming soon) is the placement guide. This page is the call behind each module.
+You can adopt one module. A Bedrock `Converse` call can sit inside either loop. The model call does not create the session. [Amazon Bedrock and AgentCore: What Each Does and When to Use It](/insights/amazon-bedrock-and-agentcore) is the placement guide. This page is the call behind each module.
 
 This is a **deep dive**: what each part is, what happens behind the scenes, and the call that matters.
 

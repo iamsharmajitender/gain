@@ -103,6 +103,9 @@ const sitemapTabContent: Record<SitemapTabId, () => ReactNode> = {
   frameworks: () => <SitemapSectionBlock section={getHandbookSection('frameworks')} />,
   blueprints: () => <SitemapSectionBlock section={getHandbookSection('blueprints')} />,
   playbooks: () => <SitemapSectionBlock section={getHandbookSection('playbooks')} />,
+  'enterprise-architecture': () => (
+    <SitemapSectionBlock section={getHandbookSection('enterprise-architecture')} />
+  ),
   insights: InsightsSitemapTab,
   about: () => <SitemapSectionBlock section={getSiteSection('about')} />,
   advisory: () => <SitemapSectionBlock section={getSiteSection('advisory')} />,

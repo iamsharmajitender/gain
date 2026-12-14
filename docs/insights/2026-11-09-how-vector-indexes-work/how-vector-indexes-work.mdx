@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-09
 ---
 
@@ -22,7 +21,7 @@ import Details from '@theme/Details';
 
 Teams buy a vector database, paste `similarity_search(k=5)` from a notebook, and assume the engine scored every stored embedding against the question. That would be a table scan: one cosine (or inner product, or L2) per row, cost growing with corpus size times dimension. At a few thousand chunks it works. At a few million 1536-d vectors it is the thing that makes "semantic search" feel like a batch job.
 
-This is an **explainer** of what actually sits on disk (and in RAM), how an approximate nearest-neighbour index is laid out, and why query time hops a graph or probes a few lists instead of walking the whole table. The embedding model that wrote the numbers is a companion primer (coming soon). The ruler that says "near" is a cosine-vs-IP-vs-L2 guide (coming soon). The pipeline around the neighbours is [RAG Is Not a Database](/insights/rag-is-not-a-database). Among storage models, vector is the "similar to this embedding" shape in [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood).
+This is an **explainer** of what actually sits on disk (and in RAM), how an approximate nearest-neighbour index is laid out, and why query time hops a graph or probes a few lists instead of walking the whole table. The embedding model that wrote the numbers is [What Is an Embedding Model](/insights/what-is-an-embedding-model). The ruler that says "near" is [Cosine Similarity in RAG](/insights/cosine-similarity-in-rag). The pipeline around the neighbours is [RAG Is Not a Database](/insights/rag-is-not-a-database). Among storage models, vector is the "similar to this embedding" shape in [SQL vs NoSQL Under the Hood](/insights/sql-vs-nosql-under-the-hood).
 
 :::tip[THE CLAIM]
 **A vector database is a candidate store: ids, vectors, and metadata. Search is fast because an ANN index skips most of the corpus.** Exact kNN is O(n). HNSW, IVF, and product quantization trade a little recall for hops and probes instead of a full pass. Neighbours are still not permission.
@@ -41,7 +40,7 @@ Pinecone, Weaviate, Milvus, OpenSearch, Azure AI Search, and `pgvector` disagree
 | **payload / metadata** | Tenant, ACL, source, type, time | Filter before or after neighbour search |
 | **sparse terms** (optional) | BM25 or learned-sparse posting | Hybrid find; the ANN does not own exact tokens |
 
-The vector is not the document. It is a point in model `M`'s space. Change `M`, dimension, pooling, or normalize recipe and every stored number is in the wrong city. An ingest-pipeline explainer (coming soon) is the write path that produces this row. This page is the structure you search.
+The vector is not the document. It is a point in model `M`'s space. Change `M`, dimension, pooling, or normalize recipe and every stored number is in the wrong city. [RAG Ingest Pipeline](/insights/rag-ingest-pipeline) is the write path that produces this row. This page is the structure you search.
 
 Storage encodings you will actually see:
 
@@ -122,7 +121,7 @@ flowchart LR
 "Approximate" is the wrong scare word. You are not randomly dropping chunks. You are skipping regions of the space that the index has already decided are far. Tune the budget (`ef`, `nprobe`, beam width) and recall at 10 can sit at 0.95-plus on a well-built index. Tune it for "fast demo" and you miss the policy paragraph the question needed. That miss then looks like a model hallucination. It is often an index budget. [Hallucination is a system design problem](/insights/hallucinations-is-a-system-design-problem-not-model-problem) starts here as often as it starts in the generator.
 
 :::tip[TAKEAWAY]
-**ANN is a recall-vs-latency contract, not a different similarity metric.** Cosine vs IP vs L2 is a companion decision (coming soon). HNSW vs IVF is how many vectors you refuse to score.
+**ANN is a recall-vs-latency contract, not a different similarity metric.** Cosine vs IP vs L2 is [Cosine Similarity in RAG](/insights/cosine-similarity-in-rag). HNSW vs IVF is how many vectors you refuse to score.
 :::
 
 ## How the index is laid out
@@ -249,7 +248,7 @@ Two extra paths sit beside the dense index. They are not ANN variants.
 
 **Lexical / sparse.** BM25 and inverted postings match tokens: SKUs, error codes, names. That is a different layout, the one [inverted-index search](/insights/music-search-inverted-index) already unpacked for catalogs. Hybrid RAG runs **both** and fuses ranks. A cosine-only HNSW cannot invent `INV-4821` if those characters never shaped the embedding.
 
-A retrieval-pipeline explainer (coming soon) is the read path that sequences hybrid, filter, rerank, and pack. This page only needs: **the ANN is candidate fetch.**
+[RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline) is the read path that sequences hybrid, filter, rerank, and pack. This page only needs: **the ANN is candidate fetch.**
 
 :::tip[TAKEAWAY]
 **Fast search is skip-then-score, then hydrate ids.** Filters and BM25 are other indexes on the same records. Do not ask HNSW to be a permission system or a keyword engine.
@@ -261,8 +260,8 @@ The vector index answers "which stored points are near this query point, cheaply
 
 | Job | Who owns it |
 | --- | --- |
-| Map text to a vector | Embedding model `M` (primer coming soon) |
-| Define "near" | Metric + normalize (cosine guide coming soon) |
+| Map text to a vector | Embedding model `M` ([What Is an Embedding Model](/insights/what-is-an-embedding-model)) |
+| Define "near" | Metric + normalize ([Cosine Similarity in RAG](/insights/cosine-similarity-in-rag)) |
 | Skip the corpus | ANN (this page) |
 | Exact tokens, SKUs | Sparse / BM25 index |
 | Who may see a hit | Policy and ACL on the payload. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) |

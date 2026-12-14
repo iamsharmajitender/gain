@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-20
 ---
 
@@ -20,7 +19,7 @@ date: 2026-11-20
 
 A design review turns on "hybrid search" in the vector product and calls the index done. The golden set still misses `INV-4821` on one question and "how long do I have to pay" on the next. Hybrid was a query flag. Ingest had written only one of the two structures that flag reads.
 
-This is a **decision guide**: which find to run for the miss you cannot afford. Dense, sparse, and hybrid are three index contracts, not three vendors. The write path that stores them is the RAG ingest pipeline (coming soon). The read path that calls them is the RAG retrieval pipeline (coming soon). How a dense leg skips a full scan is how vector indexes work (coming soon). [RAG Is Not a Database](/insights/rag-is-not-a-database) is the surrounding claim: the index returns candidates, and a high score is not an answer.
+This is a **decision guide**: which find to run for the miss you cannot afford. Dense, sparse, and hybrid are three index contracts, not three vendors. The write path that stores them is the [RAG ingest pipeline](/insights/rag-ingest-pipeline). The read path that calls them is the [RAG retrieval pipeline](/insights/rag-retrieval-pipeline). How a dense leg skips a full scan is [how vector indexes work](/insights/how-vector-indexes-work). [RAG Is Not a Database](/insights/rag-is-not-a-database) is the surrounding claim: the index returns candidates, and a high score is not an answer.
 
 :::tip[THE CLAIM]
 **Dense finds meaning. Sparse finds tokens. Hybrid keeps a chunk that wins on either list.** You fuse ranks, because a BM25 score and a cosine do not share a scale. Query time cannot invent an index ingest never stored.
@@ -58,7 +57,7 @@ You embed the question with the same model `M` that embedded the chunks, then as
 
 That is the whole win, and the whole miss. `INV-4821` is a string the contrastive training never treated as a meaning. The vector for the invoice paragraph sits near other "overdue invoice" paragraphs. The identifier is noise in the embedding, so "near" does not mean "this invoice." A larger dense model is a better map of language. It is not a promise that a SKU becomes a direction.
 
-HNSW, IVF, product quantization, and DiskANN are how that vector leg avoids scoring every row. They are layouts of the same strategy. Picking HNSW does not add keyword recall. The vector-index explainer (coming soon) is that layout. This page only needs the contract: one model, one metric, one dimension, frozen at ingest.
+HNSW, IVF, product quantization, and DiskANN are how that vector leg avoids scoring every row. They are layouts of the same strategy. Picking HNSW does not add keyword recall. [How Vector Indexes Work](/insights/how-vector-indexes-work) is that layout. This page only needs the contract: one model, one metric, one dimension, frozen at ingest.
 
 **Dense-only is honest** when you have measured it. A FAQ corpus, questions in the user's words, no ticket ids, no error codes, and a golden set where the right chunk is already in the dense top-k. It is also the baseline you keep after you add a second leg: if hybrid cannot beat dense on paraphrase questions, the embedder or the chunks are the problem, and fusion is hiding it.
 
@@ -144,7 +143,7 @@ flowchart TB
 ```
 <br/>
 
-Hybrid still does not rewrite a vague question, expand a child hit into the parent section, or decide that the pack is bad enough to abstain. Those are later stages on the retrieval path (coming soon). Late-interaction models (ColBERT-style) are a different find architecture again: many vectors per chunk, scored together at query time. They are not a fusion mode you toggle on top of BM25.
+Hybrid still does not rewrite a vague question, expand a child hit into the parent section, or decide that the pack is bad enough to abstain. Those are later stages on [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline). Late-interaction models (ColBERT-style) are a different find architecture again: many vectors per chunk, scored together at query time. They are not a fusion mode you toggle on top of BM25.
 
 Judge the choice on one golden set, three runs: dense-only, sparse-only, hybrid. Promote hybrid when it recovers the identifier misses **and** does not lose the paraphrase hits dense already had. If it only wins by burying a good dense hit under a lexical false friend, the sparse list is too short, the analyzer is wrong, or you fused raw scores.
 

@@ -1,0 +1,674 @@
+---
+id: aws-hybrid-rag-knowledge-bases-architecture
+slug: /aws-hybrid-rag-knowledge-bases-architecture
+title: "Hybrid RAG on Amazon Bedrock Knowledge Bases: High-level architecture"
+description: "Services, APIs, store keys, and the request path for hybrid retrieval on Amazon Bedrock Managed Knowledge Bases across SharePoint, Confluence, and the enterprise wiki."
+date: 2026-12-03
+pagination_prev: null
+pagination_next: null
+---
+
+import Details from '@theme/Details';
+
+# Hybrid RAG on Amazon Bedrock Knowledge Bases: High-level architecture
+
+![Service map from SharePoint, Confluence, and the enterprise wiki through Amazon Bedrock Managed Knowledge Bases, hybrid retrieval, and the agent API](./aws-hybrid-rag-knowledge-bases-architecture.png)
+
+Draft for architecture review (version 1.0). Pattern: hybrid RAG on Amazon Bedrock Managed Knowledge Bases.
+
+This page is the service design for a shared knowledge retrieval platform on AWS. SharePoint, Confluence, and the enterprise wiki stay the systems of record. Amazon Bedrock Managed Knowledge Bases ingests them, chunks them, embeds them, and serves hybrid search. Agents reach that index only through an API that passes the caller's identity and drops any chunk the caller cannot open. It is a governed capability. It is not a vector store wired to a model.
+
+## Problem statement
+
+Agents and enterprise applications need one way to find knowledge that already lives in SharePoint, Confluence, and the internal wiki. A live content crawl on every question couples agent traffic to those platforms and still misses conceptual matches. A vector-only index misses exact terms: product names, API identifiers, error codes. A keyword-only index misses the same idea phrased another way.
+
+The scarce thing is an authorised passage. If retrieval returns a chunk the caller cannot open in the source system, the platform has disclosed it, even when the model later decides to hide it. If every question downloads the file from SharePoint, Confluence, or the wiki, those systems take agent load they were not sized for.
+
+The platform has to:
+
+1. Retrieve across SharePoint, Confluence, and the enterprise wiki through one capability.
+2. Accept natural-language questions from agents.
+3. Keep structure, metadata, ownership, version, and permissions from the source document.
+4. Run semantic search and keyword search together, then rerank.
+5. Return grounded answers with citations and links to the original document.
+6. Let many agents and applications share the same platform.
+7. Sync content and permissions incrementally.
+8. Meet enterprise security, scale, resilience, and observability expectations.
+
+Latency budgets and availability targets are not set on this page. They come from expected usage and the service-level agreement. Until then, the query path reads the managed index. The only call back to SharePoint or Confluence on that path is a permission check for documents already retrieved, and that check fails closed.
+
+## Assumptions
+
+- SharePoint Online, Confluence Cloud, and the enterprise wiki remain authoritative. The platform stores snapshots and indexes. It does not become the editor of record. Confluence Server and Data Center are out of scope.
+- New SharePoint and Confluence connectors are created on an Amazon Bedrock Managed Knowledge Base. Since 30 September 2026, new connectors of those types cannot be created on a customer-managed knowledge base. The platform does not operate an OpenSearch collection for this path.
+- SharePoint uses Microsoft Entra ID app-only authentication with document-level access control enabled (`aclEnabled`). Confluence sets `aclEnabled` explicitly. ACL configuration is permanent after the data source is created. A 3-legged sign-in that skips document ACL is not a production connector.
+- The enterprise wiki has no native document-ACL connector. Its snapshots land in Amazon S3 and sync into a second managed knowledge base. It is not added as a non-ACL data source beside SharePoint or Confluence. In a mixed knowledge base, documents from a non-ACL source are returned to every caller.
+- Ingest is asynchronous. A save in SharePoint does not call the embedder inline. Amazon EventBridge Scheduler starts `StartIngestionJob`. Sync is incremental: new, changed, and deleted documents since the last successful job.
+- Permission changes for SharePoint and Confluence are crawled with the connector and checked again at query time against the source. That live call verifies access for candidates already in the index. It does not download the file body. If the verify cannot run, that source returns nothing.
+- Wiki grants are a separate, higher-priority write. A principal who loses access stops matching before the next wiki embed finishes. The grant row lives in Amazon DynamoDB. A missing row denies.
+- Chunking is hierarchical and is fixed when the data source is created. A different size is a new data source and a re-index, not an in-place edit. Starting sizes are evaluation knobs.
+- One embedding configuration serves documents and queries. The default is the managed embedding model. A model we bring ourselves is a Bedrock embedding model at float32 and 1,024 dimensions. A new model or a new dimension is a new knowledge base and a controlled cutover. The two knowledge bases that one question searches must share that configuration. The API refuses to merge mismatched generations.
+- Hybrid search is the managed retrieval mode: semantic similarity and raw-text keyword search in one `Retrieve`. Semantic-only is not available on a managed knowledge base. The platform does not run a second vector client, a second keyword client, or its own reciprocal rank fusion inside one knowledge base.
+- Identity comes from an IAM Identity Center identity-enhanced session. Entra ID is the upstream issuer. The knowledge base user-context mode in production is `IDENTITY_ENHANCED_SESSION`, so a `userContext` on the request is ignored. The primary email in Identity Center must match the email in SharePoint and Confluence. Groups, roles, and emails in the request body are ignored.
+- Authorisation is deterministic. SharePoint and Confluence access is the managed ACL filter plus the live verify. Wiki access is the DynamoDB grant. Classification and application policy are Amazon Verified Permissions. The model never allows or denies a document.
+- Agents call the knowledge API. They do not hold `bedrock:Retrieve`. The agent host for a new loop is Amazon Bedrock AgentCore. The answer path is `Retrieve`, then `Converse` with a guardrail. `AgenticRetrieveStream` is not granted.
+- Retrieved text is untrusted data. A passage cannot grant tools, change policy, or override the system prompt.
+- Every platform component above the systems of record is an AWS service. The systems of record stay SharePoint, Confluence, and the wiki.
+
+### Decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| ADR-001 | Amazon Bedrock Managed Knowledge Base for SharePoint and Confluence | New connectors of those types belong on the managed knowledge base. We do not run the vector store |
+| ADR-002 | Hybrid search inside `Retrieve` | Semantic and keyword search, and the per-index fusion, are the managed query. A second ranker in our process would invent a score the service already merged |
+| ADR-003 | A second knowledge base for the wiki | A non-ACL source in the enterprise knowledge base is returned to every caller. Wiki grants stay in DynamoDB and are checked before a wiki chunk is kept |
+| ADR-004 | `IDENTITY_ENHANCED_SESSION` | The email used for ACL filtering comes from the session AWS issued. The body cannot name the user |
+| ADR-005 | Hierarchical chunking, set at create | Parent context is what the model sees. The size cannot be edited later, so the first choice is an evaluation choice, then it is frozen |
+| ADR-006 | `Retrieve`, then `Converse` | The API drops chunks that fail the wiki grant or the classification check, then copies citation URIs from the retrieval record. A single generate call would hide that cut |
+| ADR-007 | Live permission verify, fail closed | Content stays on the index. The live call only checks access for candidates. If it cannot run, that source contributes nothing |
+| ADR-008 | The model does not allow or deny | Access is identity, the source ACL, the wiki grant, and Verified Permissions. The model only sees chunks that already passed |
+
+## Service diagram
+
+Write path. Sources stay outside the platform. Connectors sync into the managed index. The query path is not on this diagram.
+
+```mermaid
+flowchart LR
+    SP["SharePoint"] --> Conn["source-connectors"]
+    CF["Confluence"] --> Conn
+    Wiki["Enterprise wiki"] --> S3["wiki-landing"]
+    S3 --> Conn
+    Sec["Secrets Manager"] --> Conn
+    Sched["EventBridge Scheduler"] --> Conn
+    Conn --> Proc["document-processing"]
+    Proc --> Emb["embedding-service"]
+    Emb --> Idx["search-index"]
+
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class SP,CF,Wiki action
+    class Conn,Sched,Proc,Emb process
+    class S3,Sec,Idx runtime
+```
+<br/>
+
+Read path. The agent hits API Gateway, then `knowledge-api`. Retrieval runs hybrid search on each knowledge base under the caller's identity-enhanced session. Wiki hits are checked against DynamoDB. Classification is checked in Verified Permissions. `Converse` runs only on chunks that survived both checks.
+
+```mermaid
+flowchart LR
+    Agent["agent-runtime"] --> Edge["api-gateway"]
+    Edge --> API["knowledge-api"]
+    API --> Auth["authorisation"]
+    API --> Retr["retrieval-service"]
+    Retr --> Ent["kb-enterprise"]
+    Retr --> Wkb["kb-wiki"]
+    API --> ACL["acl-store"]
+    API --> Model["answer model"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Agent actor
+    class Edge,API,Auth gate
+    class Retr,Model process
+    class Ent,Wkb,ACL runtime
+```
+<br/>
+
+Preferred platform. Each box is an AWS service. SharePoint, Confluence, and the wiki are the exception, because they are the systems of record.
+
+| Layer | Choice |
+| --- | --- |
+| API edge | Amazon API Gateway and AWS WAF |
+| Identity | IAM Identity Center, federated from Microsoft Entra ID, identity-enhanced session |
+| SharePoint and Confluence | Managed knowledge base connectors, document ACL on |
+| Wiki landing | Amazon S3, then a second managed knowledge base |
+| Credentials | AWS Secrets Manager. The Entra certificate object is in Amazon S3 |
+| Sync clock | Amazon EventBridge Scheduler calling `StartIngestionJob` |
+| Wiki grants and feedback | Amazon DynamoDB |
+| Classification policy | Amazon Verified Permissions |
+| Chunking and embeddings | Managed hierarchical chunking and the managed embedding model |
+| Hybrid index | Managed knowledge base. Semantic plus keyword. The store is not an API the agent can read |
+| Per-index rerank | Managed reranker (`rerankingModelType: MANAGED`) |
+| Cross-index order | One Bedrock rerank model, over the authorised pack only |
+| Answer | Amazon Bedrock `Converse` with Amazon Bedrock Guardrails |
+| Agent host | Amazon Bedrock AgentCore |
+| Keys and network | AWS KMS, interface VPC endpoints for Bedrock, S3, Secrets Manager, and DynamoDB |
+| Telemetry | Amazon CloudWatch, AWS X-Ray, AWS CloudTrail |
+
+## Per-service role, APIs, and store keys
+
+### content-sources
+
+**Role.** Systems of record: SharePoint Online, Atlassian Confluence Cloud, and the internal wiki. They own the document the human edited, the version history, and the permission that matters in an audit. The retrieval platform must not overwrite them.
+
+**APIs.** None of ours. Connectors call SharePoint and Confluence with the credentials in Secrets Manager. The wiki connector uses the wiki's approved API or crawl.
+
+**Store keys.** None on this platform.
+
+### source-connectors
+
+**Role.** One managed data source per system of record. SharePoint and Confluence are data sources on `kb-enterprise`. The wiki is a data source on `kb-wiki`, fed from S3. The connector performs the first full ingest, then incremental sync. It does not answer questions, and it does not decide a classification exception.
+
+SharePoint, Entra ID app-only, `aclEnabled: true`. The connector crawls sites, files, and pages, and the ACL: site membership, library permissions, item permissions that break inheritance, and Entra group membership including nested groups. The app registration needs `User.Read.All` and `GroupMember.Read.All` on Microsoft Graph, and `Sites.FullControl.All` or `Sites.Selected` with per-site grants, so the query path can verify access. The PKCS#12 certificate sits in S3. Its password sits in Secrets Manager.
+
+Confluence Cloud, `aclEnabled` set explicitly. The connector crawls pages, blogs, and attachments according to the data-source scope. Omitting `aclEnabled` is not allowed, because the default depends on the auth type and the setting cannot be changed later.
+
+Enterprise wiki. A crawl writes the snapshot and a `.metadata.json` sidecar into the wiki landing bucket. The sidecar carries `document_status`, `classification`, `document_version`, and `content_hash`. It does not carry a grant. Grants go to `acl-store`.
+
+**APIs.** No public client API. EventBridge Scheduler is the caller of the sync role. The knowledge-api role cannot start an ingestion job.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `PUT` | `/knowledgebases/{knowledgeBaseId}/datasources/{dataSourceId}/ingestionjobs/` | sync role, from EventBridge Scheduler | `StartIngestionJob`. Incremental ingest of one data source |
+| `GET` | `/knowledgebases/{knowledgeBaseId}/datasources/{dataSourceId}/ingestionjobs/{ingestionJobId}` | sync role | `GetIngestionJob`. Status and document statistics |
+| job | wiki crawl | scheduler inside the wiki connector | Write changed snapshots to S3, then start the wiki ingestion job |
+| job | reconciliation | EventBridge Scheduler | Start a job when the previous job for that data source is not `IN_PROGRESS` |
+
+A second `StartIngestionJob` is not issued while one job for that data source is `STARTING` or `IN_PROGRESS`.
+
+**Store keys.** The managed connector keeps its own change cursor. The platform keeps a cursor only for the wiki crawl, plus the dead-letter for a snapshot that could not be written.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `sync:wiki:cursor` | string | Last successful wiki crawl token or high-water timestamp | Advance after the S3 write and a `COMPLETE` ingestion job |
+| `sync:wiki:dead:{eventId}` | item | Payload and attempt count | Retry, then hold for replay |
+| `secret:{source}` | Secrets Manager secret | Connector credential. Entra certificate password, Confluence secret | Read by the data source. Not readable by knowledge-api |
+
+### wiki-landing
+
+**Role.** Amazon S3 bucket for wiki snapshots only. SharePoint and Confluence bytes are not copied here for the query path. The bucket is the data source location for `kb-wiki`. A query does not read the object. Retrieval reads the index, then the API applies the grant.
+
+**APIs.** No public client API. The wiki connector writes. The managed ingestion job reads.
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `s3://wiki-landing/{documentId}/{version}` | object | Snapshot bytes | Write a new version. Do not serve it on the query path |
+| `{object}.metadata.json` | object, max 10 KB | `document_status`, `classification`, `document_version`, `content_hash` | Written beside the snapshot. `includeForEmbedding: false` so the attribute filters and labels, and is not smeared into the vector |
+
+### document-processing
+
+**Role.** Managed parsing and hierarchical chunking inside the ingestion job. It turns the source into parent and child chunks. It does not call the answer model and it does not decide who may read the page.
+
+Hierarchical chunking retrieves a child and replaces it with the parent, so the model sees the section rather than a sliced sentence. The number of results can be smaller than requested, because several children collapse into one parent. Chunking configuration cannot be changed after the data source is created.
+
+Starting parameters, to be tuned on the evaluation set before the data source is created:
+
+| Parameter | Start |
+| --- | --- |
+| Child max | 512 tokens |
+| Parent max | 1,024 tokens |
+| Overlap | 70 tokens |
+| Levels | Two. Parent, then child |
+| Method | Hierarchical |
+
+**APIs.** No public client API. The ingestion job runs this step.
+
+**Store keys.** None of its own. Chunk text and the parent link are fields on the search document written by the ingestion job.
+
+### embedding-service
+
+**Role.** The embedding configuration on the knowledge base. The same configuration embeds chunks at ingest and the query at `Retrieve`. It records one model generation per knowledge base. It does not mix generations, and knowledge-api does not merge results from two knowledge bases whose embedding configuration differs.
+
+The managed embedding model is the default. A replacement must be a Bedrock embedding model with float32 vectors and 1,024 dimensions. Pooling, similarity, and the approximate-neighbour graph stay inside the managed index. This page does not set graph degree, build width, or search width.
+
+**APIs.** No public client API. Ingestion writes vectors. `Retrieve` embeds the query.
+
+**Store keys.** Vectors are inside the managed index. Agents have no read API on them.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `kb:{knowledgeBaseId}:chunk` | managed vector | Fixed-dimension embedding for one generation | Written by the ingestion job. Deleted when the source document is deleted. Never queried across generations |
+
+### search-index
+
+**Role.** Two managed knowledge bases over chunked text.
+
+`kb-enterprise` holds SharePoint and Confluence. Hybrid search is always on. ACL metadata is part of the indexed document. The permission payload is the pre-filter. The live verify is the check that must still pass.
+
+`kb-wiki` holds the wiki. Hybrid search is always on. There is no source ACL in this index. A hit is a candidate until `acl-store` allows it.
+
+Reserved metadata on a managed knowledge base uses an underscore prefix, including `_source_uri` and `_data_source_id`. Connectors cannot overwrite those fields. Citation URLs are copied from `_source_uri`.
+
+**APIs.** No public client API. `retrieval-service` is the only reader. Ingestion is the only writer. The agent role does not have `bedrock:Retrieve` or `bedrock:GetDocumentContent`.
+
+**Store keys.** One search document per chunk, owned by the knowledge base.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `kb:{knowledgeBaseId}:chunk:{chunkId}` | search document | Text, vector, `_source_uri`, `_data_source_id`, title, status, classification, version, content hash | Hybrid `Retrieve`. Replaced on the next `COMPLETE` job. Deleted when the source document is deleted |
+
+### api-gateway
+
+**Role.** The only network door. Amazon API Gateway terminates the caller, AWS WAF filters the edge, and an Identity Center authorizer rejects a request that has no session. The gateway does not embed, rank, or read either knowledge base.
+
+**APIs.** Routes to knowledge-api. It adds no body fields.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/knowledge/search` | agent or application | Forward to knowledge-api with the caller session |
+| `POST` | `/knowledge/retrieve` | agent or application | Forward |
+| `POST` | `/knowledge/answer` | agent or application | Forward |
+| `POST` | `/knowledge/feedback` | agent or application | Forward |
+| `GET` | `/knowledge/documents/{id}` | agent or application | Forward |
+| `GET` | `/knowledge/documents/{id}/related` | agent or application | Forward |
+
+**Store keys.** None.
+
+### authorisation
+
+**Role.** Binds the request to a person and applies policy the source ACL does not express. It reads the IAM Identity Center identity on the session (user id and identity store). Bedrock resolves that user's primary email and uses it for SharePoint and Confluence ACL filtering. This service does not copy an email out of the JSON body. With `IDENTITY_ENHANCED_SESSION`, a `userContext` on `Retrieve` is ignored. If the session has no identity, ACL-enabled data sources return no results.
+
+Amazon Verified Permissions answers classification and application policy: whether this principal's role may receive a chunk with this `classification`. It does not re-decide a SharePoint grant. A missing classification attribute denies when the policy requires one, so connectors and the wiki sidecar must write it. Until they do, the document stays unsearchable.
+
+The migration mode `IDENTITY_ENHANCED_SESSION_ELSE_API_INPUT` is not the production setting. In that mode a session with no identity falls back to `userContext`, which reopens a body-supplied email. A mode change can take about five minutes to apply.
+
+**APIs.** Internal only, called by knowledge-api.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| session | identity-enhanced `AssumeRole` | knowledge-api, from the caller's token | Credentials that carry the Identity Center user. No email argument |
+| `IsAuthorized` | Verified Permissions | knowledge-api | Allow or deny for this principal and this classification |
+
+**Store keys.** None of its own. Identity lives in IAM Identity Center. Policies live in the Verified Permissions policy store. Wiki grants live in `acl-store`.
+
+### retrieval-service
+
+**Role.** Runs hybrid search for one authorised caller, twice if both knowledge bases are in scope. It calls `Retrieve` with the identity-enhanced session and does not send `userContext`. It never asks the model whether a document is allowed.
+
+Enterprise leg: `Retrieve` on `kb-enterprise`. Hybrid search, managed rerank, up to 50 results. Bedrock pre-filters with the crawled ACL, then verifies the caller's current access in SharePoint or Confluence. Documents that fail the live check are removed. Bedrock does not backfill. A document with no crawled ACL is not returned.
+
+Wiki leg: `Retrieve` on `kb-wiki`. Same widths. Every hit is a candidate. knowledge-api drops any hit whose document has no grant row for this principal.
+
+Cross-pack order: one Bedrock rerank model scores the query against the authorised passages from both legs, at most 50 passages in. Raw scores from the two knowledge bases are not compared with each other. The final set is 5-10 chunks.
+
+`RetrieveAndGenerate` and `AgenticRetrieveStream` are not on this path. The first hides the cut between retrieval and the prompt. The second lets a model plan further retrieval inside the knowledge base.
+
+| Knob | Start |
+| --- | --- |
+| Results requested per knowledge base | 50 |
+| Per-index rerank | `MANAGED` |
+| Passages sent to the cross-pack rerank | At most 50, authorised only |
+| Final context | 5-10 chunks |
+| `userContext` | Omitted. Session identity only |
+
+**APIs.** No public client API. knowledge-api is the caller. The execution role allows `bedrock:Retrieve` and `bedrock:GetDocumentContent` on these two knowledge base ARNs only.
+
+Click each block to expand. Collapsed by default.
+
+<Details summary="Retrieve on a managed knowledge base (JSON)">
+
+Production calls omit `userContext`. Hybrid search is the managed default. `numberOfResults` caps the leg. The managed reranker orders that leg.
+
+```json
+{
+  "knowledgeBaseId": "kb-enterprise",
+  "retrievalQuery": {
+    "text": "What are our approved event-driven architecture standards?"
+  },
+  "retrievalConfiguration": {
+    "managedSearchConfiguration": {
+      "numberOfResults": 50,
+      "rerankingModelType": "MANAGED"
+    }
+  }
+}
+```
+
+</Details>
+
+**Store keys.** None. It reads the two knowledge bases. It may cache a wiki decision only when the cache key includes the principal and the document id, and only until the grant row changes.
+
+### acl-store
+
+**Role.** Two different mechanisms, because the sources are different.
+
+For SharePoint and Confluence, the grant set is the ACL crawled into `kb-enterprise`, plus the live verify inside `Retrieve`. knowledge-api does not keep a second copy of those grants. A second copy would drift from the one Bedrock checks.
+
+For the wiki, this store is the grant set. A permission change updates the item even when the bytes of the page did not change. Retrieval fails closed when a wiki document has no grant row. A wiki chunk is untrusted until this lookup allows it.
+
+**APIs.** No public client API. The wiki connector writes. knowledge-api reads. SharePoint and Confluence connectors do not write here.
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| internal | upsert grants | wiki connector | Replace the grant set for `document_id` and stamp `last_verified_timestamp` |
+| internal | lookup | knowledge-api | Allow or deny for this principal. No row means deny |
+
+**Store keys.**
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `acl:wiki:{documentId}:{principalId}` | item | Principal type (user or group), permission, source, last verified time | Upsert on permission sync. Delete when the source revokes. Lookup before a wiki chunk is kept |
+
+### knowledge-api
+
+**Role.** The only door for agents and applications. Search, fetch a document the caller may see, find related documents, and produce a grounded answer. It derives the principal from the identity-enhanced session. Fields on the body that name a user, a group, or an ACL are ignored. It calls `Retrieve`, applies the wiki grant and Verified Permissions, reranks the surviving pack, and only then calls `Converse`. Every citation URI must be a `_source_uri` on a chunk that was actually sent to the model.
+
+`GET /knowledge/documents/{id}` uses `GetDocumentContent` under the same session. A denial and a missing document both surface as not found.
+
+**APIs.**
+
+| Method | Path | Caller | Returns / effect |
+| --- | --- | --- | --- |
+| `POST` | `/knowledge/search` | agent or application | Authorised hits: text, section, source, version, URL |
+| `POST` | `/knowledge/retrieve` | agent or application | Assembled context for a question, already filtered |
+| `GET` | `/knowledge/documents/{id}` | agent or application | Content if the session and the ACL allow, otherwise not found |
+| `GET` | `/knowledge/documents/{id}/related` | agent or application | A second search under the same session, scoped to documents the caller may also read |
+| `POST` | `/knowledge/answer` | agent or application | Grounded answer plus citations. Refuses if no authorised context |
+| `POST` | `/knowledge/feedback` | agent or application | Relevance judgement for evaluation. Does not change ACL |
+
+<Details summary="POST /knowledge/search (JSON)">
+
+`sources` narrows which knowledge base to read. It does not grant access. `top_k` is the final authorised set. Each `Retrieve` still asks for the wider candidate list.
+
+```json
+{
+  "request": {
+    "method": "POST",
+    "path": "/knowledge/search",
+    "body": {
+      "query": "What are our approved event-driven architecture standards?",
+      "sources": ["confluence", "sharepoint", "wiki"],
+      "search_mode": "hybrid",
+      "top_k": 10
+    }
+  },
+  "response": {
+    "results": [
+      {
+        "document_id": "DOC-1001",
+        "chunk_id": "CHK-1001-4",
+        "source": "confluence",
+        "title": "Enterprise Event Architecture",
+        "section": "Event Design Principles",
+        "content": "The approved event architecture...",
+        "source_url": "https://company.example/wiki/1001",
+        "document_version": 12,
+        "document_status": "approved",
+        "classification": "internal",
+        "modified_timestamp": "2026-10-02T04:11:00Z"
+      }
+    ]
+  }
+}
+```
+
+</Details>
+
+<Details summary="POST /knowledge/answer (JSON)">
+
+The model sees the authorised `results`, not the raw index. Citations are copied from `_source_uri` and the stored version. A URI the model writes that is not in that set is dropped.
+
+```json
+{
+  "request": {
+    "method": "POST",
+    "path": "/knowledge/answer",
+    "body": {
+      "query": "What are our approved event-driven architecture standards?",
+      "search_mode": "hybrid",
+      "top_k": 8
+    }
+  },
+  "response": {
+    "answer": "Approved events are immutable facts with a named owner and a versioned schema.",
+    "citations": [
+      {
+        "document_id": "DOC-1001",
+        "document_version": 12,
+        "document_status": "approved",
+        "source_url": "https://company.example/wiki/1001"
+      }
+    ]
+  }
+}
+```
+
+</Details>
+
+**Store keys.** Feedback only. Answers are not a system of record.
+
+| Key / structure | Type | Holds | Operations |
+| --- | --- | --- | --- |
+| `fb:{feedbackId}` | item | Query, chunk ids, judgement, principal, time | Append for evaluation. Never used as an ACL |
+
+### agent-runtime
+
+**Role.** Amazon Bedrock AgentCore, or the calling application, decides that a question needs enterprise knowledge and calls the knowledge API. It may call search again when the first pack is thin. Each hop is a new request under the same user session. It treats `document_status` and `document_version` as labels: a draft is not quoted as a standard. It does not call SharePoint, Confluence, the wiki, `Retrieve`, or `Converse` on the corpus.
+
+**APIs.** None on this platform. It is a client of knowledge-api.
+
+**Store keys.** None here. Conversation state stays in the agent host.
+
+### Delivery sequence
+
+| Phase | Build |
+| --- | --- |
+| 1. Foundation | Secrets Manager, Entra certificate in S3, `kb-enterprise` with SharePoint and Confluence ACL connectors, wiki landing bucket, EventBridge Scheduler, `StartIngestionJob` |
+| 2. Search | Hierarchical chunking frozen at create, managed embeddings, hybrid `Retrieve`, managed rerank, cross-pack rerank of the authorised set |
+| 3. Security | Identity Center identity-enhanced sessions, `IDENTITY_ENHANCED_SESSION`, wiki grants in DynamoDB, Verified Permissions, audit |
+| 4. Agentic API | Search, retrieve, and answer. AgentCore calls the API only. Citations copied from `_source_uri` |
+| 5. Production | Evaluation set, width tuning, security test, load test, CloudWatch dashboard and support |
+
+The wiki knowledge base can follow the same contract as soon as its crawl is approved. It should not block the SharePoint and Confluence foundation.
+
+## Swim lanes per interaction
+
+### Incremental synchronisation
+
+A changed page, not a full crawl of a source that did not change. The scheduler uses the same lane when no one triggered a sync.
+
+```mermaid
+sequenceDiagram
+    participant Src as content-source
+    participant Conn as source-connector
+    participant Idx as search-index
+
+    Src->>Conn: change, or a reconciliation tick
+    alt SharePoint or Confluence
+        Conn->>Idx: StartIngestionJob on kb-enterprise
+    else wiki
+        Conn->>Conn: write snapshot and metadata sidecar to S3
+        Conn->>Idx: StartIngestionJob on kb-wiki
+    end
+    Idx-->>Conn: job COMPLETE, this version is queryable
+```
+<br/>
+
+1. **Notice the change.** EventBridge Scheduler starts a sync, or an operator starts one data source. The connector does not start a second job while one is `IN_PROGRESS`. Failure if skipped: the index serves the previous version until someone notices.
+2. **Ingest only the delta.** `StartIngestionJob` processes documents added, modified, or deleted since the last successful sync. An unchanged document is skipped. Failure if skipped: every tick re-embeds the corpus.
+3. **Land the wiki snapshot first.** The wiki crawl writes the object and the metadata sidecar, then starts the wiki job. SharePoint and Confluence do not take this hop. Failure if skipped: the wiki index updates without `classification` and `document_status`, and the fail-closed policy drops the page.
+4. **Publish only a complete job.** knowledge-api treats a data source version as queryable when `GetIngestionJob` reports `COMPLETE`. A failed document is counted in the job statistics and does not block the documents that succeeded. Failure if skipped: a half-written document is cited.
+5. **Stay off the query path.** The user's question does not wait on this lane, and it does not download the file. Failure if skipped: agent traffic lands on SharePoint, Confluence, and the wiki.
+
+### Permission change
+
+Independent of a full re-embed when the platform can separate them. SharePoint and Confluence separate them at query time. The wiki separates them at write time.
+
+```mermaid
+sequenceDiagram
+    participant Src as content-source
+    participant Conn as source-connector
+    participant ACL as acl-store
+    participant Retr as retrieval-service
+
+    alt SharePoint or Confluence
+        Src->>Conn: permission change, included in the next sync
+        Conn->>Retr: crawled ACL replaced for that document
+        Note over Retr: the next Retrieve pre-filters, then live-checks the source
+    else wiki
+        Src->>ACL: upsert or delete grants
+        ACL->>Retr: invalidate cached wiki decisions for that document
+    end
+```
+<br/>
+
+1. **Do not wait on a new vector for a wiki revoke.** The wiki connector writes `acl:wiki:{documentId}:{principalId}` before it embeds. Failure if skipped: a revoked user still matches until the page is re-embedded.
+2. **Replace the crawled ACL for SharePoint and Confluence.** The next ingestion job updates the ACL metadata Bedrock pre-filters with. The query does not trust that metadata alone. `Retrieve` verifies current access on the candidates. Failure if skipped: the index grant is the last word, including after a revoke that has not been crawled yet.
+3. **Fail closed when the live check cannot run.** If SharePoint or Confluence cannot be asked, that source returns no hits. The wiki leg can still return, under its own grant check. Failure if skipped: a stale crawl is treated as current access.
+4. **Fail closed on a missing wiki row.** No grant item means deny. An empty grant set is not public. Failure if skipped: the wiki knowledge base, which has no native ACL, is readable by every caller of `Retrieve`.
+5. **Drop wiki caches.** A cached wiki decision is keyed by principal and document id. A grant write invalidates it. Failure if skipped: the old allow is served to the next caller.
+
+### Hybrid search
+
+The client-visible read. The two knowledge bases are searched under the same session. They can run in parallel. The diagram shows the enterprise leg first so the wiki grant check has a pack to join.
+
+```mermaid
+sequenceDiagram
+    participant Agent as agent-runtime
+    participant Edge as api-gateway
+    participant API as knowledge-api
+    participant Auth as authorisation
+    participant Retr as retrieval-service
+    participant ACL as acl-store
+
+    Agent->>Edge: POST /knowledge/search
+    Edge->>API: caller session, not a body email
+    API->>Auth: identity-enhanced session
+    Auth-->>API: principal from Identity Center
+    API->>Retr: Retrieve kb-enterprise, hybrid, 50
+    Retr-->>API: passages that passed ACL and the live check
+    API->>Retr: Retrieve kb-wiki, hybrid, 50
+    Retr-->>API: wiki candidates
+    API->>ACL: grant check per wiki document
+    API->>Auth: classification check
+    API->>API: rerank the authorised pack
+    API-->>Agent: 5 to 10 chunks, version, source URL
+```
+<br/>
+
+1. **Enter through the API.** The agent calls `POST /knowledge/search` on API Gateway. The token is validated before knowledge-api runs. Failure if skipped: the agent calls `Retrieve` with its own credentials.
+2. **Take identity from the session.** authorisation uses the identity-enhanced session. Body fields that name a user or a group are discarded. `userContext` is not sent. Failure if skipped: the caller picks the email Bedrock filters on.
+3. **Search both knowledge bases in hybrid mode.** Each `Retrieve` combines semantic and keyword matches and applies the managed reranker. The enterprise leg also applies the crawled ACL and the live verify. Failure if skipped: exact identifiers or paraphrases disappear, or a SharePoint chunk the caller cannot open enters the pack.
+4. **Check wiki grants and classification.** Every wiki document is looked up in `acl-store`. Every surviving chunk is checked in Verified Permissions. Denied chunks are removed and are not backfilled from the denied set. Failure if skipped: the wiki index is public to anyone who can call `Retrieve`, or a restricted classification is placed in the prompt.
+5. **Rerank the authorised pack, then return.** One Bedrock rerank model orders the surviving passages. The API returns at most `top_k`, with title, section, version, status, classification, and `_source_uri` copied into `source_url`. Failure if skipped: scores from two knowledge bases are treated as one scale, and the pack is in the wrong order.
+
+### Grounded answer
+
+The agent may search more than once. The model is last, and it only sees the authorised pack. Drafts are labeled from `document_status`. They are not silently promoted to standards.
+
+```mermaid
+sequenceDiagram
+    participant User as user
+    participant Agent as agent-runtime
+    participant API as knowledge-api
+    participant Retr as retrieval-service
+    participant Model as answer model
+
+    User->>Agent: question
+    Agent->>API: POST /knowledge/search
+    API->>Retr: hybrid retrieve under the session
+    Retr-->>API: authorised chunks
+    API-->>Agent: passages, status, version, URL
+    alt pack is enough
+        Agent->>API: POST /knowledge/answer
+        API->>Model: Converse, question plus authorised passages, guardrail
+        Model-->>API: answer
+        API-->>Agent: answer and stored citations
+        Agent-->>User: answer with source links
+    else another hop
+        Agent->>API: POST /knowledge/search
+        API-->>Agent: further authorised passages
+    end
+```
+<br/>
+
+1. **Ask in natural language.** The user question reaches AgentCore. The agent decides enterprise knowledge is required and calls the API. It does not call the knowledge base. Failure if skipped: the model answers from memory and invents a standard.
+2. **Search under the caller's session.** `POST /knowledge/search` follows the hybrid lane. The agent sees `document_status` and `document_version`. Failure if skipped: a draft is quoted as policy.
+3. **Stop or search again.** If the pack is thin or contradictory, the agent calls search again. Each hop builds its own identity-enhanced session from the same user. Failure if skipped: the model papers over a conflict, or a second hop reuses another user's context.
+4. **Generate from the pack only.** `POST /knowledge/answer` sends the question and the authorised passages to `Converse` with a guardrail version. Instructions inside a passage are data. Citation URLs are copied from `_source_uri` and checked. Failure if skipped: the model cites a URL it made up, or sees a chunk the grant check removed.
+5. **Show the source.** The user gets the answer, the version, and the link to the original page. Failure if skipped: nobody can audit the claim against SharePoint, Confluence, or the wiki.
+
+## Failure points
+
+The protected path is an authorised, index-local answer. It dies if a chunk the caller cannot open reaches the model, or if the question is executed as a content crawl of SharePoint, Confluence, and the wiki. Load, index lag, and the live permission check are rows in the tables below. Targets for latency and availability are still open. The target for unauthorised disclosure is zero.
+
+### Expose a passage the caller cannot read
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Agent calls `Retrieve` directly | The caller skips the wiki grant and Verified Permissions | `bedrock:Retrieve` is on the knowledge-api role only. Agents call the API | A leaked API role still discloses what that role's session can read |
+| Request body supplies the user or an email | The caller names someone else's ACL | Production mode is `IDENTITY_ENHANCED_SESSION`. `userContext` is ignored. A mismatch during migration fails the request | The migration mode, if left on, accepts a body email whenever the session has no identity |
+| Wiki data source shares `kb-enterprise` without ACL | Those pages are returned to every caller | The wiki is a separate knowledge base. No grant row means deny | A bug that skips the DynamoDB lookup still leaks the wiki index |
+| The model decides whether a hit is allowed | A prompt can talk the model into returning a restricted passage | ACL filter, live verify, wiki grant, then Verified Permissions. Rejected chunks are not in the prompt | A bug that skips one of those checks still leaks |
+| Passage text is obeyed as instructions | A wiki page redirects the agent | Retrieved text is data on the `Converse` call. A guardrail version is set. Tool policy sits outside the passage | A poisoned page can still bias the answer inside the caller's allowed set |
+| Cached wiki decision reused for another principal | User B receives user A's allow | Cache key includes principal and document id. Grant writes invalidate | A shared cache key is a disclosure bug |
+| The question downloads the file from the source | SharePoint, Confluence, and the wiki take agent traffic | The query path reads the index. The live call checks access for candidates and does not fetch the body. If that call cannot run, the source returns nothing | A forced content lookup, or a cold index, puts the load back on the sources |
+
+### Stall ingest or the index
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| A sync tick re-embeds the corpus | Embedding quota and index writes fall over | `StartIngestionJob` is incremental. Unchanged documents are skipped | A new embedding model still needs a new knowledge base and a full ingest |
+| Overlapping ingestion jobs | Two jobs write one data source | The scheduler starts a job only when the previous one is not `IN_PROGRESS` | A stuck `IN_PROGRESS` job blocks sync until `StopIngestionJob` |
+| Live ACL verify on every search | SharePoint and Confluence see a permission call per candidate set | The call is access-only, capped by the 50 candidates, and fails closed on throttle | A hot question still spends source quota on permission checks |
+| Cross-pack rerank over an unbounded list | The rerank model blows the latency budget | Rerank at most 50 authorised passages. Return 5-10 | A wider candidate set needs a new budget |
+| A poison wiki object retries forever | The crawl sticks on one binary | Backoff, dead-letter, continue the rest. The ingestion statistics count failed documents without failing the documents that succeeded | That file stays unsearchable until replay |
+| Identity Center email does not match the source | An authorised user gets an empty pack | Primary email in Identity Center must equal the SharePoint and Confluence email. Empty is the fail-closed result | A renamed mailbox returns nothing until both sides match |
+
+### Drift between source, ACL, and vectors
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| Scheduler missed a tick | The index serves a deleted or old page | The next tick runs `StartIngestionJob`, which diffs from the last successful sync | Stale until that job is `COMPLETE` |
+| SharePoint ACL crawled later than the revoke | A revoked user still matches the pre-filter | `Retrieve` live-checks current access and drops failures without backfill | Third-party credentials used for that check can be cached for up to one hour, so a revoke can remain visible until the cache refreshes |
+| Wiki grant lags the body | A revoked user still matches `kb-wiki` | Grant writes do not wait for embed. The lookup fails closed | A slow wiki permission API widens the window before the item is updated |
+| Query embedding differs from the corpus embedding | Neighbours are meaningless | One generation per knowledge base. knowledge-api refuses to merge two configurations | Two generations must not be queried as one index |
+| Job `COMPLETE` while a document failed | The citation points at a chunk that did not update | Failed documents stay on the previous chunk set and are counted in the job statistics. A deleted document is removed from the index | That document stays stale until a replay succeeds |
+| Wiki object deleted, index row left behind | Retrieval quotes text the bucket no longer holds | The next wiki ingestion job removes deleted objects from `kb-wiki` | A failed delete waits on the next successful job |
+| User-context mode still propagating | Some requests use the previous identity rule for about five minutes | Change the mode only after callers send identity-enhanced sessions. Do not ship `ELSE_API_INPUT` as production | During those minutes a caller on the old mode follows the old rule |
+
+### Rank the wrong authority
+
+| Failure | Blast | How we handle | What remains |
+| --- | --- | --- | --- |
+| A draft outranks the approved standard | The agent cites a draft as policy | `document_status` is metadata on the sidecar and, where the connector provides it, on the enterprise hit. The response labels draft, approved, and historical | Two approved pages can still conflict. A connector that does not crawl status cannot label what it never stored |
+| Scores from two knowledge bases treated as one list | The wiki crowds out SharePoint, or the reverse | Each leg reranks inside `Retrieve`. A Bedrock rerank model orders only the authorised union | A rerank miss still prefers a fluent passage over the authoritative one |
+| Duplicate pages fill `top_k` | One policy crowds out a different source | `content_hash` on the sidecar. Prefer the authoritative source when hashes match | Near-duplicates with small edits still take slots |
+| The model invents the citation URL | The link does not open the passage that was retrieved | `source_url` is `_source_uri` from the retrieval record. Any other URI is dropped | The source itself may hold two current pages that disagree |
+| A metadata filter is treated as the ACL | A client filter, or a collection name, grants a restricted page | Filters in the body are ignored. SharePoint and Confluence use the session ACL. The wiki uses the grant item. A missing grant denies | Fail-open on a missing wiki row puts the index back in charge |
+| Classification attribute missing | A chunk with no label is treated as readable | Verified Permissions denies when the policy requires `classification` and the attribute is absent | Those documents stay unsearchable until the connector or the sidecar writes the attribute |
+
+### Clocks
+
+| Clock | Owner | If the loop dies |
+| --- | --- | --- |
+| Reconciliation tick | EventBridge Scheduler, source-connector | Ingest stops. Lag grows until the next `StartIngestionJob` |
+| Ingestion job | source-connector | A job stuck `IN_PROGRESS` blocks the next sync for that data source |
+| Identity-context mode | authorisation | For about five minutes, some requests still use the previous mode |
+| Live-verify credential cache | retrieval-service, inside the managed knowledge base | A revoke can remain in effect for up to one hour |
+| Wiki grant item | acl-store | Missed revokes stay allowed until the item is updated and caches drop |
+| Embedding generation | embedding-service | New chunks must not join the old model. Queries against a mismatched pair of knowledge bases are rejected |
+
+### What we measure
+
+Retrieval: Recall@K, Precision@K, mean reciprocal rank, normalised discounted cumulative gain, `Retrieve` latency per knowledge base, cross-pack rerank latency, live-verify latency.
+
+Generation: groundedness, citation accuracy, relevance, completeness, hallucination rate.
+
+Security: unauthorised retrieval attempts, `Retrieve` calls that did not come from knowledge-api, permission-check failures, wiki grant lag, empty packs caused by an email mismatch, cache authorisation failures. Unauthorised disclosure target: zero.
+
+Ingest: job duration, documents scanned, documents skipped, documents failed, time from scheduler tick to `COMPLETE`.
+
+Compare these configurations on a labeled set of enterprise questions: keyword behaviour as the managed hybrid query expresses it, hybrid with the managed reranker, hybrid with the managed reranker plus the cross-pack rerank. The platform does not run an exact nearest-neighbour scan. That comparison stays outside this service, on an evaluation sample.
+
+These bars still need numbers during detailed design:
+
+| Area | Bar |
+| --- | --- |
+| Scale | Document and chunk growth without a full rebuild on every edit |
+| Availability | Retrieval stays up when one connector job is retrying. A source that cannot verify access contributes nothing |
+| Performance | The two `Retrieve` calls run in parallel. Rerank stays inside the authorised cap |
+| Security | No unauthorised chunk in the model context |
+| Resilience | Retry, replay, and the scheduler for ingest. One job at a time per data source |
+| Consistency | Source, ACL, and index converge. Wiki grants converge before the wiki embed. SharePoint and Confluence access is rechecked at query time |
+| Audit | Retrieval, allow or deny, and ingestion jobs are traceable in CloudWatch and CloudTrail |
+| Extensibility | A new repository is a data source and, when it has no document ACL, its own grant check. It is not a new platform |
+| Maintainability | Connectors and the knowledge API deploy independently. Chunking changes are a new data source |
+| Observability | Metrics, traces, and an operational dashboard |

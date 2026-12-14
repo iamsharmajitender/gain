@@ -1,0 +1,130 @@
+---
+title: Integration Architecture
+sidebar_label: Integration Architecture
+slug: /integration-architecture
+description: "Approved ways for systems to exchange work and facts: APIs, events, messages, contracts, security, and reliability."
+---
+
+# Integration Architecture
+
+Integration architecture is how systems exchange commands and facts without sharing databases or inventing a private link for every consumer. It is the design behind the application red flag "point-to-point integration".
+
+## The domain
+
+### Purpose
+
+Decide the allowed styles, the contract each style requires, and the platform that carries them. [Application Architecture](/enterprise-architecture/application-architecture) decides which system owns a capability. This page decides how other systems may use it.
+
+A new integration style is an architecture decision. A new consumer of an approved style is a design that follows the standard.
+## How to design it
+
+### Styles
+
+#### API-led integration
+
+Expose capabilities through owned interfaces. A system API represents a system of record. A process API represents a business step that may call several systems. An experience API serves one channel. Teams may use different names. They may not skip the idea: consumers bind to a contract, and the contract has an owner and a version.
+
+The API standard covers identity, errors, pagination, idempotency, and deprecation. It lives with application architecture and is enforced here. An integration that reads another team's tables fails the standard even if it is wrapped in a script.
+
+REST and GraphQL are interface styles, discussed on the application page. Either can be API-led. Neither repairs a missing owner.
+
+#### Events
+
+Publish facts that have already happened. Consumers react without the producer calling them. This fits when many parties care about a change and the producer should not depend on their availability.
+
+The event has a name, an owner, a schema, a compatibility rule, and a retention period. Consumers are idempotent. [Confluent's event-driven overview](https://www.confluent.io/learn/event-driven-architecture/) is a vendor learning guide to the style. [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/) names the messaging patterns most catalogues still use.
+
+Do not use an event when the caller needs a decision in the response. That is a command or a query, and it belongs on an API.
+
+#### Messaging and queues
+
+Queues and topics decouple the pace of the producer from the pace of the consumer. Specify the delivery expectation you actually configured: at-least-once delivery is common, and it means consumers must tolerate duplicates. Exactly-once is a property you earn with idempotency and transactions, not a checkbox you assume.
+
+Dead-letter handling, replay, and the owner of a poisoned message are part of the design. A queue nobody can replay is a batch file with extra steps.
+
+#### Synchronous and asynchronous
+
+| Need | Prefer | Cost you accept |
+| --- | --- | --- |
+| The caller must have the result now | Synchronous API, with a timeout | The caller fails when the dependency fails, unless you degrade |
+| The caller must record the request and continue | Asynchronous command on a queue | You need status, idempotency, and a way to report failure later |
+| Many consumers need the fact | Event | Schema governance and eventual consistency |
+| A periodic reconciliation is enough | Batch or CDC | Data is stale between runs, and that lag is an NFR |
+
+Write the choice down. Mixed styles are normal. Accidental mixtures, where one flow is synchronous on Monday and a file on Friday, are not.
+
+### Process and contracts
+
+#### Orchestration and choreography
+
+Orchestration has a controller that calls steps in an order the enterprise owns. Use it when the process order is the business rule and you need one place to see the state.
+
+Choreography has each participant react to events, with no single controller. Use it when steps are independently owned and the process can tolerate loose coupling. You still need a way to see whether the business process completed. "There is no orchestrator" is not "there is no owner".
+
+A long business process with money or customer commitment usually needs an explicit state and an owner, even if individual steps are event-driven. That owner should match the process owner from [Business Architecture](/enterprise-architecture/business-architecture).
+
+#### Event contracts and schema governance
+
+Treat schemas as interfaces. Compatible changes (optional fields, with a published rule) can be consumer-safe. Breaking changes get a new version and a window in which old consumers move. The producer does not change a mandatory field in place.
+
+Store the contract in the same repository discipline as APIs. A schema that lives only in the broker is not governed.
+
+### Trust and reliability
+
+#### Security
+
+Every style authenticates the caller or the publisher, authorises the action, and protects the payload in transit. Events that contain restricted data are classified and encrypted or tokenised according to [Data Architecture](/enterprise-architecture/data-architecture) and [Security Architecture](/enterprise-architecture/security-architecture).
+
+Do not put a secret or a full customer record on a widely consumed topic because it was convenient. Publish the identifier and let authorised consumers read the record from the source of truth.
+
+#### Reliability
+
+| Obligation | Applies to |
+| --- | --- |
+| Timeout | Every synchronous call |
+| Bounded retry and backoff | Calls and consumers, so a failure is not amplified |
+| Idempotency | Any operation that may be retried or delivered twice |
+| Dead-letter and replay | Queues and subscriptions |
+| Backpressure | Producers that can outrun consumers |
+| Observability | Correlation across the call or the event so an incident can be traced |
+
+These are integration requirements, and they match the resilience practices on the application and technology pages. A flow that cannot be retried safely is not ready for a queue.
+
+#### Reference shape
+
+A sufficient integration reference names:
+
+- The approved styles and the platform for each.
+- The contract standard for APIs and for events.
+- Identity for callers and publishers.
+- What is forbidden: shared-database integration, unowned files, unpublished schemas.
+- The exception path, with expiry.
+
+Draw that once in [Reference Architectures](/enterprise-architecture/reference-architectures) and reuse it.
+## When it is failing
+
+### Point-to-point integration
+
+Point-to-point links feel fast and become the cost of change. Every private extract is a consumer the owner does not know about, which is how systems become impossible to retire. A small set of styles, with contracts and owners, is the corrective action that API standards and lifecycle roadmaps depend on.
+## In the review
+
+### Checklist
+
+- Is this an approved style, or a private link?
+- Who owns the contract, and where is the version?
+- Does the caller need a result now, or a fact later? Does the style match that?
+- What happens on duplicate delivery?
+- Is restricted data kept off the shared channel?
+- Can you trace one business transaction across the hop?
+- If this is a process, who owns completion?
+
+### Artefacts
+
+- Integration reference architecture.
+- API standard and event standard.
+- A dependency view that distinguishes contract-based consumers from private extracts.
+- Exception records for anything that is not an approved style.
+
+### Related pages
+
+[Application Architecture](/enterprise-architecture/application-architecture) · [Data Architecture](/enterprise-architecture/data-architecture) · [Architecture Patterns](/enterprise-architecture/architecture-patterns)

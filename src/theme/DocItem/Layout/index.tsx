@@ -65,9 +65,43 @@ function ArchitectureBackLink(): ReactNode {
   return <ContextualBackLink {...backToInsights} />;
 }
 
+function isArchitectureArticle(permalink: string | undefined): boolean {
+  return Boolean(
+    permalink && permalink.startsWith('/architecture/') && permalink !== '/architecture',
+  );
+}
+
+function architectureArticleDate(value: unknown): {iso: string; label: string} | null {
+  const raw =
+    value instanceof Date && !Number.isNaN(value.getTime())
+      ? value.toISOString()
+      : typeof value === 'string'
+        ? value
+        : '';
+  const match = raw.match(/\d{4}-\d{2}-\d{2}/);
+  const iso = match ? match[0] : '';
+
+  if (!iso) {
+    return null;
+  }
+
+  return {
+    iso,
+    label: new Date(`${iso}T00:00:00.000Z`).toLocaleDateString('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+  };
+}
+
 export default function DocItemLayout({children}: Props): ReactNode {
   const docTOC = useDocTOC();
-  const {metadata} = useDoc();
+  const {metadata, frontMatter} = useDoc();
+  const architectureDate = isArchitectureArticle(metadata.permalink)
+    ? architectureArticleDate(frontMatter.date)
+    : null;
   return (
     <div className="row">
       <div className={clsx('col', !docTOC.hidden && styles.docItemCol)}>
@@ -79,9 +113,16 @@ export default function DocItemLayout({children}: Props): ReactNode {
             <ArchitectureBackLink />
             <DocBreadcrumbs />
             <DocVersionBadge />
-            <div className="gain-view-counter">
-              <ViewCounter pageSlug={metadata.permalink} />
-            </div>
+            {architectureDate ? (
+              <div className="gain-architecture-meta">
+                <time dateTime={architectureDate.iso}>{architectureDate.label}</time>
+                <ViewCounter pageSlug={metadata.permalink} withSpacer />
+              </div>
+            ) : (
+              <div className="gain-view-counter">
+                <ViewCounter pageSlug={metadata.permalink} />
+              </div>
+            )}
             {docTOC.mobile}
             <DocItemContent>{children}</DocItemContent>
             <DocItemFooter />

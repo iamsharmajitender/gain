@@ -9,7 +9,6 @@ tags:
   - llm
   - rag
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-07
 ---
 
@@ -24,7 +23,7 @@ The model never sees "reset my password". It sees integers: `15496, 1634, 5818`.
 
 A tokenizer does not create that list while the model runs. A **tokenizer trainer** writes the list once, before training. After freeze, the tokenizer only encodes (string → ids) and decodes (ids → string).
 
-This is a **concept primer**. It unpacks the tokenizer half of Stage 1 in [Before Training an LLM](/insights/before-training-an-llm). Size, count, and shape of `V` are a companion primer (coming soon).
+This is a **concept primer**. It unpacks the tokenizer half of Stage 1 in [Before Training an LLM](/insights/before-training-an-llm). Size, count, and shape of `V` are [What Is a Vocabulary](/insights/what-is-a-vocabulary).
 
 :::tip[THE CLAIM]
 **The trainer writes the vocabulary. The tokenizer only uses it.** You fix `V`, feed a corpus to the trainer, and get a frozen piece → id list. Encode and decode never add a row. A different file, or a different `V`, is a different language. Counting with the wrong one looks healthy and is silently wrong.

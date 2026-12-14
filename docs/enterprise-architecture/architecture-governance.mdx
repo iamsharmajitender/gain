@@ -1,0 +1,181 @@
+---
+title: Architecture Governance
+sidebar_label: Architecture Governance
+slug: /architecture-governance
+description: "How architecture decisions, standards, reviews, and exceptions stay traceable so the target architecture does not drift."
+---
+
+# Architecture Governance
+
+Architecture Governance keeps decisions consistent, traceable, aligned with strategy, and compliant with standards through delivery and after go-live.
+
+## The domain
+
+### Purpose
+
+Governance is the operating system of the architecture practice. It covers the operating model, principles, standards, the review board, decision records, exceptions, compliance, debt, and the measures that show the practice is real.
+
+A target architecture with no board, no record, and no expiry on exceptions becomes a poster. The red flags in this domain are how that happens.
+
+**Business impact:** architecture drift and accumulating technical debt.
+
+## How to design it
+
+### Operating model
+
+| Model | What is central | What is local | Failure mode |
+| --- | --- | --- | --- |
+| Centralised | Standards, reviews, and most design approval | Delivery detail inside a fixed pattern | The board becomes a queue and teams route around it |
+| Federated | Principles and cross-domain concerns | Domain architecture and local patterns | Local patterns quietly contradict each other |
+| Hybrid | Principles, standards, reference architectures, cross-domain reviews | Domain design inside those constraints | The centre keeps every decision and calls it hybrid |
+
+Write the model down. [EA Fundamentals](/enterprise-architecture/ea-fundamentals) introduces the three shapes. This page is where decision rights are assigned. Hybrid is the usual target once standards exist. It only works if the board's agenda is the exception and the cross-domain change, not every diagram.
+
+### Principles and standards
+
+#### Principles
+
+Principles are the short, stable rules. They are specified in [Architecture Principles](/enterprise-architecture/architecture-principles): name, statement, rationale, implications, how compliance is checked, and an owner. Governance approves them, communicates them, and checks designs against them. A principle that is never cited in a review is a slogan.
+
+These rows are illustrative. They are not a mandated catalogue.
+
+| Principle | Statement | Example |
+| --- | --- | --- |
+| Architecture compliance | Solutions must comply with approved architecture standards. | Every major solution undergoes an architecture review. |
+| Decisions must be documented | Material architecture decisions must be recorded with rationale. | Maintain ADRs explaining why Kafka was selected over synchronous integration. |
+| Exceptions must be governed | Deviations from standards require approval and ownership. | A legacy application receives a time-bound exception with a remediation plan. |
+| Risk-based governance | Architecture reviews should reflect business impact and risk. | Critical payments platforms receive deeper resilience and security reviews. |
+| Continuous improvement | Architecture standards must evolve with business and technology needs. | Review technology standards annually. |
+
+#### Standards
+
+Standards are the enforceable version of principles: approved products, required baselines, interface rules, and lifecycle states. They live in the [technology standards catalogue](/enterprise-architecture/technology-standards) and in domain pages (API standards, data ownership, security baselines). Governance owns the path by which a standard is approved, changed, or retired.
+
+### Reviews
+
+#### Architecture Review Board
+
+The Architecture Review Board (ARB) is the forum with decision rights. Charter it. A mailing list is not a board.
+
+| Topic | Write it in the charter |
+| --- | --- |
+| Purpose | Which decisions the board exists to make |
+| Membership | Architecture, security, operations, and the business domains in scope, with named deputies |
+| Decision rights | What the board may approve, refuse, or send back, and what it must not relitigate |
+| Cadence | How often it sits, and what an urgent path looks like |
+| Inputs | The artefacts required before a slot is granted |
+| Outputs | A decision, an exception, or a rejection, recorded the same week |
+
+Risk-based reviews are a corrective action. High impact, high likelihood, or cross-domain change comes to the board. A low-risk change that follows a reference architecture can be peer-reviewed and logged. Reviewing everything is how the board stops being used.
+
+#### Review process
+
+Use the lightest review that still protects the target.
+
+| Review | Question | Typical moment |
+| --- | --- | --- |
+| Conceptual | Does this belong in the target, and which capability and data does it change? | Before funding is locked |
+| Solution | Does the end-to-end design follow principles, standards, and reference architectures? | Before build commitment |
+| Detailed | Do the interfaces, failure modes, and operability match the solution decision? | Before production |
+
+Each review names the owner, the decision, and the exceptions. Skipping conceptual review is how duplicate applications get funded.
+
+### Decisions and evidence
+
+#### Architecture decision records
+
+An Architecture Decision Record (ADR) captures one significant decision: the context, the decision, the consequences, and the status. ADRs are a corrective action for "no architecture decision records".
+
+Keep ADRs short and immutable once accepted. Supersede them with a new record. Store them in the repository, not in a person's inbox. A useful external introduction to the practice is [adr.github.io](https://adr.github.io/). The field list used here is on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+Decide what deserves a record: target-state choices, standard exceptions, new integration styles, and any decision a later team could accidentally reverse.
+
+#### Exceptions and waivers
+
+An exception is a permitted deviation from a principle or a standard. It has an owner, a reason, a scope, a compensating control, and an expiry date. "Until we have time" is not an expiry.
+
+Time-bound exceptions with owners are a corrective action for repeated unmanaged exceptions. When the same exception is renewed without a remediation date, it is no longer an exception. It is an unwritten standard. Either promote it deliberately or close it.
+
+The exception register is reviewed with the debt register. An exception that hides end-of-life software is also a [technical debt](/enterprise-architecture/technical-debt) item.
+
+#### Compliance
+
+Compliance here means conformance to the architecture you approved: principles, standards, reference architectures, and open decisions. It is checked at review time and sampled in delivery. Evidence is the ADR, the exception, or the waiver, not a verbal assurance.
+
+Regulatory compliance is a related but separate duty. Architecture shows how controls are placed. It does not replace legal or risk interpretation. Where a regulation drives a control, cite the internal control objective and the owner, and keep the legal reading with the team that owns it.
+
+#### Technical debt
+
+Debt is governed when it is visible, owned, and sequenced. Governance requires a register, a link to the risk or exception that created the debt, and a place on the roadmap. The definitions and categories are on [Technical Debt Management](/enterprise-architecture/technical-debt). The board's job is to stop debt being invisible, not to fix every item in the meeting.
+
+#### Maturity and metrics
+
+Measure the practice with facts you already collect.
+
+| Signal | Healthy direction |
+| --- | --- |
+| Decisions recorded | Significant decisions have an ADR |
+| Exceptions | Each has an owner and an expiry, and overdue items fall |
+| Standards use | New workloads land on the approved stack |
+| Review focus | The board spends time on risk, not on every change |
+| Drift | Production matches the last approved target, or the delta is an open decision |
+
+A proposed maturity scale for "defined, adopted, governed, improved" is on [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment). It is a local vocabulary, not an industry score.
+
+## When it is failing
+
+### Red flags and business impact
+
+| Red flag | What you see in a review |
+| --- | --- |
+| No target architecture | Teams cannot say what "good" is, so every design is locally reasonable |
+| Repeated unmanaged exceptions | The same waiver is renewed, often with no owner and no date |
+| No architecture decision records | The reason for a standard or a boundary left with the people who decided it |
+
+**Business impact:** architecture drift and accumulating technical debt.
+
+### Corrective actions
+
+| Action | What "done" looks like |
+| --- | --- |
+| Risk-based reviews | The board sees material and cross-domain change; low-risk patterned change is logged and sampled |
+| Architecture decision records | The repository holds the decisions a new architect would otherwise have to guess |
+| Time-bound exceptions with owners | Every open exception has a person and a date, and overdue items are visible |
+
+### Example
+
+Hypothetical. A company allows "temporary" direct database access for three integration projects. None of the waivers have dates. Two of the original approvers have left. The board reissues each exception with an owner and a ninety-day expiry, records the target as API access in an ADR, and refuses a fourth waiver that does not name a retirement date. Drift stops being a feeling and becomes a register.
+
+## In the review
+
+### Checklist
+
+- Is there a target architecture for this scope, and is it the one in the repository?
+- Which principle or standard does this design rely on?
+- Is the decision recorded, or is it only in the meeting?
+- Are open exceptions listed with owner, scope, compensating control, and expiry?
+- Is this review warranted by risk, or should it follow a reference pattern and be logged?
+- What debt does this decision add or retire, and where is it registered?
+- Who can change the standard, and when is it next reviewed?
+
+### Artefacts
+
+- Architecture governance framework (operating model, rights, cadence).
+- Architecture Review Board charter.
+- Architecture principles catalogue.
+- Architecture decision register.
+- Architecture exception register.
+- Architecture compliance assessment.
+- Technical debt register.
+- Architecture maturity assessment, using the proposed scale if you need levels.
+
+### Further reading
+
+- TOGAF architecture capability and governance, via [The Open Group](https://www.opengroup.org/togaf).
+- [ArchiMate](https://www.opengroup.org/archimate) as the modelling companion, not as a governance process.
+- [NIST Risk Management Framework](https://csrc.nist.gov/pubs/sp/800/37/r2/final) for a public risk-management lifecycle. Use it as a source for risk thinking, not as a claim that your local process is certified to it.
+- [ADR resources](https://adr.github.io/).
+
+### Related pages
+
+Previous: [Technology Architecture](/enterprise-architecture/technology-architecture). The assessment workflow: [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment).

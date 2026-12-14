@@ -8,7 +8,6 @@ tags:
   - exp
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-06
 ---
 
@@ -21,7 +20,7 @@ import Details from '@theme/Details';
 
 Self-attention does not know left from right. If you permute the tokens, the mix step still runs. `dog bites man` and `man bites dog` are the same bag of vectors until something injects **order**. That something is positional encoding. It is chosen with the other architectural dials, before a single training token is seen, and it is the gatekeeper of every long-context claim on a model card.
 
-**Positional encoding** is the recipe that makes token index `t` different from token index `t+1` inside the network. It does not store facts. It does not enlarge working memory. It only answers one question: *is this position even representable?* Whether the model is *good* at that length is a different limit (training sequence length). Whether you can *serve* that length is a third (attention cost and KV-cache memory). A companion primer on those three stacked limits is coming soon.
+**Positional encoding** is the recipe that makes token index `t` different from token index `t+1` inside the network. It does not store facts. It does not enlarge working memory. It only answers one question: *is this position even representable?* Whether the model is *good* at that length is a different limit (training sequence length). Whether you can *serve* that length is a third (attention cost and KV-cache memory). A companion primer on those three stacked limits is [What Is a Context Window](/insights/what-is-a-context-window).
 
 This is a **concept primer**. It unpacks the positional dial named in [Before Training an LLM](/insights/before-training-an-llm).
 
@@ -303,7 +302,7 @@ RoPE failure is almost never an exception. If you only alert on 400s, you will s
 | [After Training an LLM](/insights/after-training-an-llm) | Prefill and decode run the frozen recipe. KV-cache cost is the other long-context failure, not a position failure. |
 | [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) | Lifecycle map. Scheme in Stage 1, weights in Stage 2, stretch-or-serve in Stage 4. |
 
-A primer on the context window as the intersection of this gatekeeper, training length, and KV memory is coming soon.
+A primer on the context window as the intersection of this gatekeeper, training length, and KV memory is [What Is a Context Window](/insights/what-is-a-context-window).
 
 ## Key takeaways
 

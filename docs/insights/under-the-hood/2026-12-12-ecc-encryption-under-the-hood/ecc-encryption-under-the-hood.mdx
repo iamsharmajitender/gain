@@ -1,0 +1,218 @@
+---
+slug: ecc-encryption-under-the-hood
+title: "ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking"
+description: "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number."
+image: ./ecc-encryption-under-the-hood.png
+tags:
+  - platforms-engineering
+  - exp
+  - under-the-hood
+  - compliance
+  - quantum-computing
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-12
+---
+
+<br/>
+![A secret number times a public curve point becomes a bank's public key, then two parties meet on one shared point](./ecc-encryption-under-the-hood.png)
+
+# ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking
+
+Most of what a customer thinks of as "the bank's encryption" on a phone is an elliptic curve doing a small job, then AES doing the large one. The curve does not encrypt the statement. It lets the phone and the bank agree a secret they never send, and it lets the bank prove a certificate was signed by a key the phone already trusts.
+
+Elliptic-curve cryptography is asymmetric. There is a private key and a public key. The mathematics is not the prime-factorisation lock that RSA uses. [RSA Explained](/insights/rsa-explained) owns that lock. This article owns the curve: how a secret number becomes a public point, how two parties agree a session key, how a signature is checked, and why a larger curve does not survive the quantum attack that breaks RSA.
+
+:::tip[THE CLAIM]
+**An elliptic-curve private key is a secret number. The public key is that number applied to a published point on a published curve.** Agreeing a shared secret and signing are cheap in the forward direction. Recovering the secret number is the hard direction, until a cryptographically relevant quantum computer runs Shor's algorithm.
+:::
+
+<!-- truncate -->
+
+:::info[In this series]
+Part 3 of 12. The foundations are [How Does Encryption Work?](/insights/how-encryption-works). RSA is a different asymmetric lock ([RSA Explained](/insights/rsa-explained)). AES protects the bytes after this bootstrap ([AES Explained](/insights/aes-encryption-under-the-hood)).
+:::
+
+## What ECC is
+
+Elliptic-curve cryptography is a family of public-key algorithms that use the arithmetic of a chosen curve. In banking you meet it under a handful of names:
+
+- **ECDH**, elliptic-curve Diffie-Hellman, agrees a shared secret.
+- **ECDHE** is that agreement with a fresh key for the session. The E means ephemeral.
+- **ECDSA**, the elliptic-curve digital signature algorithm, signs a hash.
+- **Ed25519** and **X25519** are a widely deployed signature and agreement pair on a curve named Curve25519. They are the same idea with a different published curve and a tighter specification.
+
+The public parameters are not a secret. Everyone uses the same curve and the same base point. NIST P-256 and Curve25519 are the two you will see most often in TLS. P-384 shows up where a higher classical security target is written into a profile. The private key is the only new secret: a random integer chosen in a set range, then thrown away when the session is ephemeral.
+
+ECC reaches a classical security target with a much smaller key than RSA. A 256-bit elliptic-curve key is aimed at roughly the same classical strength as a 3072-bit RSA modulus, on the order of 128 bits in the NIST comparison tables. That is why phones, TLS stacks, and API gateways standardised on curves. The smaller key is a performance win. It is the same kind of one-way gap, and Shor's algorithm is built to close that kind of gap.
+
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. An elliptic curve is not a drop-in stand-in for RSA in every slot, and it is not a cipher for bulk data.
+
+:::tip[TAKEAWAY]
+**ECC is the small, fast public-key layer in modern banking.** It agrees secrets and signs. AES still carries the bytes.
+:::
+
+## Understanding elliptic curves in plain language
+
+You do not need the curve equation to see the lock. Picture a published rule for combining two points to get a third point. Call that operation add. Adding a point to itself, over and over, is multiplying that point by a whole number. That repeated addition is called scalar multiplication.
+
+The published base point has a name, **G**. The private key is a large random whole number, **d**. The public key is the point **Q** you get by adding G to itself d times. Write that as Q = d × G. Computing Q from d and G is fast. Asking which d produced a given Q is the elliptic-curve discrete logarithm. That question is what a classical attacker cannot afford to answer for a properly chosen curve of production size.
+
+A few consequences fall out of that picture:
+
+- The public key is a point, usually stored as a pair of coordinates, or as a compressed form of those coordinates. It is not a product of two primes. If a design document calls an elliptic-curve key a modulus, it has imported the RSA vocabulary into the wrong algorithm.
+- d is an integer. It is not a point. People who "encrypt with the public point" as if it were an RSA exponent are using the wrong mental model. Agreement and signatures are the operations banks actually deploy.
+- The curve, the base point, and the allowed range for d are public and fixed by a standard. Inventing a local curve is how implementations fail. Banks use a named curve from a profile they can defend to an auditor.
+
+```mermaid
+flowchart LR
+    D["Private key d<br/>secret integer"] --> Mul["Scalar multiplication<br/>d times base point G"]
+    G["Public base point G<br/>published with the curve"] --> Mul
+    Mul --> Q["Public key Q<br/>a point on the curve"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class D actor
+    class G,Q runtime
+    class Mul process
+```
+
+<br/>
+
+:::tip[TAKEAWAY]
+**The private key is a secret integer. The public key is a point.** Multiplying is easy. Undoing the multiplication is the lock.
+:::
+
+## How private and public keys are generated
+
+Key generation is short, and the safety sits in the random integer.
+
+1. Choose the named curve and its base point G. For a TLS stack this is often P-256 or X25519. The choice is a configuration standard, not a per-customer invention.
+2. Draw a random integer d in the range the standard allows. The draw has to come from a cryptographic random generator. A predictable d is a public d.
+3. Compute Q = d × G.
+4. Store d in a hardware security module or a key-management service when the key is long-lived, as with a signing key. For an ephemeral handshake key, d lives in memory for one session and is discarded.
+5. Publish Q, usually inside a certificate when the key must be bound to a name. An ephemeral public key is sent in the handshake and then forgotten.
+
+The certificate is a separate object. It binds a hostname, or a partner identity, to Q, and that binding is itself a signature by a certificate authority. The curve arithmetic did not create the name. Public-key infrastructure did. [Behind HTTPS](/insights/tls-pki-and-certificates) covers that binding.
+
+A long-lived signing key and an ephemeral agreement key are generated by the same arithmetic and protected differently. Mixing those lifetimes is a common design slip: an agreement key that is reused for months behaves like a decryption key for every session that used it.
+
+:::tip[TAKEAWAY]
+**Generation is: pick a named curve, draw a random integer, publish the point.** The integer's lifetime is a design choice. The arithmetic does not make that choice for you.
+:::
+
+## ECDH and ECDHE: agreeing on a shared secret
+
+ECDH lets two parties who have never shared a secret arrive at the same secret.
+
+Alice has private integer a and publishes the point A = a × G. Bob has private integer b and publishes B = b × G. Alice multiplies Bob's point by her integer and gets a × B, which is a × b × G. Bob multiplies Alice's point by his integer and gets b × A, the same point. They both feed that shared point into a key-derivation function and get a symmetric key. The integers a and b never cross the network.
+
+An observer sees A and B. Computing the shared point from those two public points, without a or b, is the problem ECDH relies on. It is the same discrete logarithm in a slightly different pose.
+
+**ECDHE** runs that agreement with keys that exist only for the session. The server's certificate still identifies the server, usually with a long-lived signing key. The agreement key is new every handshake. A later theft of the server's signing key does not open old sessions, because the agreement integers are gone. That property is forward secrecy. It limits the damage of a stolen certificate against a classical attacker.
+
+It does not limit a quantum attacker who recorded the handshake. The public points A and B are in the recording. Shor's algorithm, once it can run against that curve, recovers an integer and recomputes the shared point. The session key falls out of the recording. Ephemeral keys still matter. They are the defence against stolen certificates today. They are not a defence against a break of the agreement mathematics. [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption) is that distinction. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) is the recording.
+
+```mermaid
+flowchart LR
+    Alice["Alice<br/>secret a, sends aG"] --> Shared["Both compute<br/>a times b times G"]
+    Bob["Bob<br/>secret b, sends bG"] --> Shared
+    Shared --> Kdf["Key derivation"]
+    Kdf --> Aes["AES session key<br/>encrypts the bytes"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Alice,Bob actor
+    class Shared,Kdf process
+    class Aes runtime
+```
+
+<br/>
+
+:::tip[TAKEAWAY]
+**ECDHE agrees a fresh symmetric key without sending it.** Forward secrecy stops a stolen signing key from opening old sessions. It does not stop a later break of the curve.
+:::
+
+## ECDSA: digital signatures
+
+ECDSA proves that the holder of private key d approved a particular hash. The message can stay readable. The signature is a short pair of numbers, usually called r and s.
+
+The shape, without the full formula:
+
+1. Hash the message. The hash is the fingerprint from [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures). ECDSA signs the hash, not the raw file.
+2. Draw a one-time number k, the nonce.
+3. Compute the point k × G. The x-coordinate of that point, reduced into the right range, becomes r.
+4. Combine the hash, the private key d, k, and r to produce s.
+5. The signature is (r, s). A verifier uses the public point Q, the curve, and the same hash. The verifier does not learn d.
+
+Two operational facts sit on that shape.
+
+**The nonce is as secret as the private key.** Sign two different messages with the same d and the same k, and the private key falls out of the two signatures by ordinary arithmetic. Production signers do not trust a human, or a tired random generator, to pick k. They derive k from the private key and the message, or they use a hedged construction specified for the algorithm, so the same k is not reused. A hardware module that implements this correctly is the point of putting the signing key in an HSM.
+
+**Verification is public.** Anyone with Q and the curve can check the signature. Trust in the result is trust in how Q was bound to a name: a certificate, a pinned key in an app, or a key the bank installed on a device. A mathematically valid signature under the wrong name is a valid signature for an attacker.
+
+RSA signatures, covered in [RSA Explained](/insights/rsa-explained), are a different construction on a different lock. Replacing an ECDSA certificate with an RSA certificate swaps the mathematics and the key size. It does not remove the need for a signature, and it does not survive Shor's algorithm either. The post-quantum replacements for this job are ML-DSA and, where a hash-based signature is required, SLH-DSA. Those algorithms are [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms).
+
+:::tip[TAKEAWAY]
+**ECDSA signs a hash with a private integer and a one-time nonce.** Reusing the nonce reveals the private key. Checking the signature only tells you the public point. The certificate tells you whose point it is.
+:::
+
+## Banking examples: TLS, mobile apps, and API security
+
+Elliptic curves show up in three places a bank architect can point to.
+
+**TLS in front of internet banking and open banking.** A modern handshake uses ECDHE to agree the session key, then AES-GCM or ChaCha20-Poly1305 on the records. The server proves its name with a certificate. That certificate is often an ECDSA key on P-256, or still an RSA key at the certificate while the handshake agreement is a curve. Both patterns exist in the installed base. TLS 1.3 made ephemeral agreement the normal path and removed the older habit of encrypting a premaster secret under an RSA certificate. [Behind HTTPS](/insights/tls-pki-and-certificates) separates those two handshakes. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the one-call packet walk.
+
+**The mobile app.** The app trusts a certificate chain, and many apps also pin a key or a certificate so a rogue certificate authority is not enough. The pin is a statement about which public point, or which certificate, is allowed to speak for the bank. The session behind that pin is still ECDHE plus a symmetric cipher. Pinning the wrong object, or forgetting that a pin must rotate before the certificate expires, is an availability incident waiting on a calendar.
+
+**API security inside the bank and with partners.** Service-to-service calls use TLS, often with mutual authentication: the caller presents a certificate as well. ECDSA certificates are common because the keys and signatures are small enough for gateways that terminate a large number of connections. A signed request token, where the bank uses one, is again a hash signed by a private key. The gateway checks the signature with a published point. The payload, if it is encrypted at all beyond TLS, is under AES.
+
+None of these examples use the curve as the bulk cipher. If an architecture slide says "AES/ECC encryption" as one box, split the box. ECC agreed or signed. AES encrypted.
+
+:::tip[TAKEAWAY]
+**In the bank, curves agree session keys and sign certificates, apps, and API identities.** The customer data rides under AES after that.
+:::
+
+## How Shor's algorithm threatens ECC
+
+Shor's algorithm recovers a hidden period in a function built from public information. For RSA the public information is the modulus, and the hidden structure is the two primes. For a curve the public information is the point Q and the base point G, and the hidden structure is the integer d. The quantum step is aimed at that period. Ordinary arithmetic then turns a good measurement into d.
+
+Once d is known, every ECDH agreement that used that private key can be recomputed, and new ECDSA signatures can be forged. A recorded TLS handshake that used ECDHE contains the two public points. Recovering either ephemeral integer opens that session's AES key. The padding, the certificate, and the AES mode do not hide d.
+
+A larger curve raises the size of the quantum computer required. It does not change the shape of the attack. P-384 is a higher classical target than P-256. It is still a discrete logarithm, and Shor's algorithm still applies. There is no curve-size equivalent of "use AES-256 and the quadratic speedup stays out of reach." That equivalent exists for symmetric keys. It does not exist for this public-key problem.
+
+Today's laboratory machines are not a cryptographically relevant quantum computer. They do not run this attack against P-256. The algorithm has been public since the 1990s. The points a bank publishes now are a standing challenge for a later machine. The qubit, error-correction, and procedure account is [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption). This article stops at the consequence for the curve.
+
+:::tip[TAKEAWAY]
+**Shor's algorithm recovers the secret integer from the public point.** A bigger curve buys a larger machine, not a different outcome.
+:::
+
+## Why ECC is also vulnerable to quantum attacks
+
+ECC replaced RSA in a lot of new banking deployments because it is smaller and faster at the same classical security level. That replacement was about CPUs, handshakes, and certificate size. It was not a quantum migration. Both algorithms are hidden-period problems. Shor's algorithm is a hidden-period method.
+
+Treat the two families as different tools that share a fate:
+
+| | RSA | Elliptic curves |
+| --- | --- | --- |
+| Lock | Two secret primes inside a public product | A secret integer inside a public point |
+| Typical banking job | Signatures, certificates, legacy key transport | Session-key agreement, signatures, TLS and APIs |
+| Classical attack | Factoring | Elliptic-curve discrete logarithm |
+| Quantum attack | Shor | Shor |
+| What replaces the job | ML-DSA for signatures. ML-KEM where RSA still wraps a key | ML-KEM for agreement. ML-DSA for signatures |
+
+Keeping ECC and adding AES-256 is the right symmetric choice, and it leaves the handshake on the quantum clock. The migration is a second agreement, ML-KEM, beside the curve during the transition, then a signature algorithm that is not ECDSA. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) is how that change is sequenced so TLS and the certificate estate do not break in one weekend.
+
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) tell designers of equipment, applications, and libraries that will be used beyond 2030 to support ML-KEM-1024 and ML-DSA-87, alongside SHA-384, SHA-512, and AES-256, by 2030. The curve remains in service through the transition. It is not the end state for key establishment or for signatures.
+
+:::tip[TAKEAWAY]
+**ECC is vulnerable for the same quantum reason as RSA, on different mathematics.** Preferring curves over RSA improved classical performance. It did not retire the public-key problem.
+:::
+
+## Final takeaway
+
+Elliptic-curve cryptography publishes a point and keeps the integer that produced it. ECDHE turns two such points into a session key that AES then uses on the bytes. ECDSA turns the integer into a signature on a hash, and the nonce must be unique or the integer leaks. Banks meet this in TLS, in mobile pinning, and in API certificates. A classical attacker does not recover the integer at P-256 or X25519 sizes. Shor's algorithm is aimed at exactly that recovery. A larger curve is not the repair. ML-KEM is the repair for agreement. ML-DSA is the repair for the signature. AES-256 stays where it is, on the data.

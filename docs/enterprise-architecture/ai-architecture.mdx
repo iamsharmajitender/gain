@@ -1,0 +1,130 @@
+---
+title: AI and Emerging Technology Architecture
+sidebar_label: AI Architecture
+slug: /ai-architecture
+description: "Where models, retrieval, agents, and controls sit in the enterprise architecture, and which data and governance decisions have to come first."
+---
+
+# AI and Emerging Technology Architecture
+
+AI architecture places models, data, tools, and controls inside the enterprise so that a new capability uses systems of record instead of bypassing them. The technology will keep changing. The placement rules are the point of this page.
+
+## The domain
+
+### Purpose
+
+This page covers machine learning and generative AI as enterprise capabilities: the platform, the data they may use, the actions they may take, and the governance around both. It does not replace the domain pages. An AI feature that invents a second definition of customer has a [data architecture](/enterprise-architecture/data-architecture) problem. An agent that calls tools with no policy has a [governance](/enterprise-architecture/architecture-governance) problem.
+
+The operating model for governed AI on this site is [G.A.I.N](/frameworks). Use that, the blueprints, and the playbooks linked below for implementation. Use this page to decide where those patterns sit in the target architecture.
+## How to design it
+
+### Models and retrieval
+
+#### Machine learning foundations
+
+A traditional machine learning workload has data, features, training, a model, evaluation, and a serving path. Architecture names the system of record for the training data, the owner of the feature, the environment where training runs, and the application that is allowed to call the model. The model is not the system of record for the business entity.
+
+Serving sits on the [technology standards](/enterprise-architecture/technology-standards) and the security baseline. A data scientist's notebook is not a production path.
+
+#### Generative AI
+
+Generative systems produce text, code, or other content from a prompt and a model. The architecture adds: which model is approved, which data may enter the prompt, where the prompt and the output are logged, and what the output is allowed to trigger.
+
+Treat the model as an untrusted component that proposes. Systems of record and policy decide. That split is the centre of [G.A.I.N Governance](/frameworks/gain-governance) and the [runtime playbooks](/playbooks/governance/runtime).
+
+#### Retrieval-augmented generation
+
+Retrieval-augmented generation (RAG) answers from approved sources rather than from the model alone. The architecture decisions are the corpus, the owner of each source, the freshness, the access control at retrieval time, and the citation back to the source.
+
+Those decisions are data architecture plus application architecture. The implementation pattern is in [G.A.I.N RAG](/frameworks/gain-rag), the [RAG Blueprint](/blueprints/rag-blueprint), and the [RAG playbooks](/playbooks/rag). Do not build a private index of a restricted corpus without the data owner's approval and the same access rules as the source.
+
+#### Vector indexes and embedding models
+
+A vector index stores embeddings so retrieval can find nearby text or records. It is a derived store. The source of truth remains the system named in data architecture. Embeddings are a representation of content: classify them as you classify the content, and do not grant broader access to the index than to the source.
+
+The embedding model is a platform choice. Put it on the standards catalogue once more than one team needs it. Record the version, because a silent model change changes neighbours and therefore answers.
+
+### Agents and controls
+
+#### Agents and orchestration
+
+An agent takes a goal and uses tools in a loop. Architecture decides which tools exist, what each tool is allowed to change, how the loop is bounded, and where a person must confirm. Tool calls that create or update a business entity go through the same system of record and the same authorisation as a human user of that system.
+
+[G.A.I.N Agents](/frameworks/gain-agents), the [Agents Blueprint](/blueprints/agents-blueprint), and the [agent playbooks](/playbooks/agents) specify orchestration, manifests, and autonomy. An agent platform that is not in the target application architecture is a new application, and it needs an owner.
+
+#### Identity and tool access
+
+The agent, the tool, and the user are different identities. The tool executes with a credential that can be limited to the action and the user context, not with a shared administrative key. Privileged tools are separate from read-only tools. This is [Security Architecture](/enterprise-architecture/security-architecture) applied to a new caller.
+
+Log the user, the agent, the tool, and the decision. If you cannot reconstruct that chain, you cannot govern it.
+
+#### Privacy and model security
+
+Prompts, retrieved text, and outputs can contain restricted data. Define whether a provider may retain them, where inference runs, and how long you keep the trace. Secrets and credentials never go into a prompt or a tool description.
+
+Protect the model supply path: the artefact you deploy is the artefact you approved, from a source you trust. A downloaded weight file with no owner is an unapproved platform.
+
+Jurisdiction and sector rules decide what may be sent to an external model. This page does not invent that rule. The data owner and counsel do. Architecture records the decision and enforces the path that matches it.
+
+#### Governance, evaluation, and observability
+
+Before production, state the task, the harm if the output is wrong, the evaluation that would catch that harm, and the person who can stop the system. Evaluation design on this site starts at [G.A.I.N Evaluation](/frameworks/gain-evaluation) and the evaluation playbooks.
+
+Observability covers quality, cost, latency, and policy denials, not only infrastructure metrics. The platform standard is in [Technology Architecture](/enterprise-architecture/technology-architecture) and the [observability playbooks](/playbooks/observability). An AI system with no owner for a bad output is not in production. It is an experiment that has escaped.
+
+Human review belongs where the impact is material and the model is not reliable enough for the decision. Put the review in the process, with a queue and an owner, not as a sentence in the prompt.
+
+#### Auditability and operational controls
+
+| Control | Architecture requirement |
+| --- | --- |
+| Audit | A trace from user to prompt or tool call to outcome, retained for the purpose the data owner set |
+| Kill switch | A named role can disable the agent, the tool, or the model route without a code change |
+| Budget | A limit on spend and on loop steps, enforced outside the prompt |
+| Change | Model, prompt, tool manifest, and index versions are recorded and reversible |
+| Separation | The component that proposes cannot be the only component that commits a side effect |
+
+These controls are domain-neutral. They apply the governance red-flag lesson: if there is no record and no owner, the estate will drift.
+
+#### Reference shape
+
+A sufficient AI reference architecture shows:
+
+- Sources of truth and which corpora may be retrieved.
+- Approved models and embedding models.
+- The application boundary that owns the use case.
+- The policy point that allows or denies a tool call or a retrieval.
+- Identity for user, agent, and tool.
+- Logs, evaluation, and the kill switch.
+- What is forbidden: unapproved models, private copies of restricted data, shared administrative keys.
+
+Put that diagram in [Reference Architectures](/enterprise-architecture/reference-architectures) and specialise it per use case.
+## When it is failing
+
+### What fails the review
+
+AI projects fail the architecture review for ordinary reasons: no data owner, no source of truth, duplicate applications wrapped in a prompt, and no record of what the system is allowed to do. The data-domain impact "poor AI readiness" is this gap. Fix the red flags before you scale the model.
+
+Emerging technology other than AI (a new integration fabric, a new edge platform) follows the same path: a principle, a standard or an exception, a reference, and an owner. Do not create a shadow estate because the technology is new.
+## In the review
+
+### Checklist
+
+- Is the business capability named, and is there already a system for it?
+- Does every entity used for grounding or training have an owner and a definition?
+- Is the model on the standards list, including where inference runs?
+- Can a tool change a system of record only through the same authorisation as a user?
+- Who stops the system, and where is the trace?
+- What evaluation must pass before production, and who owns a wrong answer?
+- Is this an exception to a principle, and does it expire?
+
+### Artefacts
+
+- AI reference architecture.
+- An approved-model entry in the standards catalogue.
+- A use-case record: capability, data sources, tools, evaluation, owner, kill switch.
+- Decision records for external inference, retention, and any human-review point.
+
+### Related pages
+
+[Data Architecture](/enterprise-architecture/data-architecture) · [Security Architecture](/enterprise-architecture/security-architecture) · [G.A.I.N](/frameworks) · [Architecture Governance](/enterprise-architecture/architecture-governance)

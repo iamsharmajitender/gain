@@ -9,7 +9,6 @@ tags:
   - llm
   - rag
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-06
 ---
 
@@ -246,7 +245,7 @@ Learned absolute positions refuse the index. Provider APIs reject the request. T
 
 ### Reasoning traces spend the same window
 
-A reasoning model does not own a second tape. Intermediate "thinking" is generated tokens. They occupy the context window, run through the same decode loop, and are billed as output. A 4,700-token chain plus a 200-token answer has spent 4,900 tokens of Limit 2 and Limit 3 before the user reads a line. If you also stuffed a 60K RAG pack, the thinking is competing with the evidence. The family label did not add memory. (A companion decision guide on reasoning vs general vs coding models is coming soon.)
+A reasoning model does not own a second tape. Intermediate "thinking" is generated tokens. They occupy the context window, run through the same decode loop, and are billed as output. A 4,700-token chain plus a 200-token answer has spent 4,900 tokens of Limit 2 and Limit 3 before the user reads a line. If you also stuffed a 60K RAG pack, the thinking is competing with the evidence. The family label did not add memory. ([Reasoning vs General vs Coding Models](/insights/reasoning-vs-general-vs-coding-models) is that family split.)
 
 | What you observe | Which limit is talking | What to do |
 | --- | --- | --- |

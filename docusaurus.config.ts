@@ -217,6 +217,16 @@ const config: Config = {
     [
       '@docusaurus/plugin-content-docs',
       {
+        id: 'enterprise-architecture',
+        path: 'docs/enterprise-architecture',
+        routeBasePath: 'enterprise-architecture',
+        sidebarPath: './sidebarsEnterpriseArchitecture.ts',
+        rehypePlugins: [rehypeWrapTables],
+      },
+    ],
+    [
+      '@docusaurus/plugin-content-docs',
+      {
         id: 'architecture',
         path: 'docs/architecture',
         routeBasePath: 'architecture',
@@ -262,6 +272,7 @@ const config: Config = {
           'frameworks',
           'blueprints',
           'playbooks',
+          'enterprise-architecture',
           'architecture',
           ...(isDev ? ['intent'] : []),
         ],
@@ -313,6 +324,13 @@ const config: Config = {
         },
         {
           type: 'doc',
+          docId: 'overview',
+          docsPluginId: 'enterprise-architecture',
+          position: 'left',
+          label: 'Enterprise',
+        },
+        {
+          type: 'doc',
           docId: 'index',
           docsPluginId: 'architecture',
           position: 'left',
@@ -353,6 +371,7 @@ const config: Config = {
           items: [
             {label: 'Blueprints', to: '/blueprints'},
             {label: 'Playbooks', to: '/playbooks'},
+            {label: 'Enterprise', to: '/enterprise-architecture'},
             {label: 'Architecture', to: '/architecture'},
             {label: 'Insights', to: '/insights'},
           ],

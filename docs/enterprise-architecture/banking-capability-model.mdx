@@ -1,0 +1,274 @@
+---
+title: Banking Capability Model
+sidebar_label: Banking Capability Model
+slug: /banking-capability-model
+description: "Illustrative Level 1, Level 2, and Level 3 capabilities for a retail and commercial bank."
+---
+
+# Banking capability model
+
+Hypothetical. This is an illustrative capability model for a retail and commercial bank, written at the three levels in [Business Architecture](/enterprise-architecture/business-architecture). It is an example of grain. It is not an industry standard, a target architecture, or a list of systems.
+
+A maintained sector model can still be an input. [Industry Architecture](/enterprise-architecture/industry-architecture) says to adopt one only with an owner, and to record what you kept and what you changed. If this example is close enough to use, the capability owner adopts the names in the repository. Pasting the tables below into a funding pack does not do that.
+
+Build the model from outcomes and value streams. Org charts change. Capabilities change when the business model changes.
+
+Name each capability for what the bank manages. The name ends in Management: Customer Management, not "Customer", "the customer team", or "the CRM". The same rule applies at L2: Identity Management, not a KYC procedure and not an identity platform. L3 is the specific ability inside that management capability. It does not add another Management, or the levels collapse into one long list of labels.
+
+| Level | What this example shows | Open it when |
+| --- | --- | --- |
+| L1 | The abilities an executive team can discuss on one page | Strategy, funding, and the target architecture |
+| L2 | The groups inside an L1 that can carry a heatmap | Portfolio reviews and domain ownership |
+| L3 | The specific abilities a change actually touches | Solution architecture and process design for that change |
+
+Heatmaps sit at L2. One colour means one declared dimension. Drop to L3 only for the capabilities in scope. A model that starts at L3 becomes a process inventory and loses the investment conversation.
+
+Workforce, sourcing, and technology operations are real capabilities. Label them hygiene and keep them on the enterprise map. This example stops at the banking abilities [Industry Architecture](/enterprise-architecture/industry-architecture) is about, so a core replacement cannot hide inside an "IT" box.
+
+## Level 1
+
+Nine abilities. Each row that receives investment needs a named owner in the real model. The label separates growth and customer outcomes from hygiene. Hygiene stays funded because the bank has to remain safe, solvent, and able to explain itself. It is not scored as a growth bet.
+
+| L1 | What the bank is able to do | Label |
+| --- | --- | --- |
+| Customer Management | Know the person or organisation the bank serves, and keep that knowledge fit to use | Outcome |
+| Product Management | Define the products the bank offers, including price, eligibility, and how they perform | Outcome |
+| Distribution Management | Reach customers and complete sales and service through the channels the bank uses | Outcome |
+| Deposit Management | Open, hold, and service deposit accounts and the balances on them | Outcome |
+| Credit Management | Originate, decide, secure, and service money the bank lends | Outcome |
+| Payment Management | Initiate, clear, settle, and investigate movements of money, including cards | Outcome |
+| Treasury Management | Fund the balance sheet and manage liquidity and market exposure | Outcome |
+| Risk and Compliance Management | Set appetite, detect the obligations the bank has accepted, and keep the evidence | Hygiene |
+| Finance Management | Record the bank's position and produce the reports management and supervisors use | Hygiene |
+
+Nine rows still fit one executive conversation. If a tenth L1 appears, ask whether it is a product line, a channel, or a department. Those are not L1 capabilities.
+
+## Level 2
+
+L2 is the heatmap grain. Definitions are abilities a non-architect can recognise. They do not name a vendor, a channel, or a team.
+
+### Customer Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Party Management | Create and maintain the person or organisation, and the roles they hold with the bank |
+| Identity Management | Establish that the party is who they claim to be, and keep the evidence |
+| Consent Management | Record what the bank may do with the relationship, and for how long |
+| Relationship Management | Hold the ongoing relationship the customer recognises across products |
+
+### Product Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Product Definition Management | Describe the product, its features, and the terms under which it is offered |
+| Pricing Management | Set and apply price, rate, and fee rules for a product |
+| Eligibility Management | Decide which parties and which situations a product may be offered to |
+| Product Performance Management | Know how a product is used, performing, and costing to serve |
+
+### Distribution Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Offer Management | Put an eligible offer in front of a customer or intermediary |
+| Sales Management | Take a complete application or instruction to buy |
+| Service Management | Complete a service request the customer has made |
+| Intermediary Management | Appoint, monitor, and pay brokers and other intermediaries |
+
+Branch, broker, and digital are paths through these abilities. A separate L2 for each channel is how the same sale gets funded twice.
+
+### Deposit Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Account Opening Management | Open a deposit account for a known party and product |
+| Balance Management | Hold and explain the balance the customer and the ledger both rely on |
+| Interest and Fee Management | Apply the agreed rate and fees to a deposit account |
+| Account Servicing Management | Change instructions on an open account, such as limits, signatories, and statements |
+| Account Closure Management | Close the account and return or transfer the remaining balance |
+
+### Credit Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Mortgage Origination Management | Take a home-loan application through to an offer and to settlement |
+| Consumer Credit Origination Management | Take an unsecured or personal-credit application through to an offer |
+| Business Credit Origination Management | Take a business-lending application through to an offer |
+| Credit Decision Management | Assess serviceability and policy, and record a binding credit decision |
+| Collateral Management | Identify, value, perfect, and monitor security held against lending |
+| Loan Servicing Management | Maintain a loan after it is booked, including repayments, variations, and discharge |
+| Collections Management | Act when a loan is not performing, within the appetite the bank has set |
+
+Mortgage, consumer, and business origination are split here so a heatmap can show different investment. A bank that truly runs one origination ability across those products should keep one L2 and say so. Inventing the split without a difference in how the bank lends only creates three names for one ability.
+
+### Payment Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Payment Initiation Management | Accept a customer's instruction to move money |
+| Payment Execution Management | Validate, reserve, and carry out that instruction |
+| Clearing and Settlement Management | Exchange and settle with the schemes and counterparties the bank uses |
+| Beneficiary and Mandate Management | Hold the payees and authorities a payment is allowed to use |
+| Payment Investigation Management | Trace, recall, and repair a payment that did not complete as instructed |
+| Card Issuing Management | Issue and service cards that draw on a customer account or limit |
+| Card Acquiring Management | Accept card payments on behalf of a merchant the bank serves |
+
+### Treasury Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Liquidity Management | Know and meet the bank's cash needs across the day and the horizon |
+| Funding Management | Raise and repay the funding the balance sheet uses |
+| Asset and Liability Management | Match the interest and maturity profile of assets and liabilities |
+| Market Risk Management | Measure and stay inside the market exposure the bank has accepted |
+
+### Risk and Compliance Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Financial Crime Management | Detect and act on sanctions, fraud, and money-laundering risk the bank has accepted as in scope |
+| Credit Risk Management | Set credit appetite and watch the portfolio. The decision itself sits under Credit Decision Management |
+| Operational Risk Management | Identify and own operational failure on the services the bank runs |
+| Conduct Management | Watch whether customers are treated as the bank's own conduct standard requires |
+| Regulatory Obligation Management | Place each accepted obligation on a capability and a system of record |
+
+### Finance Management
+
+| L2 | What the bank is able to do |
+| --- | --- |
+| Ledger Management | Record the financial events of the bank once |
+| Financial Reporting Management | Produce management and statutory reports from that record |
+| Regulatory Reporting Management | Produce the supervisory reports the control owner has accepted |
+| Capital Management | Know capital and liquidity resources against the appetite that has been set |
+
+## Where Level 3 opens
+
+L3 is opened for a change, not drawn for the whole bank. The lists below are the drop-down for three situations a review actually sees: a home-loan origination change, the customer facts that change depends on, and a payment execution change. Every other L2 stays at L2 until a proposal touches it.
+
+The home-loan case is Mortgage Origination Management, the capability used in the [one-hour unconditional home loan](/enterprise-architecture/usecase/one-hour-unconditional-home-loan) use case. The value-stream steps in that use case are the process. The L3 rows here are the abilities that process uses.
+
+```mermaid
+flowchart TB
+  Credit["L1 Credit Management"]
+  MO["L2 Mortgage Origination Management"]
+  CD["L2 Credit Decision Management"]
+  CO["L2 Collateral Management"]
+  Rest["L2 Other credit abilities, left closed"]
+  Intake["L3 Application intake"]
+  File["L3 Credit file assembly"]
+  Offer["L3 Offer issuance"]
+  Settle["L3 Settlement"]
+
+  Credit --> MO
+  Credit --> CD
+  Credit --> CO
+  Credit --> Rest
+  MO --> Intake
+  MO --> File
+  MO --> Offer
+  MO --> Settle
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class Credit actor
+  class MO,CD,CO process
+  class Rest shared
+  class Intake,File,Offer,Settle action
+```
+
+<br/>
+
+### Mortgage Origination Management
+
+| L3 | What the bank is able to do |
+| --- | --- |
+| Application intake | Accept a complete home-loan application from any channel the bank uses |
+| Credit file assembly | Bring identity, income, and security facts into the file the decision will use |
+| Offer issuance | Issue, vary, and expire a home-loan offer against a recorded decision |
+| Settlement | Complete the loan and book it to the account of record |
+
+### Credit Decision Management
+
+| L3 | What the bank is able to do |
+| --- | --- |
+| Serviceability assessment | Test whether the applicant can meet the repayments under the bank's rules |
+| Policy assessment | Apply the credit policy that is in force, including the version used |
+| External credit reference | Use a bureau or equivalent reference the bank trusts |
+| Decision recording | Record one binding outcome, including unconditional where policy allows it |
+| Exception and override | Take a decision outside straight-through rules, with an owner and a reason |
+
+### Collateral Management
+
+| L3 | What the bank is able to do |
+| --- | --- |
+| Security identification | Know the asset offered as security and who has an interest in it |
+| Valuation | Obtain and accept a value from the source the bank trusts |
+| Security perfection | Register or otherwise perfect the bank's interest |
+| Collateral monitoring | Watch value and insurance for as long as the loan depends on the security |
+
+### Identity Management
+
+Opened because Mortgage Origination Management uses it. The ability stays under Customer Management, so lending does not build a second one.
+
+| L3 | What the bank is able to do |
+| --- | --- |
+| Identity evidence capture | Take the evidence the bank's standard requires |
+| Identity matching | Match that evidence to the party record |
+| Screening | Check the party against the lists Financial Crime Management owns |
+| Identity evidence retention | Keep the evidence for the retention the owner has set |
+
+### Payment Execution Management
+
+Included so Level 3 is visible outside lending. Open this only when a payments change is in scope.
+
+| L3 | What the bank is able to do |
+| --- | --- |
+| Instruction validation | Check that the instruction is complete, authorised, and within mandate |
+| Funds control | Reserve or post the funds the instruction needs |
+| Scheme routing | Send the instruction to the scheme or correspondent the product uses |
+| Payment reconciliation | Match the outcome back to the instruction and the ledger |
+
+## Heatmap at Level 2
+
+A heatmap is the L2 map plus one declared dimension. This one is hypothetical. The dimension is customer impact if the ability is slow or wrong. It is not a maturity score. The maturity words used in reviews on this site are for the architecture practice, and they are defined on [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment). Do not reuse them as a grade for lending.
+
+**Credit Management at L2, coloured by customer impact if the ability fails**
+
+| L2 | Customer impact |
+| --- | --- |
+| Mortgage Origination Management | High |
+| Consumer Credit Origination Management | High |
+| Business Credit Origination Management | High |
+| Credit Decision Management | High |
+| Collateral Management | High |
+| Loan Servicing Management | Medium |
+| Collections Management | Medium |
+
+A funding review then uses a second page, not a second colour on this one: which of these L2s the strategy names, and which ones the money actually reaches. For a one-hour home loan, strategy names Mortgage Origination Management, Credit Decision Management, and Collateral Management, plus Identity Management under Customer Management. A broker portal and a new app that never name those L2s are not yet aligned to the outcome.
+
+## How to read a name
+
+| If the draft says | The capability name to look up |
+| --- | --- |
+| Customer, Credit, or Payments | Customer Management, Credit Management, or Payment Management |
+| Retail bank, broker desk, or digital team | The L2 that team performs. The team is the operating model, drawn separately |
+| Mobile app, branch, or broker channel | Distribution Management, then the same origination or servicing L2 the other channels use |
+| Core banking platform or loan origination system | The L2s that system implements. A second platform shows up as a second implementation of the same L2 |
+| Home-loan product | Product Definition Management for the product, and Mortgage Origination Management for the ability to lend it |
+| "Approved" in a journey | Credit Decision Management, and one definition of the decision state |
+
+## In the review
+
+- Does every L1 and L2 name say what is managed, and end in Management?
+- Can this proposal name an L1 and an L2, with an owner for the L2 it funds?
+- Is the L1 set still small enough for the executive conversation, with hygiene labelled?
+- Are channels, teams, and systems absent from the capability names?
+- Is there a heatmap at L2 with one dimension written on the page?
+- Has L3 been opened only for the abilities this change uses?
+- Would a second team recognise the names without a translator?
+
+### Related pages
+
+[Business Architecture](/enterprise-architecture/business-architecture) · [Industry Architecture](/enterprise-architecture/industry-architecture) · [One-hour unconditional home loan](/enterprise-architecture/usecase/one-hour-unconditional-home-loan)

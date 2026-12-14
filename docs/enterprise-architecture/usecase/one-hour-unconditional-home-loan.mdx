@@ -1,0 +1,270 @@
+---
+title: One-Hour Unconditional Home Loan
+sidebar_label: One-Hour Home Loan
+slug: /usecase/one-hour-unconditional-home-loan
+description: "How a request to expedite home-loan approval is played through the five architecture domains, and where funding and technology are decided."
+---
+
+# One-hour unconditional home loan
+
+Hypothetical. A bank is asked to expedite home-loan approval. The offer the business wants to make is a binding approval within one hour for an eligible, complete application.
+
+Enterprise architecture plays that request in five stages, one for each architecture domain. The product name stays a label on the outcome. The work of the practice is to name the capability, the information, the system, the platform, and the decision record, and to show the funding forum and the delivery team which choices those names allow.
+
+EA helps at two decision points. The funding forum can see the outcome it is buying, the capability it sits on, and the gaps that remain visible if they are left unfunded. The technology choice is constrained by standards, by the measured hour, and by a review that can accept the design or send it back. Architecture proposes the sequence and the constraints. The funding forum funds. The architecture review board accepts the design or records a time-boxed exception.
+
+```mermaid
+flowchart TB
+  B["Stage 1 Business"]
+  D["Stage 2 Data"]
+  A["Stage 3 Application"]
+  T["Stage 4 Technology"]
+  G["Stage 5 Governance"]
+  F["Funding forum"]
+  Tech["Technology choice"]
+
+  B --> D --> A --> T --> G
+  B --> F
+  F --> G
+  T --> Tech
+  Tech --> G
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+  classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+  class B actor
+  class D,A,T process
+  class G gate
+  class F shared
+  class Tech action
+```
+
+<br/>
+
+The [lifecycle](/enterprise-architecture/ea-fundamentals) still runs in its own order. The five stages are how each domain answers inside that run.
+
+| Lifecycle move | What this use case must leave behind |
+| --- | --- |
+| Understand strategy | A binding home-loan decision within one hour, for a named eligible segment. Applications outside that segment stay on the assessed path. |
+| Assess current state | Today's cycle time, the owners, the systems, and the places where "approved" already means more than one thing. |
+| Define target | The same origination capability, with trusted facts available at decision time and one definition of unconditional. |
+| Develop roadmap | Transition states the business can run. The new path writes to the source of truth, and the assessed path remains. |
+| Govern implementation | A conceptual review before funding is locked, a solution review before build, and a decision record. |
+| Measure and improve | Whether the hour moved for the segment, and whether the evidence of the decision still holds. |
+
+## The request
+
+| Term | In this use case |
+| --- | --- |
+| Strategy outcome | Shorten the path from a complete application to a binding home-loan decision, for an eligible segment. |
+| Capability | Mortgage origination, owned by Lending. The business model has not added a new ability, so the capability map does not gain a new box. |
+| Value stream | Originate a home loan. The trigger is a complete application. The outcome the customer recognises is an unconditional approval they can rely on. |
+| Process | How the value-stream stages are performed. This is the part that changes. |
+| Measure | Cycle time to the unconditional decision, straight-through rate, and failure demand (applications sent back for a fact the bank already trusts). |
+| Owner | Lending owns the origination outcome. A named person owns the process that issues the binding decision. |
+
+The one hour is a measure on the value stream and a performance requirement. Unconditional is a decision state: the bank is committed. A channel status that credit does not recognise is not that state.
+
+Strategy-to-capability trace, which is the object a funding review should be able to open:
+
+| Strategy outcome | Capabilities | Value stream | Funded this cycle? |
+| --- | --- | --- | --- |
+| Binding home-loan approval within one hour for the eligible segment | Mortgage origination, identity verification, credit decisioning, collateral valuation, party (customer) | Originate a home loan | Yes, this segment only |
+
+Decision evidence, retention, and the assessed path for everyone outside the segment are hygiene. Label them as hygiene so they are not scored as the growth bet and are not left unfunded by accident. [Business Architecture](/enterprise-architecture/business-architecture) is where that trace is specified.
+
+## Stage 1: Business architecture
+
+This stage names the work. It decides which capability and which value stream produce the outcome, who is accountable, and what a funding request must cite. It does not choose the platform.
+
+The value stream is the path a customer can recognise:
+
+| Step | What happens | Capability used |
+| --- | --- | --- |
+| 1 | Capture a complete application | Mortgage origination |
+| 2 | Verify identity | Identity verification |
+| 3 | Confirm income and serviceability | Credit decisioning |
+| 4 | Value the security | Collateral valuation |
+| 5 | Assess the application against credit policy | Credit decisioning |
+| 6 | Issue the unconditional approval, or route to the assessed path | Mortgage origination |
+
+Map the handoffs and a measure on each step. The slow step is usually a wait for a fact, which is why a faster screen on the last step does not move the hour.
+
+A heatmap of these L2 capabilities, coloured by one declared dimension such as maturity or customer impact, shows which step this cycle is actually funding. Two channels that fund the same step are the same investment twice. Digital and broker origination that never name mortgage origination are the siloed-investment flag. The corrective set is one value stream, one capability owner, and a named process owner for the binding decision.
+
+Principles that change the design at this stage:
+
+| Principle | What it requires here |
+| --- | --- |
+| Business alignment | The proposal names mortgage origination and the strategy outcome above. |
+| Business ownership | Lending owns the outcome. The binding decision has a named process owner. |
+| Customer first | The applicant is not asked again for a fact the bank already trusts. |
+| Process standardisation | Branch, broker, and digital are paths through one origination process. |
+| Reuse before build | Identity and credit decisioning are reused. A second verification capability has to show why the shared one is insufficient. |
+
+## Stage 2: Data architecture
+
+This stage decides which information the binding decision is allowed to trust, who owns the definition, and where the evidence of the decision lives. [Data Architecture](/enterprise-architecture/data-architecture) separates the owner, the steward, and the custodian. Combining them into "the data team" leaves the definition unowned.
+
+| Data domain | What must be true before the hour can be offered |
+| --- | --- |
+| Party | One source of truth may create or update the customer. The application does not open a private customer record. |
+| Product | The home-loan product the decision refers to is the product definition the bank already uses. |
+| Collateral | The security value used in the decision comes from the owned valuation source. |
+| Credit decision | Unconditional means one thing in the channel, in credit, and in the record the customer is given. One system is allowed to create that decision. |
+
+The evidence of the decision is part of the design: inputs, policy version, bureau result, valuation, and who or what issued the outcome. [Industry Architecture](/enterprise-architecture/industry-architecture) asks for that evidence to sit with a control objective, a system of record, a data owner, and a retention intent. Architecture places the evidence. The control owner keeps the obligation.
+
+If a model scores the application, the features inherit the classification of the source data. A copy in a feature store is still the same data.
+
+This stage changes the funding ask. Money spent on a faster status field, while income, identity, and valuation are still re-keyed, does not buy the hour. The funded slice that unblocks the decision is the one that makes those facts available from their sources of truth at decision time.
+
+## Stage 3: Application architecture
+
+This stage decides which system performs mortgage origination, and how other systems may use it. [Application Architecture](/enterprise-architecture/application-architecture) starts from the capability and the data domains, then attaches systems.
+
+The portfolio question is which application already implements mortgage origination. The rationalisation choice is invest, tolerate, migrate, or eliminate, recorded with a date and an owner. The one-hour experience calls that system. A second loan-origination platform is a portfolio decision, and it has to earn the record. It is not the default reading of a business request for speed.
+
+Integration follows the need. The caller needs the decision in the response, so the decision is an API with an owner, a version, and idempotent submit. A retry must not create a second application or a second approval. An event is published after the decision exists, for booking, broker notification, and fulfilment. [Integration Architecture](/enterprise-architecture/integration-architecture) keeps that split: an event is for a fact that has already happened. A new integration style would be an architecture decision. A new consumer of an approved API is a design that follows the standard.
+
+Lifecycle language for the change: the straight-through path moves through plan and build. Manual steps that only the eligible segment no longer needs move to contain, then retire, on a date. The assessed path stays in run for every other application.
+
+## Stage 4: Technology architecture
+
+This stage decides the platforms the path runs on, how the hour is measured, and how the service fails. [Technology Architecture](/enterprise-architecture/technology-architecture) implements targets that [Non-Functional Requirements](/enterprise-architecture/non-functional-requirements) have already made measurable. A vendor preference without those targets is not yet a technology decision.
+
+Write the hour from the caller's side:
+
+> For an eligible, complete application, the unconditional decision is returned within 60 minutes at the agreed percentile, during published service hours.
+
+A component benchmark does not meet that sentence. The capability owner accepts the cost of meeting it: capacity for the valuation and bureau calls inside the window, an approved landing zone from the [technology standards](/enterprise-architecture/technology-standards) catalogue, and a baseline on every environment that can touch production data.
+
+Name origination as a business service with an impact tolerance the owner accepts: how long the bank can be unable to issue this decision before customers and brokers are harmed. Bureau, valuation, and identity providers sit on that path. Each is recorded with the service they support, the data they hold, the exit, and the relationship owner. A timeout takes the designed fallback, which is the assessed path. The fallback is specified with the happy path.
+
+Resilience is tested against that service and dated. A recovery test of a non-critical site does not answer the hour.
+
+## Stage 5: Governance
+
+This stage decides whether the target still holds once funding and build start. The change commits the bank and crosses credit, data, and channels, so it is a board review. [Architecture Governance](/enterprise-architecture/architecture-governance) uses the lightest review that still protects the target.
+
+| Review | Question in this use case | When |
+| --- | --- | --- |
+| Conceptual | Does this stay inside mortgage origination, and which data domains change? | Before funding is locked |
+| Solution | Does the design follow the principles, the standards, and the reference architecture? | Before build commitment |
+| Detailed | Do the interfaces, the vendor timeout, and operability match the solution decision? | Before production |
+
+The solution review should be able to point at a decision record. Material decisions for this use case:
+
+- Straight-through applies only to the eligible segment. Every other result uses the assessed path.
+- The existing origination system remains the system that creates the decision, unless an accepted rationalisation record says otherwise.
+- The decision is an API. The outcome is an event.
+- A vendor timeout routes to the assessed path and does not issue an approval.
+
+A legacy feed that is outside the standard, such as a valuation file the target says should be an owned interface, is an exception: owner, reason, scope, compensating control, and an expiry date. Renewing it without a remediation date makes it the design. The field lists for the review submission, the decision record, and the exception are on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+## Current state, target, and the roadmap
+
+Describe both states in the same language so the gap is an obstacle the roadmap can sequence. [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps) asks for that. "Buy a decision engine" is already a solution, and it may be the wrong one.
+
+| View | Current state | Target state |
+| --- | --- | --- |
+| Business | The stream already runs, over days. Handoffs have systems and no single process owner for the binding outcome. | The same stream. Eligible applications reach one binding decision inside the hour. Lending still owns the outcome. |
+| Data | Channel, credit, and the customer letter can each mean something different by "approved". Facts are re-keyed. | One definition of unconditional. Identity, income, and valuation are trusted facts at decision time. The decision has one source of truth and retained evidence. |
+| Application | Several systems touch the application. Private links carry facts into core and risk. | One origination system creates the decision. Channels call it. Downstream consumers take an event. |
+| Technology | The clock is not measured from the customer. Vendor failure is an incident, handled locally. | The 60-minute requirement is measured from the caller. Vendor failure takes the assessed path. The service has an impact tolerance and a dated test. |
+| Governance | The project name is treated as the target. | Reviews, a decision record, and exceptions with expiry dates. |
+
+Gaps worth a near-term roadmap:
+
+- There is no single definition of unconditional approval.
+- Income, identity, and security value are not available as trusted facts when the decision is made.
+- A fast channel can become a second origination system.
+- Speed can skip the evidence a binding credit decision has to keep.
+- New consumers can add private links to the bureau, the valuer, and the core.
+
+Transition states, each one operable:
+
+| State | What becomes true | What is still tolerated |
+| --- | --- | --- |
+| 1. Definition and baseline | Unconditional means one thing. Eligibility is explicit. Today's cycle time is measured. | The current assessed path handles every application. |
+| 2. Trusted facts | Identity, income, and valuation are read from their sources of truth before anyone promises the hour. | A person still issues the decision. |
+| 3. Straight-through for the segment | The hour holds from the caller's side. Out-of-policy and timed-out cases use the assessed path. Evidence is retained. | The assessed path remains the path for every other application. |
+| 4. Retire duplicate steps | Manual steps that only the eligible segment no longer needs are removed on a date. | No parallel book. The new channel does not keep a second copy of the customer or the decision. |
+
+Sequence by dependency. Establish the source of truth before the new channel writes. Move consumers before retiring a step they still use. Leave the assessed path in place.
+
+## How funding is decided
+
+Architecture does not hold the budget. It changes what the funding forum is able to approve.
+
+| What the forum is deciding | What EA puts in front of it |
+| --- | --- |
+| The outcome | Binding approval within one hour for a named segment, with the assessed path kept for everyone else. |
+| The object being bought | Mortgage origination on the value stream "originate a home loan", not a project title. |
+| The owner | Lending for the capability. A named process owner for the binding decision. |
+| Growth and hygiene | The hour is the growth outcome. Decision evidence, retention, and the assessed path are labelled hygiene. |
+| The first slice | The earliest transition state the business can run. Definition and trusted facts come before straight-through. |
+| The remainder | Gaps that are not funded stay on the roadmap as unfunded, so they remain visible. |
+
+The rules that make this repeatable:
+
+- New funding names the capability and the value stream. A strategy row with no capability is a slogan. A capability with funding and no strategy row is challenged, unless it is labelled hygiene.
+- The conceptual review happens before funding is locked. That is the moment a second origination system can still be refused.
+- Architecture proposes the sequence, with a cost range and a benefit stated as an outcome. The funding forum decides.
+- The capability owner accepts the cost of the hour with the non-functional requirement. The hour is purchased with vendor calls inside the window, an approved platform, and a fallback. Those costs are part of the proposal.
+
+## How technology is decided
+
+Technology is decided from the target and the standards, then accepted or refused in the solution review. The pattern is the same one [Architecture Principles](/enterprise-architecture/architecture-principles) uses for a digital mortgage application: each material choice cites a principle.
+
+| Principle | Decision in this use case |
+| --- | --- |
+| Business alignment | The design serves mortgage origination and the one-hour outcome. |
+| Reuse before build | Identity, customer data, and the existing origination system are reused unless a rationalisation record says replace. |
+| API-first | The decision is a governed API. The outcome is an event. |
+| Data ownership | Party, collateral, and the credit decision come from their authoritative sources. |
+| Security by design | The commitment is authenticated, authorised, and protected in transit and at rest. |
+| Cloud first | The workload lands on an approved landing zone where the standard allows it. |
+| Resilience by design | The service has an impact tolerance, and vendor failure routes to the assessed path. |
+| Decisions must be documented | An ADR records the segment, the system, the integration style, and the timeout behaviour. |
+
+Decision rights:
+
+| Choice | Who proposes | Who accepts |
+| --- | --- | --- |
+| Which system creates the decision | Application architecture, from the portfolio | Solution review, after the rationalisation record |
+| Which platform, baseline, and landing zone | Technology architecture, from the standards catalogue | Solution review. A standard exception goes to the board with an expiry |
+| Which integration style | Integration architecture. The decision is an API because the caller needs an answer | Solution review. A new style is an architecture decision in its own right |
+| The 60-minute target and the impact tolerance | The capability owner, written as requirements | The owner accepts the cost. Detailed review checks that the failure modes match |
+| A feed that misses the standard | Delivery, raised before it is built | The board, as an exception with an owner and an expiry |
+
+A product demonstration does not settle these rows. The review can accept the design when the rows are filled, and it can send the design back when the hour, the source of truth, or the fallback is still a slide.
+
+## What is measured
+
+The outcome test belongs to the capability owner. A go-live date does not answer it.
+
+- Cycle time to unconditional decision for the eligible segment, from the caller's side.
+- Straight-through rate, and the share that used the assessed path on purpose.
+- Failure demand: applications returned for a fact the bank already held.
+- Evidence of the decision still recoverable, under the control objective the owner holds.
+- Exceptions closed or still inside their expiry. A second system of record for the decision counts as drift.
+
+These are the flags this request tends to raise, and the stage that catches each one.
+
+| Domain | What you would notice | Stage that deals with it |
+| --- | --- | --- |
+| Business | A fast path is funded beside the existing origination stream | Stage 1. One value stream, one owner, funding that names the capability |
+| Data | "Approved" means something different in the channel, in credit, and in the letter | Stage 2. One definition, one source of truth, retained evidence |
+| Application | A new origination application, with private links to bureau and core | Stage 3. Portfolio decision, API for the decision, event after it |
+| Technology | The hour depends on one vendor and has no tested fallback | Stage 4. Impact tolerance, dated test, fallback to the assessed path |
+| Governance | The project name is the target, or a control is skipped until a later phase | Stage 5. Reviews, a decision record, an exception with an expiry |
+
+### Related pages
+
+[Business Architecture](/enterprise-architecture/business-architecture) · [Data Architecture](/enterprise-architecture/data-architecture) · [Application Architecture](/enterprise-architecture/application-architecture) · [Technology Architecture](/enterprise-architecture/technology-architecture) · [Architecture Governance](/enterprise-architecture/architecture-governance)
+
+Practices used here: [Architecture Principles](/enterprise-architecture/architecture-principles) · [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps) · [Non-Functional Requirements](/enterprise-architecture/non-functional-requirements) · [Integration Architecture](/enterprise-architecture/integration-architecture) · [Industry Architecture](/enterprise-architecture/industry-architecture) · [Banking capability model](/enterprise-architecture/banking-capability-model)

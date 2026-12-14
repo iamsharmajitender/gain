@@ -1,0 +1,232 @@
+---
+title: Data Architecture
+sidebar_label: Data Architecture
+slug: /data-architecture
+description: "How enterprise data is owned, modelled, integrated, and trusted, including the red flags that produce conflicting reports and weak AI readiness."
+---
+
+# Data Architecture
+
+Data Architecture defines how enterprise data is structured, owned, integrated, governed, stored, secured, and consumed. It is the difference between a report the business trusts and a model trained on three definitions of "customer".
+
+## The domain
+
+### Purpose
+
+This domain covers conceptual, logical, and physical structure; ownership and stewardship; master data; integration; platforms; metadata; quality; security; and the data path into analytics and AI.
+
+It does not choose the business capability. [Business Architecture](/enterprise-architecture/business-architecture) does that. It does not choose every application feature. It does say which system is allowed to create a customer, which definition is official, and which pipeline is allowed to move that data.
+
+### Why it matters
+
+Decisions, regulatory reports, and models all assume that a term means one thing and comes from a known source. When that assumption is false, teams reconcile spreadsheets and AI features amplify the conflict.
+
+**Business impact of the red flags below:** conflicting reports and poor AI readiness.
+
+Poor AI readiness here is concrete. Retrieval, features, and prompts cannot be governed if the source of truth, the owner, and the definition are unsettled. The deeper operating patterns for retrieval and agents live in [G.A.I.N RAG](/frameworks/gain-rag), the [RAG Blueprint](/blueprints/rag-blueprint), and the [RAG playbooks](/playbooks/rag). This page stays on the enterprise data decisions those patterns depend on.
+
+### Terms
+
+| Term | Meaning |
+| --- | --- |
+| Source of truth | The system allowed to create or change a business entity |
+| Golden record | The mastered representation of an entity after matching and survivorship rules |
+| Data owner | The business role accountable for definition, quality, and access policy |
+| Steward | The person who operates the definitions, quality rules, and issue process |
+| Custodian | The technology role that stores and protects the data |
+| Data domain | A coherent set of entities such as customer, product, account, or transaction |
+| Metadata | Data about data: definitions, owners, lineage, classification, and quality |
+
+Owner, steward, and custodian are three roles. Combining them into "the data team" is how the second red flag appears.
+
+## How to design it
+
+### Models and domains
+
+#### Conceptual, logical, and physical models
+
+| Model | Audience | Contains |
+| --- | --- | --- |
+| Conceptual | Business and architects | Entities, relationships, and definitions, with no system names |
+| Logical | Architects and designers | Attributes, keys, and rules, still independent of a product |
+| Physical | Engineers | Tables, files, topics, or indexes in a specific platform |
+
+Start conceptual for any cross-team entity. A physical model of today's warehouse is not a conceptual model. Keep the conceptual model in the architecture repository so a new platform does not invent a fourth definition of customer.
+
+#### Data domains
+
+Group entities into domains so ownership is assignable. A typical commercial enterprise includes customer, product, account, and transaction. Those four are examples, not a mandatory list. A hospital, an airline, or a regulator will name different domains. The rule is the same: every domain that feeds a report, a decision, or a model has an owner and a definition.
+
+Publish the domain map. Systems and pipelines hang off the domains. They do not replace the map.
+
+### Ownership and master data
+
+#### Owners, stewards, and custodians
+
+| Role | Decides | Does not decide |
+| --- | --- | --- |
+| Data owner | Definition, who may use the data, acceptable quality, retention intent | Table layout and cluster size |
+| Steward | Glossary entries, quality rules, issue triage | Business policy that the owner has not set |
+| Custodian | Storage, protection, backup, platform operability | What the field means |
+
+Write the owner into a matrix: domain, owner, steward, custodian, system of record. A blank owner cell is the red flag, even when a platform team is busy.
+
+#### Master data and golden records
+
+Master data management (MDM) is how the enterprise creates one trusted representation of a shared entity. It includes matching, survivorship, identifiers, and the distribution of the golden record to consumers.
+
+MDM is a corrective action when multiple systems create the same entity and reports disagree. It is not a single product purchase. Decide:
+
+- Which system is the source of truth for create and update.
+- Which attributes are mastered, and which stay local.
+- How duplicates are matched, and who resolves a false match.
+- How downstream systems receive the identifier.
+
+A golden record that nobody is required to use is a new source, not a solution.
+
+### Flow and platforms
+
+#### Integration
+
+Integration moves or exposes data between systems. Choose the style from the need, and record it.
+
+| Style | Typical use |
+| --- | --- |
+| Batch | Periodic reconciliation and warehouse loads where today's minute is enough |
+| ETL | Extract, transform, then load, when the transformation is owned by the integration |
+| ELT | Load raw, transform in the platform, when the platform is the place of truth for analytics |
+| CDC | Change data capture, when consumers need a reliable stream of committed changes |
+| Streaming | Continuous events for operational decisions and near-real-time views |
+| API | A request for the current record, when the source of truth should answer directly |
+
+Point-to-point extracts that bypass the source of truth recreate the first red flag. Integration patterns that cross applications are specified in [Integration Architecture](/enterprise-architecture/integration-architecture).
+
+#### Platforms
+
+Warehouses, lakes, and lakehouses are platform choices for analytics. They are not sources of truth for operational entities unless you explicitly make them so, which is rare and dangerous.
+
+| Platform | Strength | Watch |
+| --- | --- | --- |
+| Warehouse | Modelled, governed analytical tables | Slow to include a new source if modelling is bypassed |
+| Lake | Low-cost retention of raw and semi-structured data | Becomes a swamp without ownership and a glossary |
+| Lakehouse | Warehouse-style management on lake storage | Still needs owners, definitions, and quality rules |
+
+A vendor overview of the lakehouse idea is published by [Databricks](https://www.databricks.com/glossary/data-lakehouse). Treat it as a vendor explanation, not as a standard.
+
+### Meaning and quality
+
+#### Glossary and catalogue
+
+A business glossary holds the definition, the owner, and the allowed values. A catalogue holds the technical assets, the classification, and the link back to the glossary term. Lineage connects them to pipelines and reports.
+
+The catalogue is a corrective action for inconsistent definitions. A catalogue without an owner on each term is a search index of the confusion.
+
+#### Lineage
+
+Lineage shows where a field came from, which transforms touched it, and which reports or models consume it. Capture it for regulatory reports, financial figures, and any dataset used to train or ground a model.
+
+You do not need lineage for every column on day one. You need it for the columns someone will defend in an audit or a customer conversation. Name those columns in the quality framework.
+
+#### Quality
+
+Use a small set of dimensions and attach a rule, a threshold, and an owner to each critical element.
+
+| Dimension | Question |
+| --- | --- |
+| Accuracy | Does the value match the real-world entity? |
+| Completeness | Are required fields present? |
+| Consistency | Does the same concept match across systems? |
+| Timeliness | Is the value fresh enough for the decision? |
+| Uniqueness | Is the entity represented once? |
+| Validity | Does the value sit in the allowed set? |
+
+Quality rules are a corrective action next to the catalogue. A rule with no owner and no consumer is a dashboard.
+
+### Protection and AI
+
+#### Security, privacy, and retention
+
+Classify data (for example public, internal, confidential, restricted) and bind access, encryption, and retention to the class. The classification is a data-domain decision. The control implementation is shared with [Security Architecture](/enterprise-architecture/security-architecture).
+
+Retention is a business and regulatory intent owned by the data owner, implemented by the custodian. Do not leave retention as a storage default.
+
+Privacy and sector rules change by jurisdiction. This page does not state a compliance obligation. Name the class, the purpose, and the owner, then confirm the current legal requirement with the right counsel.
+
+#### Analytics and AI
+
+Analytics and AI consume data. They do not repair missing ownership. Before a model or a retrieval index is approved, the dataset should have:
+
+- A source of truth and a definition for each business entity it uses.
+- An owner and a quality threshold.
+- Lineage from source to feature, table, or index.
+- A classification and an access path that matches the classification.
+- A decision on whether the analytical copy is allowed to diverge, and for how long.
+
+Trusted datasets, feature stores, and vector indexes are engineering patterns on top of those decisions. Build them after the owner and the definition exist. Grounding and retrieval design continue in [G.A.I.N RAG](/frameworks/gain-rag).
+
+### Principles
+
+These rows are illustrative for a large enterprise, and for a bank in particular. They are not a mandated catalogue. The record format and the approval path are on [Architecture Principles](/enterprise-architecture/architecture-principles).
+
+| Principle | Statement | Example |
+| --- | --- | --- |
+| Data is an enterprise asset | Data must be managed as a valuable organisational asset. | Customer data has defined ownership and governance. |
+| Single source of truth | Critical business data should have an authoritative source. | Customer master data is managed centrally rather than independently by every application. |
+| Data ownership | Every critical data domain must have an accountable owner. | Customer, account, and transaction data have designated owners. |
+| Data quality by design | Data quality must be built into systems and processes. | Validate customer details when information is captured. |
+| Data security and privacy | Data must be protected according to its classification and sensitivity. | Encrypt sensitive customer information and restrict access based on roles. |
+
+## When it is failing
+
+### Red flags and business impact
+
+| Red flag | What you see in a review |
+| --- | --- |
+| Multiple sources of truth | Two systems create the same entity, and reports are reconciled by hand |
+| No data owner | A platform team is asked to "just fix the data" and nobody can approve a definition |
+| Inconsistent definitions | Customer, revenue, or risk means different things in adjacent dashboards |
+
+**Business impact:** conflicting reports and poor AI readiness.
+
+### Corrective actions
+
+| Action | What "done" looks like |
+| --- | --- |
+| Master data management | A named source of truth, survivorship rules, and consumers that use the golden identifier |
+| Data catalogue | Glossary terms linked to assets, each with an owner |
+| Quality rules | Thresholds on the critical elements, with an owner and a visible breach |
+
+### Example
+
+Hypothetical. A retailer reports "active customer" from the commerce platform, the loyalty system, and the finance warehouse. The three numbers diverge every month. A chatbot project proposes to embed all three extracts. The architecture review stops the index until customer has an owner, one definition of active, a mastered identifier, and a quality rule on the feed. The catalogue entry is the object the review checks, not a slide.
+
+## In the review
+
+### Checklist
+
+- Is there one source of truth for each entity this initiative creates or changes?
+- Is the data owner named, distinct from the custodian?
+- Do consuming reports and models use the glossary definition?
+- Are quality rules in place for the fields a decision or a model depends on?
+- Is lineage captured for regulatory figures and model inputs?
+- Is classification set, and does access match it?
+- If the work feeds AI, is the dataset allowed to ground or train, and who approved that?
+
+### Artefacts
+
+- Enterprise data domain map.
+- Conceptual and logical data models for in-scope domains.
+- Data ownership matrix.
+- Data lineage diagram for critical elements.
+- Data quality framework.
+- Master data management architecture.
+
+### Further reading
+
+- [DAMA](https://www.dama.org/) and the DAMA-DMBOK body of knowledge for data management and governance.
+- [ArchiMate](https://www.opengroup.org/archimate) for modelling data objects alongside business and application layers.
+- [Databricks lakehouse glossary](https://www.databricks.com/glossary/data-lakehouse) as a vendor explanation of one platform pattern.
+
+### Related pages
+
+Previous: [Business Architecture](/enterprise-architecture/business-architecture). Next: [Application Architecture](/enterprise-architecture/application-architecture).

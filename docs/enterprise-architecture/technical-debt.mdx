@@ -1,0 +1,113 @@
+---
+title: Technical Debt Management
+sidebar_label: Technical Debt
+slug: /technical-debt
+description: "How to identify, own, and sequence technical debt so architecture drift stays visible and fundable."
+---
+
+# Technical Debt Management
+
+Technical debt is the gap between the architecture you intended and the estate you are running, where that gap has a future cost. Manage it as a portfolio of owned items, not as a mood.
+
+## The domain
+
+### Purpose
+
+Debt is created when a team knowingly ships a shortcut, when a standard changes underneath a system, when a vendor ends support, or when an exception expires and the design stays. Some of that is a rational trade. Unmanaged debt is the governance red flag: drift that accumulates because nobody wrote it down.
+
+This page defines the categories, the register, and the link to risk and roadmaps. [Architecture Governance](/enterprise-architecture/architecture-governance) decides that the register exists and is reviewed. [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps) is where funded items get a date.
+
+### Why it matters
+
+Debt shows up as slower change, incidents, audit findings, and rising run cost. If it is invisible, modernisation funding competes with features and loses, because the feature has a sponsor and the debt has a shrug. A register gives the debt a sponsor.
+
+**Business impact, when debt is the result of governance failure:** architecture drift and accumulating technical debt. The same words are the impact statement for the governance red flags.
+
+## How to design it
+
+### Categories and the register
+
+#### Categories
+
+Use a small set so items can be compared.
+
+| Category | Examples |
+| --- | --- |
+| Lifecycle | End-of-life platforms, unsupported libraries, versions outside the standard |
+| Structural | Boundaries that no longer match capabilities or data ownership, duplicate applications |
+| Integration | Point-to-point links, unowned topics, private database access |
+| Quality | Missing tests for the stated RTO, absent lineage, no security baseline |
+| Exception debt | Waivers past their expiry, or waivers with no expiry |
+
+Do not put ordinary backlog ("add a button") in the register. Debt is a structural or lifecycle gap with a cost of delay.
+
+#### How to identify and document it
+
+Sources that should feed the register:
+
+- Architecture exceptions, especially renewals.
+- The obsolescence list from [Technology Architecture](/enterprise-architecture/technology-architecture).
+- Red flags from [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment).
+- Incident reviews where the cause was a known shortcut.
+- Duplicate systems found in rationalisation.
+
+Each item records the gap, the system or domain, the category, the business impact, the cost of leaving it, the cost of fixing it if known, the owner, and the next decision date.
+
+#### Registers and reporting
+
+Report a short set of facts at the planning cadence:
+
+- Count of open items by category.
+- Items past their decision date.
+- Exceptions that have become debt.
+- Items closed since the last review, and which red flag they closed.
+- Unfunded items with a hard external date inside the planning horizon.
+
+Keep the register in the architecture repository. A team-local spreadsheet will not be in the roadmap conversation.
+
+### Prioritisation and ownership
+
+#### Prioritisation
+
+Prioritise by impact and by the date the cost arrives (a vendor end-of-support date, a contract renewal, a known capacity cliff). An item with a hard date outranks a cleaner refactor with no date. An item that blocks many changes can outrank a larger item that is local.
+
+The architecture function recommends the order. The owner accepts it by funding remediation or by explicitly accepting the risk until a named date. Silence is not acceptance.
+
+#### Ownership and remediation
+
+Every item has one owner who can fund or escalate. Remediation is a roadmap item: the action, the dependencies, the transition state, and how you will know it is done. "Refactor later" is not remediation.
+
+When remediation is refused, record the acceptance, the residual risk, and the review date. That record is an exception or a risk acceptance, and it expires.
+
+## When it is failing
+
+### Business and operational impact
+
+Describe impact in the same dimensions as the assessment page: business, financial, operational, regulatory, security, and customer. A lifecycle item on a payments engine is not the same as an unused library in an internal tool. Write the impact in words a funding forum can rank. Do not invent a universal risk score and call it a standard. If you use a local score, label it as proposed and point at the scale on the assessment page.
+
+### Example
+
+Hypothetical. A direct database integration was waived for one quarter and renewed twice. The register shows it as integration debt and as an expired exception. Impact is recorded as fragile change on the billing capability, not as "untidy". The roadmap either moves consumers to the API in the next transition or the capability owner signs a dated risk acceptance. The item does not stay as a permanent footnote.
+
+## In the review
+
+### Checklist
+
+- Is this gap structural or lifecycle debt, or is it ordinary backlog?
+- What does it cost to leave for another planning cycle?
+- Is there a hard date (support end, expiry, capacity)?
+- Who is the owner, and have they accepted or funded it?
+- Which roadmap transition closes it?
+- Which red flag or exception does it trace to?
+
+### Artefacts
+
+- Technical debt register with the fields above.
+- A quarterly one-page view for the planning forum.
+- Links from items to ADRs, exceptions, and roadmap identifiers.
+
+The field list is on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+### Related pages
+
+[Architecture Governance](/enterprise-architecture/architecture-governance) · [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps) · [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment)

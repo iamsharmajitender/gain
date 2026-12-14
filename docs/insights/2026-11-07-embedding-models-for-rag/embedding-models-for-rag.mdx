@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-07
 ---
 
@@ -22,7 +21,7 @@ import Details from '@theme/Details';
 
 Teams pick a chat model in week one and an embedding model from a dropdown in week two. The dropdown is the map the whole index lives on. Window, dimension, metric, prefixes, and tokenizer are not vendor trivia. They decide what a chunk is allowed to be, how large the index is, and whether next quarter's model swap silently ranks the wrong neighbours.
 
-A companion primer (coming soon) already owns **what an embedding model is**: a frozen encoder, one vector per input, compare not generate. This is a **decision guide** for **which map to buy**, how it is used in RAG, and what the 2026 market actually offers. Specs below are a snapshot for November 2026. Re-read the vendor card before you pin a production key. [RAG Is Not a Database](/insights/rag-is-not-a-database) is still the pipeline around the map.
+[What Is an Embedding Model](/insights/what-is-an-embedding-model) already owns **what an embedding model is**: a frozen encoder, one vector per input, compare not generate. This is a **decision guide** for **which map to buy**, how it is used in RAG, and what the 2026 market actually offers. Specs below are a snapshot for November 2026. Re-read the vendor card before you pin a production key. [RAG Is Not a Database](/insights/rag-is-not-a-database) is still the pipeline around the map.
 
 :::tip[THE CLAIM]
 **Choose the embedding model as an index contract, not as a benchmark trophy.** The job is place this corpus and this question in one space. Context window, dimensions, prefixes, metric, and residency are the contract. MTEB is not your corpus. Freeze the key. Swap means re-embed everything.
@@ -51,7 +50,7 @@ Three objects get called "embeddings." Only the middle row is this page.
 
 Forward pass: tokenize with **this** model's tokenizer, encode, pool to one point, usually L2-normalize. Nearby points were trained as similar. That is the whole product. [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood) is a different machine.
 
-A cosine-vs-IP-vs-L2 guide is coming soon. Default for these models: **L2-normalize, then cosine or inner product rank the same.**
+A cosine-vs-IP-vs-L2 guide is [Cosine Similarity in RAG](/insights/cosine-similarity-in-rag). Default for these models: **L2-normalize, then cosine or inner product rank the same.**
 
 ## How RAG uses it
 
@@ -84,7 +83,7 @@ flowchart LR
 | **RAG candidate fetch** | Puts question and chunks in one space | ACL, rerank, pack, abstain. [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action) |
 | **Semantic search** | Paraphrase match | Exact ids. Keep BM25 in hybrid |
 | **Clustering / dedup** | Distance as a grouping signal | Names the cluster |
-| **Cheap routing / labels** | Nearest prototype | Open-ended classification. Embedding-classifier companion is coming soon |
+| **Cheap routing / labels** | Nearest prototype | Open-ended classification. [Embedding Classifier](/insights/embedding-classifier) |
 
 If ingest used `M` at 1024-d cosine with a query prefix, query must do the same. Mix prefixes (E5, Nomic, Voyage `input_type`, Jina `task`, Cohere search vs document) and neighbours rotate.
 
@@ -97,7 +96,7 @@ People hear 128k and stop chunking. That is the wrong read.
 | **Embedding input limit** | Model `M` | Truncate (silent if the API defaults to it) or error. The vector is then a prefix, not the chunk you stored |
 | **LLM context window** | The generator | How much *pack* you can offer. Retrieval does not enlarge it |
 
-A 32k embedder can encode a long passage. Pooling still collapses it to **one** point. Mixed topics in that point retrieve as a blur. Chunking strategies (coming soon) still apply. Use a long window for: late chunking, contextual prefixes, unsplit tickets, or rare "whole policy" vectors, not as a substitute for headings.
+A 32k embedder can encode a long passage. Pooling still collapses it to **one** point. Mixed topics in that point retrieve as a blur. [RAG Chunking Strategies](/insights/rag-chunking-strategies) still apply. Use a long window for: late chunking, contextual prefixes, unsplit tickets, or rare "whole policy" vectors, not as a substitute for headings.
 
 Also count **prefixes and instructions** against the limit. Voyage `document:` / `query:`, E5 `passage:` / `query:`, and instruction-tuned models all spend tokens before the chunk.
 

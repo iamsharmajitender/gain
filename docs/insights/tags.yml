@@ -79,3 +79,7 @@ system-design:
 deep-dive:
   label: Deep Dive
   description: Component-by-component walkthroughs. What each part is, what happens behind the scenes, and the call that matters.
+
+quantum-computing:
+  label: Quantum Computing
+  description: Today's public-key cryptography, the quantum threat, and the move to post-quantum algorithms.

@@ -17,6 +17,7 @@ id: {slug}
 slug: /{slug}
 title: "{Story}: High-level architecture"
 description: "{one line}"
+date: {YYYY-MM-DD}
 draft: true
 pagination_prev: null
 pagination_next: null
@@ -41,6 +42,6 @@ When a parent System Design insight exists, open and close with a back-link to i
 
 ## Discovery
 
-A companion has one inbound link from its parent insight, and stays off the architecture index (`unlisted: true`). A standalone page is a card on `/architecture`. Neither gets a navbar item, an Insights card, or a docs sidebar entry.
+A companion has one inbound link from its parent insight, and stays off the architecture index (`unlisted: true`). A standalone page is a card on `/architecture`. Published standalone pages also appear on the homepage Architecture tab, newest first, eight titles maximum. Neither gets a navbar item, an Insights card, or a docs sidebar entry.
 
 Full packet: `.cursor/skills/high-level-architecture/SKILL.md` and `reference.md`.

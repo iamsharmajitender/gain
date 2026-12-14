@@ -1,0 +1,176 @@
+---
+title: Technology Architecture
+sidebar_label: Technology Architecture
+slug: /technology-architecture
+description: "Platforms, cloud foundations, resilience, and standards, and the red flags that lead to outages, vulnerabilities, and rising cost."
+---
+
+# Technology Architecture
+
+Technology Architecture defines the infrastructure, cloud platforms, technology standards, environments, security foundations, and operational capabilities that support enterprise applications.
+
+## The domain
+
+### Purpose
+
+This domain covers compute, storage, network, cloud, containers, identity foundations, resilience, observability, and the lifecycle of the technology itself. It is the platform estate applications run on. It is not a substitute for application boundaries or data ownership.
+
+A technology choice that ignores [Non-Functional Requirements](/enterprise-architecture/non-functional-requirements) is a preference. A platform with no standard and no recovery test is one of the red flags below.
+
+### Why it matters
+
+Outages, exposed baselines, and unsupported platforms show up as customer and cost events, not as architecture debates. End-of-life software, single points of failure, and missing security baselines are how those events are scheduled in advance.
+
+**Business impact:** outages, vulnerabilities, and rising costs.
+
+## How to design it
+
+### The estate
+
+#### Infrastructure
+
+Infrastructure architecture covers compute, storage, network, and virtualisation for the environments the enterprise runs. Document the topology at the level a recovery plan needs: where the workload runs, what it depends on, and what happens when that dependency is gone.
+
+Prefer a small set of approved patterns over a diagram of every virtual machine. The patterns live in the [technology standards catalogue](/enterprise-architecture/technology-standards) and in [reference architectures](/enterprise-architecture/reference-architectures).
+
+#### Cloud
+
+AWS, Microsoft Azure, and Google Cloud are the usual public cloud providers. Hybrid estates keep some workloads in an existing data centre for latency, residency, or a system that cannot move yet. The architecture decision is which workloads run where, and which controls are identical in every environment: identity, logging, network segmentation, and backup.
+
+Provider reference material worth using as a source, not as a design you paste in:
+
+- [AWS Well-Architected Framework](https://aws.amazon.com/architecture/well-architected/).
+- [Microsoft Cloud Adoption Framework](https://learn.microsoft.com/azure/cloud-adoption-framework/).
+
+Name the provider in the standard. "The cloud" is not a target architecture.
+
+#### Landing zones
+
+A landing zone is the baseline account or subscription structure: identity, network, logging, guardrails, and the path a new workload uses to land. Build it before the second team creates an account by hand.
+
+[Azure landing zones](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/) document one provider's version of this idea. The architectural requirement is the same on other providers: a paved path, central guardrails, and a way to see every account.
+
+Infrastructure as code (Terraform and the provider's native tools) is how the landing zone stays reviewable. A console click that changes a guardrail is an exception, or it is drift.
+
+#### Containers
+
+Containers package a workload. Kubernetes and OpenShift orchestrate those workloads across a cluster. Use them when you need a standard runtime, elastic scale, and a consistent deploy path. Do not put a single unchanged monolith into a cluster and call the migration finished.
+
+Decide, and write down, who runs the cluster, how images are built and signed, how secrets arrive, and how a node failure affects the service. Those are technology standards. The application still owns timeouts and idempotency.
+
+#### Network
+
+Network architecture covers connectivity between sites and clouds, DNS, firewalls, load balancing, and the segmentation between environments. Private connectivity is a design, not an assumption.
+
+Record the path of a critical request: client, edge, application, data store, and the control that would block a lateral move. Pair this with [Security Architecture](/enterprise-architecture/security-architecture). A flat network behind a single firewall is a single point of failure and a blast-radius problem at the same time.
+
+### Foundations
+
+#### Identity and security
+
+Technology architecture owns the foundations: enterprise identity, joining and leaving access, secrets management, key management, and encryption in transit and at rest. Application teams consume those foundations. They do not invent a second user directory.
+
+Zero trust, as a design stance, means identity and policy are checked close to the resource, not only at a perimeter. The control catalogue is on the security page. The platform obligation is to provide identity, logging, and a default-deny network that teams can actually use.
+
+#### Resilience
+
+| Topic | What to specify |
+| --- | --- |
+| High availability | Which components have no single point of failure, and the failover you have tested |
+| Disaster recovery | Recovery time objective (RTO) and recovery point objective (RPO) for each critical service |
+| Backup | What is backed up, how often, where the copy lives, and who last restored it |
+| Single points of failure | The list, the owner, and the date they are removed or explicitly accepted |
+
+Resilience tests are a corrective action. A design that claims multi-site recovery without a test is a diagram. Tie RTO and RPO to the business capability, not to a platform default.
+
+#### Observability
+
+Logs, metrics, traces, and alerts are how operations sees the estate. Technology architecture sets the platform standard: which signals are mandatory, how long they are kept, and how a service is identified. Application teams emit the signals. Nobody gets a production path without them.
+
+The operating treatment of observability on this site is the [Observability Blueprint](/blueprints/observability-blueprint) and the [observability playbooks](/playbooks/observability). Use those for the implementation. Use this page to decide that the platform exists and that unsupported "temporary" dashboards are not the standard.
+
+### Lifecycle
+
+#### Obsolescence
+
+Every platform product has a version and a vendor support date. End-of-life platforms on a critical path are a red flag even when they are "stable". Keep an obsolescence register: product, version, support end, business service affected, owner, and the plan (upgrade, contain, or replace).
+
+The register feeds the [modernisation plan](/enterprise-architecture/architecture-roadmaps) and the [technical debt](/enterprise-architecture/technical-debt) view. An end-of-life item with no date is an accepted outage.
+
+#### Standards and baselines
+
+Standards say which products are approved, conditional, deprecated, or prohibited, and who owns that status. They are a corrective action against ad-hoc platforms and missing baselines. The catalogue structure is specified in [Technology Standards](/enterprise-architecture/technology-standards).
+
+A baseline is the minimum configuration: logging on, encryption on, public access off, supported version, backup tested. Missing security baselines means that minimum does not exist or is not enforced. Closing the gap is part of the standards and the modernisation plan, not a separate slogan.
+
+### Principles
+
+These rows are illustrative for a large enterprise, and for a bank in particular. They are not a mandated catalogue. The record format and the approval path are on [Architecture Principles](/enterprise-architecture/architecture-principles). "Cloud first" here is the platform rule. Application architecture uses the narrower "cloud preferred" for a new workload.
+
+| Principle | Statement | Example |
+| --- | --- | --- |
+| Cloud first | Prefer approved cloud services where they meet business and regulatory requirements. | Deploy new workloads on an approved AWS or Azure landing zone. |
+| Security by design | Security must be considered throughout the architecture lifecycle. | Integrate identity, encryption, and threat modelling into solution design. |
+| Resilience by design | Critical services must be designed to withstand failures. | Use multi-availability-zone deployment and tested disaster recovery. |
+| Automation first | Infrastructure and deployment should be automated where practical. | Use Terraform and CI/CD pipelines. |
+| Technology standardisation | Use approved and supported technology standards. | Standardise on approved Kubernetes distributions and database platforms. |
+| Observability by design | Systems must provide adequate operational visibility. | Implement logs, metrics, traces, and actionable alerts. |
+
+## When it is failing
+
+### Red flags and business impact
+
+| Red flag | What you see in a review |
+| --- | --- |
+| End-of-life platforms | Vendor support has ended, or will end inside the planning horizon, on a system the business needs |
+| Single points of failure | One component, site, or person, and no tested failover |
+| Missing security baselines | New environments ship without the mandatory identity, logging, encryption, or patch level |
+
+**Business impact:** outages, vulnerabilities, and rising costs.
+
+### Corrective actions
+
+| Action | What "done" looks like |
+| --- | --- |
+| Technology standards | An approved stack and a written baseline, owned and used by new workloads |
+| Resilience tests | A recent test against the stated RTO and RPO, including the single points of failure you claim to have removed |
+| Modernisation plan | Dates for end-of-life items: upgrade, contain, or replace, with an owner |
+
+### Example
+
+Hypothetical. A payments service runs on a database version the vendor stopped patching, in one availability zone, in accounts created before the landing zone existed. The review records three actions: put the engine on the standards list as prohibited for new work, run a failover test that currently fails, and date the upgrade on the modernisation plan. No new feature work lands on that engine without an expiring exception.
+
+## In the review
+
+### Checklist
+
+- Is this product on the approved stack, or is it an exception with an expiry?
+- When does vendor support end, and what business service is affected?
+- Where is the single point of failure, and when was failover last tested?
+- Do new environments inherit the security baseline without a manual checklist?
+- Are RTO and RPO stated and tied to a capability?
+- Are logs, metrics, and traces mandatory on the production path?
+- Who pays for the platform, and is cost visible per environment?
+
+Cost visibility is an architecture concern when unused platforms and oversized estates are part of "rising costs". FinOps practice, chargeback, and commitment coverage belong with the platform owner and finance. The architecture object is the standard that stops a fourth unowned cluster.
+
+### Artefacts
+
+- Enterprise technology reference architecture.
+- Cloud landing-zone reference architecture.
+- Technology standards catalogue.
+- Infrastructure topology for critical paths.
+- Resilience and disaster recovery architecture.
+- Technology lifecycle and obsolescence register.
+- A cost view that shows which platforms are unowned or duplicated.
+
+### Further reading
+
+- [AWS Well-Architected Framework](https://aws.amazon.com/architecture/well-architected/).
+- [Microsoft Cloud Adoption Framework](https://learn.microsoft.com/azure/cloud-adoption-framework/).
+- [Azure landing zones](https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/).
+- [NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework).
+
+### Related pages
+
+Previous: [Application Architecture](/enterprise-architecture/application-architecture). Next: [Architecture Governance](/enterprise-architecture/architecture-governance). Security controls: [Security Architecture](/enterprise-architecture/security-architecture).

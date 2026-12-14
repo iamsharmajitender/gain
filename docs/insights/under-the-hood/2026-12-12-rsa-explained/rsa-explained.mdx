@@ -1,0 +1,212 @@
+---
+slug: rsa-explained
+title: "RSA Explained: How Public and Private Keys Protect Our Digital World"
+description: "RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it."
+image: ./rsa-explained.png
+tags:
+  - platforms-engineering
+  - exp
+  - under-the-hood
+  - compliance
+  - quantum-computing
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-12
+---
+
+<br/>
+![Two secret primes multiply into a public RSA modulus that wraps a key and signs a certificate](./rsa-explained.png)
+
+# RSA Explained: How Public and Private Keys Protect Our Digital World
+
+RSA is a lock with two keys. You publish one. You keep the other. The published key is built by multiplying two secret prime numbers. Multiplying them is easy. Splitting the product back into those two primes is the hard part, and that hard part is what keeps the private key private.
+
+Anyone with the public key can lock a short value, or check a signature. Only the private key opens the value, or creates the signature. RSA does not encrypt a customer's transaction history. AES does that, after some bootstrap has delivered an AES key. RSA's banking jobs are the signature, the certificate, and, on older connections, wrapping that AES key so only the bank can unwrap it.
+
+This article stays on RSA. Curves are [ECC Explained](/insights/ecc-encryption-under-the-hood). The quantum procedure, qubits, and error correction are [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption). What follows is the lock itself: the four numbers, a toy key you can check by hand, the two directions, the key sizes banks still argue about, and why a longer modulus is time, not a repair.
+
+:::tip[THE CLAIM]
+**RSA stays hard for ordinary computers because splitting a huge product into its two secret primes is too slow.** A cryptographically relevant quantum computer running Shor's algorithm makes that split practical. From the primes, the private key is ordinary arithmetic.
+:::
+
+<!-- truncate -->
+
+:::info[In this series]
+Part 2 of 12. Foundations: [How Does Encryption Work?](/insights/how-encryption-works). The other asymmetric family is [ECC Explained](/insights/ecc-encryption-under-the-hood).
+:::
+
+## What RSA is
+
+Four numbers do the work. The names are short. The idea is a product you publish and two primes you keep.
+
+| Piece | Public or secret | Role |
+| --- | --- | --- |
+| **p, q** | Secret | Two large primes, similar in size, picked at random |
+| **N** | Public | Their product, `N = p × q`. The key size is how many bits N has |
+| **e** | Public | The public exponent. Production keys usually use 65537 |
+| **d** | Secret | The private exponent. It undoes e, and only the primes can produce it |
+
+The public key is the pair (N, e). The private key is d. Anyone who knows p and q can compute d. Publishing N leaves those primes hidden. That gap is the lock.
+
+RSA is asymmetric. [Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) places it in that family. The bytes of a payment still move under a symmetric cipher. RSA handles a hash, a short secret, or a certificate.
+
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. RSA is not a substitute for an elliptic curve in every slot, and an elliptic curve is not a substitute for RSA in every slot. They share a quantum fate. They do not share a construction.
+
+:::tip[TAKEAWAY]
+**RSA publishes a product and keeps the two primes.** The public key is N and e. The private key is the exponent that only those primes can produce.
+:::
+
+## How prime numbers work here
+
+A prime is a whole number greater than 1 whose only whole-number factors are 1 and itself. 5 and 11 are primes. 55 is not, because 5 × 11 = 55.
+
+The security claim is one-directional. Given 5 and 11, a child can multiply them. Given 55 and no other hint, a person can still find 5 and 11, because 55 is tiny. Given a 2048-bit N, which is a number with hundreds of decimal digits, multiplying two secret primes is still immediate, and searching for a factor is not. The best classical methods, of which the general number field sieve is the one that sets the public cost of large factoring, get rapidly more expensive as N grows. They have factored RSA challenge numbers well below 1024 bits in public. They have not produced a public factorisation of a general 2048-bit modulus.
+
+The primes have to be unpredictable. A prime chosen from a short list, or generated from a weak random source, collapses the search. They also have to be similar in size. A modulus that is a small prime times a huge prime falls to methods that look for that imbalance. Production generators draw both primes at random, test them, and throw away a pair that fails the standard checks.
+
+You do not need to memorise the sieve to use the consequence. Classical attacks on RSA are factoring attacks. There is no separate "RSA password" beside N.
+
+:::tip[TAKEAWAY]
+**Multiplying the primes is the easy direction. Factoring N is the classical attack.** The key is only as strong as the chance those primes were drawn properly.
+:::
+
+## How public and private keys are generated
+
+A real key follows the same steps as a toy, with huge primes. The toy uses primes 5 and 11 so the arithmetic fits on a page.
+
+| Piece | Toy | Why this value |
+| --- | --- | --- |
+| Primes | p = 5, q = 11 | Both prime |
+| Modulus | N = 55 | 5 × 11 |
+| Secret helper | λ(N) = 20 | Least common multiple of p − 1 and q − 1, so of 4 and 10 |
+| Public exponent | e = 3 | 3 shares no factor with 20. Real keys use 65537 |
+| Private exponent | d = 7 | 7 × 3 = 21, and 21 divided by 20 leaves remainder 1 |
+
+Lock the number 2. Raise it to e: 2³ = 8. Divide by N and keep the remainder: 8 divided by 55 leaves 8. That remainder is the ciphertext. Here 8 is smaller than 55, so the lock step does not wrap. On a real key the remainder is a different number of the same size as N.
+
+Unlock it. Raise 8 to d: 8⁷ = 2,097,152. Divide by 55: 2,097,152 = 55 × 38,130 + 2. The remainder is 2, the original number.
+
+The production steps are the toy with the sizes changed:
+
+1. Pick two large primes, p and q, of similar size.
+2. Multiply them: N = p × q. Publish N.
+3. Build λ(N), the least common multiple of p − 1 and q − 1. This number needs the primes, so it stays secret. Older descriptions use (p − 1)(q − 1). Both define the same private exponent when the arithmetic is done correctly. λ(N) is the tighter one.
+4. Choose a public exponent e that shares no factor with λ(N). 65537 is the usual choice: small enough to compute quickly, and large enough to avoid a family of attacks that apply when e is 3 and the padding is weak.
+5. Find d so that d × e, divided by λ(N), leaves remainder 1. In the toy, 21 divided by 20 leaves 1.
+
+Steps 3 and 5 are ordinary arithmetic once you have the primes. An attacker who has only N and e cannot repeat them. Knowing d and knowing the primes are the same secret. Learn d, and ordinary computers can split N. Split N, and step 5 produces d.
+
+```mermaid
+flowchart LR
+    Pq["Secret primes p and q"] --> N["Public N = p times q"]
+    Pq --> Lam["Secret lambda of N"]
+    E["Public exponent e"] --> D["Private exponent d"]
+    Lam --> D
+    N --> Pub["Public key: N and e"]
+    D --> Priv["Private key: d"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+
+    class Pq actor
+    class Lam,D,Priv gate
+    class N,E,Pub runtime
+```
+
+<br/>
+
+:::tip[TAKEAWAY]
+**Key generation publishes N and e, and keeps d.** d exists because the primes exist. An attacker who never sees the primes still wins if they factor N or if they steal d.
+:::
+
+## How RSA encryption and digital signatures work
+
+One key pair runs in two directions. Both use the same trick: raise a number to a power, divide by N, and keep the remainder.
+
+**Encryption, or key transport.** The sender raises a short block to the power e modulo N. The holder of d raises the result to d and recovers the block. In banking this block is almost never a statement. It is a symmetric key, or a piece of key material. The statement is then encrypted with AES. This direction is "encrypt with the public key, open with the private key."
+
+**Signature.** The signer hashes the message, then raises that hash (after padding) to the power d. A verifier raises the signature to e and checks that it matches the hash. The message stays readable. This direction is "sign with the private key, check with the public key." Calling that "encrypt with the private key" is how the two jobs get swapped in a design review. [How Does Encryption Work?](/insights/how-encryption-works) keeps the jobs apart. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) owns the hash the signature is applied to.
+
+Production RSA wraps the block before the power step. Encryption uses a padding scheme called OAEP. A signature hashes the message, then uses a padding scheme called PSS. The padding blocks a family of classical mistakes: guessing a small message, forging a signature from a mathematical property of raw RSA, and mixing up two messages that happen to land on the same power. OAEP and PSS do not hide the primes. An attacker who factors N does not care which padding was used.
+
+RSA fits a short secret or a hash. A file of account transactions is the wrong input. If a system "RSA-encrypts the database," it is either wrapping a data key, or it is doing something that will not scale and may be unsafe.
+
+:::tip[TAKEAWAY]
+**Encrypt with the public exponent. Sign with the private exponent.** Both directions become public once the primes are known. Padding stops older classical mistakes. It does not stop factoring.
+:::
+
+## RSA-2048 and RSA-3072
+
+The number in the name is the bit length of N.
+
+| | RSA-2048 | RSA-3072 |
+| --- | --- | --- |
+| Modulus | 2048 bits, usually two primes of about 1024 bits | 3072 bits, usually two primes of about 1536 bits |
+| Classical strength in NIST comparisons | About 112 bits | About 128 bits |
+| Cost | Smaller certificates, faster private-key operations | Larger certificates and signatures, more CPU |
+| Where banks still see it | Public website certificates, partner links, older key transport | Profiles that ask for a 128-bit classical target |
+| Quantum outcome | Shor's algorithm applies | Shor's algorithm applies |
+
+RSA-1024 is retired in serious profiles because the factoring margin got too thin, even though a general 1024-bit modulus has not been published as factored in the way the smaller RSA challenge numbers were. Moving from 1024 to 2048 was a classical upgrade. Moving from 2048 to 3072 is another classical upgrade: it matches the rough classical target people associate with AES-128 and with a 256-bit elliptic curve. It does not match AES-256, and it does not change the quantum result.
+
+A longer modulus raises the size of the quantum computer required to run Shor's algorithm against that N. The attack still applies. Secrets that must stay secret for many years, and signatures that must still be trustworthy for many years, do not get that property from a bigger N. They get it from a different public-key algorithm.
+
+:::tip[TAKEAWAY]
+**RSA-3072 is a stronger classical key than RSA-2048.** Both are factoring problems. A longer key spends calendar time. It is not the post-quantum replacement.
+:::
+
+## Banking examples: certificates, legacy key transport, and signatures
+
+Three RSA jobs still show up in a bank. They are easy to bundle under "we use RSA," and they fail differently.
+
+**Certificates.** A public website, an API gateway, and an internal service present a certificate that binds a name to a public key. That key is often RSA, with the certificate signature also RSA, or the leaf is RSA while some other link in the chain is an elliptic curve. The certificate does not encrypt the session. It tells the client which public key speaks for the name, and the signature chain tells the client why it should believe that. [Behind HTTPS](/insights/tls-pki-and-certificates) walks the chain. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet companion.
+
+**Legacy key transport.** Older TLS, especially TLS 1.2 configured with RSA key exchange, encrypts a premaster secret under the server's RSA public key. The server's private key unwraps it. There is no fresh agreement. A recording of that handshake, plus a later copy of the server's private key, opens the session. TLS 1.3 removed this mode. It is still in the estate wherever a partner, an appliance, or a mainframe path has not moved. ECDHE, covered in [ECC Explained](/insights/ecc-encryption-under-the-hood), is the agreement that replaced it. RSA on that newer path, when it remains, is the certificate signature, not the wrap of the session key.
+
+**Signatures.** Payment files, software releases, document packages, and certificate authorities are signed so a receiver can reject a forgery. The signer hashes the bytes and applies d. The receiver checks with e and N. A forged signature under a bank's code-signing key is a supply-chain incident. A forged signature under a certificate authority key is an identity incident. Both are the same private exponent, stored in different places.
+
+If an inventory says "RSA" without saying which of these three, it cannot say what ML-KEM replaces and what ML-DSA replaces. Key transport is a key-establishment job. The certificate and the file signature are signature jobs.
+
+:::tip[TAKEAWAY]
+**In the bank, RSA signs certificates and artefacts, and on older paths it unwraps a session key.** Those are different jobs, and the replacement differs with the job.
+:::
+
+## How classical and quantum computers can attack RSA
+
+A classical attacker hunts for a factor of N. The general number field sieve is the method that dominates that hunt at cryptographic sizes. The work grows fast enough that RSA-2048 remains out of reach as a public, completed factorisation. The attack is still the right one to name: anything that leaks a prime, a weak random generator, a side channel that reveals d, or an implementation that accepts raw unpadded RSA, is a classical failure of this same lock. Padding and an HSM are aimed at those failures. They do not change the cost of the sieve.
+
+A quantum attacker uses Shor's algorithm. It builds a repeating calculation from the public N. The length of the repeat is fixed by the hidden primes. A large enough quantum computer measures that length. Ordinary arithmetic then turns a good measurement into p and q, and step 5 of key generation produces d. The four-stage account of that measurement, and why today's machines cannot run it against a 2048-bit product, is [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption).
+
+Once d is known, two things fall. Ciphertext wrapped under this RSA key becomes readable, including ciphertext recorded years earlier. New signatures under this key can be forged, so every certificate and every code signature that depends on it is untrustworthy. OAEP and PSS still block the older classical mistakes. The padding still depends on the primes staying secret.
+
+AES is a different attack. Grover's algorithm is a faster search of a symmetric key, a square-root speedup, not a factoring break. [AES Explained](/insights/aes-encryption-under-the-hood) owns that result. A recorded TLS session opens when the RSA wrap or the elliptic-curve agreement that produced the AES key is broken, not because AES itself was factored.
+
+There is no trustworthy public date for "RSA-2048 falls on this day." Published estimates of the machine that could run Shor's algorithm against a 2048-bit modulus still describe a fault-tolerant computer far beyond the devices in laboratories, and the estimates move as the research moves. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) is why the missing date does not mean the bank waits.
+
+:::tip[TAKEAWAY]
+**Classical RSA attacks factor N, or steal d.** Shor's algorithm factors N by a different route. Padding does not survive either route once the primes are known.
+:::
+
+## Why RSA needs replacing
+
+RSA needs replacing because its hard problem is one Shor's algorithm is aimed at, and because the data and the signatures already in the world have to stay trustworthy after that machine exists. A migration that only lengthens keys from 2048 to 3072 has not started that replacement.
+
+Replace the job, not the brand name:
+
+- Where RSA still **wraps or transports a key**, the replacement is a key-establishment mechanism. ML-KEM is the standardised one, and the Australian target for new equipment that will be used beyond 2030 is ML-KEM-1024.
+- Where RSA **signs** a certificate, a payment file, or a release, the replacement is a signature algorithm. ML-DSA is the general-purpose one. SLH-DSA is the hash-based alternative. The Australian target in that same guidance is ML-DSA-87.
+- Where AES encrypts the payload under a key RSA only wrapped, **keep AES**, and prefer AES-256 for data that must last.
+
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) put that set on a procurement clock: new cryptographic equipment, applications, and libraries intended for use beyond 2030 support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by 2030. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) is what those names mean. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) is how a bank changes the certificate and the handshake without a single cutover weekend.
+
+Until that machine exists, a well-implemented RSA-2048 or RSA-3072 key, with OAEP or PSS, in an HSM, still holds against the computers we have. The products published now, and the ciphertext already wrapped under them, are the artefacts that will not get a second chance to have been protected.
+
+:::tip[TAKEAWAY]
+**Replace RSA key transport with ML-KEM, and RSA signatures with ML-DSA or SLH-DSA.** Lengthening the modulus is a classical decision. It is not the quantum decision.
+:::
+
+## Final takeaway
+
+RSA publishes the product of two secret primes and a public exponent, and keeps the private exponent those primes define. Encryption and signatures both raise a value to a power modulo N. They run in opposite directions, and both directions become public once the primes are known. RSA-2048 and RSA-3072 differ in classical cost and in certificate size. Shor's algorithm applies to both. In the bank, treat certificates and file signatures as one job and legacy key transport as another, because ML-DSA replaces the first and ML-KEM replaces the second. AES-256 stays on the data.

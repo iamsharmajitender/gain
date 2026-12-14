@@ -1812,7 +1812,7 @@ Split memory by lifecycle (same idea as [G.A.I.N Agents](/frameworks/gain-agents
 | **2** | Working / stage outputs along the fixed workflow; loop only inside LLM stages | Letting the model rewrite prior stage outputs as "memory" |
 | **3** | Stage-scoped working memory; clear handoff of allowed slots between stages | Carrying Stage A tool results into Stage B outside the allowlist |
 
-**Long-term and episodic memory are retrieval**, not free context. Load them in context assembly (What Is the Agentic Loop, coming soon) or via an allowlisted tool on the manifest. Do not dump every past session into the system prompt. Corpus RAG (prefetch vs tool) is a separate route field: [RAG across patterns](#rag-same-action-who-starts-retrieve).
+**Long-term and episodic memory are retrieval**, not free context. Load them in context assembly ([What Is the Agentic Loop](/insights/what-is-agentic-loop)) or via an allowlisted tool on the manifest. Do not dump every past session into the system prompt. Corpus RAG (prefetch vs tool) is a separate route field: [RAG across patterns](#rag-same-action-who-starts-retrieve).
 
 #### Route shape (optional)
 

@@ -106,6 +106,7 @@ export const INSIGHT_TAG_GROUPS: TagGroup[] = [
       {id: 'rag', label: 'RAG', to: tagTo('rag')},
       {id: 'hallucinations', label: 'Hallucinations', to: tagTo('hallucinations')},
       {id: 'compliance', label: 'Compliance', to: tagTo('compliance')},
+      {id: 'quantum-computing', label: 'Quantum Computing', to: tagTo('quantum-computing')},
     ],
   },
 ];

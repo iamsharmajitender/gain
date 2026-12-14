@@ -1,0 +1,198 @@
+---
+slug: migrating-to-post-quantum
+title: "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?"
+description: "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible."
+image: ./migrating-to-post-quantum.png
+tags:
+  - platforms-engineering
+  - exp
+  - under-the-hood
+  - compliance
+  - quantum-computing
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-12
+---
+
+<br/>
+![A hybrid handshake combines elliptic-curve agreement with ML-KEM, while certificates and HSMs move in later waves](./migrating-to-post-quantum.png)
+
+# From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?
+
+A bank cannot turn RSA and elliptic curves off on a Friday. Partners, ATMs, vendor appliances, mobile apps, and certificate authorities move at different speeds. The migration that survives contact with that estate is hybrid where a hybrid exists, inventory everywhere a hybrid does not, and a date on which the classical half is no longer accepted. Big-bang replacement is how payment files stop verifying.
+
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. This article is the sequence. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) is what the algorithms are. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) is the program around the sequence.
+
+:::tip[THE CLAIM]
+**Migrate the agreement with a hybrid of elliptic curve and ML-KEM, migrate signatures onto ML-DSA, and keep AES-256.** Each classical algorithm has a retirement date. Crypto-agility is the ability to change the date without rewriting the payment system.
+:::
+
+<!-- truncate -->
+
+:::info[In this series]
+Part 10 of 12. The algorithms are [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms). The handshake they land in is [Behind HTTPS](/insights/tls-pki-and-certificates).
+:::
+
+## Traditional and post-quantum algorithms, side by side
+
+The traditional column is what the estate runs. The post-quantum column is what new equipment is being told to support. They will overlap for years.
+
+| Job | Traditional | Post-quantum | During the overlap |
+| --- | --- | --- | --- |
+| Key agreement | ECDHE, and RSA key transport where TLS 1.2 still allows it | ML-KEM-1024 as the Australian end state. ML-KEM-768 appears in early hybrids | Hybrid: session secret depends on both |
+| Signatures | RSA-PSS, ECDSA | ML-DSA-87 hedged, as the end state. SLH-DSA for a conservative root | Dual certificates or composite signatures where the profile allows, otherwise a separate chain |
+| Bulk data | AES-128 and AES-256, sometimes ChaCha20 | AES-256 | Prefer 256 on new data at rest. Do not wait for a new cipher |
+| Hash in a signature | SHA-256 widely | SHA-384 and SHA-512 | New signers produce a longer hash. Verifiers must accept it |
+
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) are the column headings for a regulated bank in this country. ISM-1917: new cryptographic equipment, applications, and libraries support ML-DSA-87, ML-KEM-1024, SHA-384, SHA-512, and AES-256 by 2030. ISM-2073: a post-quantum cryptography transition plan is developed, implemented, and maintained. ML-KEM-768 and ML-DSA-65 are approved now and are not the sizes the guidelines keep after 2030. A plan whose end state is "we enabled the 768 hybrid" has a transition and no end state.
+
+:::tip[TAKEAWAY]
+**Write two columns, agreement and signature, and an end state of ML-KEM-1024 and ML-DSA-87.** AES-256 is in the same support list and is not a replacement project.
+:::
+
+## Hybrid cryptography
+
+A hybrid scheme combines a classical algorithm and a post-quantum algorithm so the result is secure if either one still holds.
+
+```mermaid
+flowchart LR
+    Ecdh["Elliptic-curve share"] --> Mix["Key derivation<br/>needs both secrets"]
+    Kem["ML-KEM secret"] --> Mix
+    Mix --> Session["AES session key"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Ecdh,Kem process
+    class Mix gate
+    class Session runtime
+```
+
+<br/>
+
+For key agreement, both sides do an elliptic-curve exchange and an ML-KEM encapsulation. A key-derivation function mixes the two shared secrets. An attacker who can break the curve and cannot break ML-KEM learns nothing useful. An attacker who finds a flaw in the new implementation and cannot break the curve is in the same position as today. That is why hybrid is the way to deploy ML-KEM while it is still young in production stacks. It is a bridge with an end date. Leaving the curve in place forever means a recorded session from the hybrid era still contains a classical share. If the combiner is built so that the session key requires both secrets, a later break of the curve does not open the recording. If someone concatenates the secrets badly, or uses only one, the bridge is theatre. The TLS specification work is where that combiner is defined. A local invention is not.
+
+Hybrid does not make a signature trustworthy by itself. A document signed only with ECDSA is forgeable once the ECDSA key falls, even if the channel that delivered it was a hybrid handshake. Signatures need their own migration. Some profiles discuss composite signatures, two signatures over the same hash. Where a partner can verify only one, the bank still has to decide which verifier is allowed to accept the old algorithm alone.
+
+:::tip[TAKEAWAY]
+**Hybrid agreement mixes an elliptic-curve secret and an ML-KEM secret so either hard problem is enough.** It protects new recordings. It does not resign old documents.
+:::
+
+## PQC-enabled TLS
+
+TLS is the first place most banks will see ML-KEM, because browsers and content networks are already negotiating hybrid groups. The pattern in a modern handshake is a named group that means "this curve plus this ML-KEM parameter set." The certificate can still be RSA or ECDSA while the agreement is already hybrid. [Behind HTTPS](/insights/tls-pki-and-certificates) separated those jobs. The migration has to keep them separate or the status report will say "TLS is post-quantum" when only the agreement moved.
+
+A practical order:
+
+1. Measure which endpoints speak TLS 1.3 and which suites they actually negotiate. TLS 1.2 with RSA key transport is a predecessor problem. Fix the suite before calling the endpoint hybrid-ready.
+2. Enable a hybrid group on the edge the bank controls, with a fallback to the classical group so a client that cannot do ML-KEM still connects. Log the split. The fallback is the residual harvest-now exposure.
+3. Prefer a hybrid that can move to ML-KEM-1024, not only the first 768 group a vendor shipped. Interoperability with the public internet may require 768 for a time. The internal standard for new platforms should not freeze there.
+4. Test failure. A middlebox that drops a larger handshake is a production incident. Hybrid handshakes are bigger. The network path has to carry them.
+5. Only then talk about removing the classical fallback, on a date the measurement supports.
+
+Mutual TLS doubles the certificate problem and does not change this order. The client certificate is a signature migration. The agreement is the hybrid.
+
+:::tip[TAKEAWAY]
+**Turn on hybrid key agreement at the TLS edge, measure who still falls back, and plan ML-KEM-1024 rather than stopping at 768.** The certificate is a second project.
+:::
+
+## Certificate and PKI migration
+
+Certificates change more slowly than a TLS flag. A public certificate authority has to issue a post-quantum signature the phones will accept. A private PKI has to issue one the bank's own verifiers will accept. Those verifiers include mainframes, HSMs, mobile pinning, and partners who pinned a key in 2019.
+
+The moves that do not depend on the whole world:
+
+- Shorten leaf lifetime now, on algorithms you already run, so a later algorithm change is a renewal rather than a five-year wait.
+- Separate key usage, so an agreement key and a signing key are not the same object.
+- Build a private chain that can issue ML-DSA in a test forest before any production pin depends on it.
+- Inventory pins and trust anchors that are not on a renewal path. A device that trusts one ECDSA root until it is scrapped is a device fleet, not a certificate ticket.
+- Plan for size. ML-DSA certificates and chains are larger. Anything that assumed a 2 kilobyte certificate in a buffer will fail in a way that looks like a network bug.
+
+Revocation, logging of issuance, and who is allowed to request a certificate do not get simpler. The algorithm change is a reason to re-check that process, not a reason to bypass it for speed.
+
+:::tip[TAKEAWAY]
+**PKI migration is lifetime, pinning, chain size, and a test issuer.** A TLS hybrid can go live while the certificate is still ECDSA. Write that down so the program does not declare victory early.
+:::
+
+## HSM and KMS readiness
+
+The private key has to live somewhere that can perform the new operation. An HSM that can sign RSA and ECDSA and cannot encapsulate with ML-KEM or sign with ML-DSA is a blocker with a procurement lead time, not a software story.
+
+Ask each key platform, in writing:
+
+- Which parameter sets are implemented, and are they the FIPS versions or a pre-standard draft that will not interoperate?
+- Is hedged ML-DSA available?
+- Can the module generate, wrap, and destroy ML-KEM keys under the same dual control as RSA keys?
+- Does the application interface let a caller name the algorithm, or is the algorithm compiled into the client?
+- What is the throughput for the handshake rate the edge actually has? Lattice operations are fast enough for many edges and still need a number.
+- Is the firmware on a signed update path of its own? An HSM that can only be updated by a vendor signature the bank cannot rotate is now part of the signature problem.
+
+Cloud KMS services are on their own release trains. "The cloud provider will handle PQC" is true only for the keys they hold and the algorithms they have enabled in the region the bank uses. Customer-managed keys, external key stores, and an on-premises HSM in front of a mainframe are separate lines in the same table.
+
+:::tip[TAKEAWAY]
+**An HSM or KMS is ready when it can create and use ML-KEM-1024 and hedged ML-DSA-87 under the bank's existing key controls.** A roadmap slide from the vendor is not that test.
+:::
+
+## Performance and interoperability
+
+Post-quantum keys and signatures are larger. The effects that show up in a bank are concrete.
+
+- TLS handshakes on constrained mobile networks get slower and more likely to hit a middlebox size limit. Measure on the worst network the app supports, not on a lab switch.
+- Certificate chains may need an extra round trip or a different stapling setup if they no longer fit where the old chain fit.
+- High-frequency signing, such as a payment switch signing every message, may move from ECDSA's cheap signature to ML-DSA's still-practical but heavier one. SLH-DSA will not fit that hot path. Put SLH-DSA on the root, not on the switch, unless a measurement says otherwise.
+- Verification on a small device, a card, or an old HSM client can be the bottleneck even when signing is fine.
+- A partner who can do ML-KEM-768 and not ML-KEM-1024 forces a dual stack. Dual stack is a plan. Accidental downgrade to a classical-only suite is an incident.
+
+Interoperability testing belongs in the same environment as production cipher-suite testing. A spreadsheet of vendor claims will not catch the buffer.
+
+:::tip[TAKEAWAY]
+**Budget for larger handshakes and larger signatures, and test the slowest device and the strictest middlebox.** SLH-DSA is for roots. ML-DSA is for the general signing path. ML-KEM is for agreement.
+:::
+
+## Crypto-agility
+
+Crypto-agility is the property that lets a bank change an algorithm, a parameter set, or a key without rewriting every application that moves money. It is not a product. It is a set of absences: no hard-coded suite, no certificate pin with no update path, no private key whose algorithm is assumed in a stored procedure, no partner contract that names "RSA-2048" as the security control.
+
+The agile parts are boring and buildable now, before ML-KEM is everywhere:
+
+- Configuration names the algorithm. The binary loads the configuration.
+- Keys carry an identifier and an algorithm. Stored ciphertext says which key wrapped it.
+- More than one algorithm can verify during a transition window.
+- An owner can disable an algorithm in one place and see, within a day, who failed.
+- Vendors are contracted to add a named algorithm on a stated notice, not "when the standard is final," after the standard is already final.
+
+Agility without an inventory is a slogan. The inventory is the next article. Agility is why that inventory records the algorithm as a field rather than as a paragraph in a design document nobody updates.
+
+:::tip[TAKEAWAY]
+**Crypto-agility means an algorithm can be retired in configuration, with an owner, without a core rewrite.** Build that while the classical algorithms still work, because that is when testing is cheap.
+:::
+
+## Migration challenges and timelines
+
+The hard parts are not the mathematics. They are the estate.
+
+- **Unknown cryptography.** Appliances, ATMs, market-data feeds, and ten-year-old partner VPNs will not appear in the TLS scan of the public website.
+- **Downgrade.** A hybrid that quietly falls back to RSA key transport when the new suite fails is worse than a hard failure, because the recording looks modern and is not.
+- **Long-lived data.** Moving TLS does not re-encrypt the warehouse. Archives need a re-wrap project with a finish line.
+- **Vendors.** The bank's date is useless if the core vendor's date is three years later. The contract is the control.
+- **Skills.** Operators who can rotate an RSA certificate need a runbook for a larger chain and a failed hybrid handshake. The runbook is part of the migration, not training after the incident.
+
+A sane sequence, to be adapted rather than worshipped:
+
+1. Inventory and turn off legacy RSA key transport and retired versions of TLS.
+2. Prefer AES-256 and SHA-384 or SHA-512 on new data and new signatures.
+3. Enable hybrid agreement on externally visible TLS, and measure fallback.
+4. Pilot ML-DSA in private PKI and on a software-signing root that can still be rotated.
+5. Re-wrap long-lived archives under keys that do not depend on RSA or a curve.
+6. Set the date the classical fallback is refused for systems the bank controls, and a later date for partners, with exceptions that expire.
+
+The 2030 support requirement is a backstop for what the bank buys and builds now. It is not the day the classical algorithms must already be gone from every partner. A transition plan that has no internal date earlier than 2030 will spend 2029 discovering the ATM estate. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank) draws this sequence as waves on a target architecture.
+
+:::tip[TAKEAWAY]
+**Sequence the migration: legacy modes off, hybrid agreement on, signatures piloted, archives re-wrapped, fallback removed on a date.** The 2030 ISM rule is the procurement backstop, not the first milestone.
+:::
+
+## Final takeaway
+
+Banks get from RSA and elliptic curves to post-quantum cryptography by running both, on purpose, and then retiring the classical half. Hybrid ML-KEM protects new handshakes. ML-DSA replaces signatures on a slower PKI clock. AES-256 stays. HSMs have to implement the parameter sets the ISM names, not a pre-standard demo. Crypto-agility is what makes the retirement date real. The work breaks if it is planned as one cutover of "encryption" rather than as agreement, signature, and bulk data on three clocks.

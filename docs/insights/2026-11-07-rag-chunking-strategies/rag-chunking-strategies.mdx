@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-07
 ---
 
@@ -22,7 +21,7 @@ import Details from '@theme/Details';
 
 "512 tokens with 50 overlap" is not a strategy. It is a library default. The embedding model takes **one** string and returns **one** vector. BM25 sees the same string as a bag of terms. The split you chose at ingest decides what cosine can find, what an id can hit, and what the pack can honestly cite.
 
-This is a **decision guide** for that split. Query-time packing is [RAG Is Not a Database](/insights/rag-is-not-a-database). ACL must already sit on the child: [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). The ingest-pipeline explainer (coming soon) is the rest of the write path. This page is only how a document becomes those strings.
+This is a **decision guide** for that split. Query-time packing is [RAG Is Not a Database](/insights/rag-is-not-a-database). ACL must already sit on the child: [Retrieval Is a Governed Action](/insights/retrieval-is-a-governed-action). [RAG Ingest Pipeline](/insights/rag-ingest-pipeline) is the rest of the write path. This page is only how a document becomes those strings.
 
 :::tip[THE CLAIM]
 **Chunk for find, keep enough to pack.** Size, boundary, overlap, and parent expand are one ingest key with the embedding model. There is no universal token count. Use the document's own structure when it has one. Use a token window only as a fallback. If find wants small and pack wants large, that is parent-child, not a bigger window.
@@ -46,7 +45,7 @@ Three things must stay aligned, or retrieve lies:
 | Object | Role |
 | --- | --- |
 | **The string** | What the embedder encodes and what BM25 indexes |
-| **The vector** | One point in model `M`'s space (primer coming soon) |
+| **The vector** | One point in model `M`'s space ([What Is an Embedding Model](/insights/what-is-an-embedding-model)) |
 | **The metadata** | `doc_id`, heading path, page, version, ACL. Filters cannot invent fields you did not copy onto the child |
 
 The tokenizer must be **that embedder's** tokenizer. Character counts are a rough proxy. A 512-token chunk in tiktoken is not 512 tokens in the E5 or GTE tokenizer.
@@ -253,7 +252,7 @@ The model is given a schema: section title, body. It proposes two segments, "Sto
 
 | Strategy | How it splits | Use when | Watch |
 | --- | --- | --- | --- |
-| **Parent-child (small-to-big)** | Index small children (sentence, proposition, sub-section). On hit, pack the parent (section, page, record) | Find wants precision; the child is unreadable alone | Store `parent_id`. Pack the parent, not five sibling children. Types-of-RAG (coming soon) treats this as an advanced retrieve shape |
+| **Parent-child (small-to-big)** | Index small children (sentence, proposition, sub-section). On hit, pack the parent (section, page, record) | Find wants precision; the child is unreadable alone | Store `parent_id`. Pack the parent, not five sibling children. [Types of RAG](/insights/types-of-rag) treats this as an advanced retrieve shape |
 | **Late chunking** | Run the long document through the encoder, then pool token states for each span | You want chunk vectors that still "saw" the whole doc | Needs a long-context embedder. Not a drop-in for every `M`. Re-eval the metric |
 | **Contextual prefix** | Prepend a short document summary or section title to each chunk **before** embed (the chunk stored for pack can stay raw) | Many similar policies ("refund" in three products) | The embed string and the pack string **diverge**. Log both. BM25 on the prefixed text will over-weight the title if you are not careful |
 

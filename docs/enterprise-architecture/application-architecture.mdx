@@ -1,0 +1,201 @@
+---
+title: Application Architecture
+sidebar_label: Application Architecture
+slug: /application-architecture
+description: "The application portfolio, integration style, and lifecycle, and the red flags that raise cost and make change fragile."
+---
+
+# Application Architecture
+
+Application Architecture defines the application landscape: what each system is responsible for, how systems integrate, and how the estate evolves.
+
+## The domain
+
+### Purpose
+
+This domain covers the portfolio, ownership, rationalisation, modernisation, APIs, domain boundaries, integration style, security, and resilience of applications. It turns business capabilities and data ownership into a set of systems with clear responsibilities.
+
+It does not redraw the capability map. It should be able to point at one. A system that implements no capability, or three capabilities that already have systems, is a portfolio decision waiting to happen.
+
+### Why it matters
+
+Applications are where change either stays local or ripples through a mesh of private interfaces. Duplicate products raise run cost. Point-to-point integration makes a small change a release of six systems. Unsupported products mean the next incident has no vendor and no patch.
+
+**Business impact:** high total cost of ownership and fragile change.
+
+## How to design it
+
+### Portfolio
+
+#### Portfolio and inventory
+
+The portfolio is the list of applications with enough facts to make a lifecycle decision. Minimum columns: name, purpose, capability served, business owner, technical owner, lifecycle state, integration style, and the data entities it creates.
+
+An inventory that is a spreadsheet of server names is not a portfolio. Start from capabilities and data domains, then attach systems. [Business Architecture](/enterprise-architecture/business-architecture) and [Data Architecture](/enterprise-architecture/data-architecture) are the joins.
+
+#### Ownership and lifecycle
+
+Every application has a business owner and a technical owner. Lifecycle states should be explicit: plan, build, run, contain, retire. "Legacy" is not a state. Unsupported, contained, and scheduled for retirement are states.
+
+A lifecycle roadmap is one of the corrective actions for this domain. It names the end date, the replacement or the retirement, and the integrations that must move first.
+
+#### Rationalisation
+
+Rationalisation compares applications that serve the same capability or the same value-stream stage and chooses invest, tolerate, migrate, or eliminate. Do it with the capability map in the room. Otherwise the loudest sponsor keeps both systems.
+
+Signals that two applications should be compared:
+
+- They create the same data entity.
+- They implement the same L2 capability.
+- Users export from one and import into the other.
+- Two roadmaps fund overlapping features.
+
+Rationalisation is a decision record, not a slogan to "simplify". Record what is kept, what is retired, and the date.
+
+#### Modernisation
+
+Modernisation changes how an application is hosted or structured so it can be changed safely. A common planning vocabulary, not a standard you must adopt verbatim:
+
+| Path | What changes |
+| --- | --- |
+| Rehost | Move the workload with as little redesign as possible |
+| Replatform | Move onto a managed platform with limited code change |
+| Refactor | Restructure the application to meet a target architecture |
+| Replace | Adopt another product or build a successor |
+| Retire | Remove the application and its integrations |
+
+Pick the path from the capability's future, the support position, and the cost of change. Rehosting an unsupported product onto a new cloud account does not retire it.
+
+### Interfaces
+
+#### API-led architecture
+
+API-led architecture exposes capabilities through deliberate interfaces instead of private database links and file drops. Group APIs by purpose: experience APIs for a channel, process APIs for a workflow, system APIs for a system of record. The names vary by method. The rule does not: consumers depend on a contract, not on another team's tables.
+
+API standards are a corrective action against point-to-point integration. A standard covers naming, versioning, authentication, errors, idempotency, and ownership of the contract. An API with no owner is a new form of the same tangle.
+
+#### REST and GraphQL
+
+REST models resources and uses HTTP semantics. GraphQL models a query schema so a client can ask for a shape of data in one request. Neither is an architecture by itself.
+
+Use REST when resource ownership and caching match the domain. Use GraphQL when many clients need different slices of an agreed graph and you can govern that schema. Do not introduce a graph as a way to hide five unowned databases. The ownership problem remains underneath.
+
+#### Events
+
+Event-driven architecture publishes facts that other systems may react to. It reduces some point-to-point coupling and adds a new contract: the event schema, the owner, and the retention of the stream.
+
+Use events when many consumers need to know that something happened and the producer should not call them one by one. Keep command-style requests on APIs when the caller needs a result now. [Integration Architecture](/enterprise-architecture/integration-architecture) covers orchestration, choreography, and event contracts.
+
+#### Integration patterns
+
+Application architecture decides which systems integrate and which style is allowed. The pattern catalogue (API, event, batch, messaging) should be small and standard. A new style requires an exception with an expiry.
+
+[Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/) is the long-standing reference for messaging patterns. Use it to name a pattern, not to justify an unowned channel.
+
+#### Messaging and event contracts
+
+A broker is a platform. The contract is the architecture object: event name, owner, schema, compatibility rules, and consumers. Schema changes are reviews, not producer-side surprises.
+
+Idempotent consumers, dead-letter handling, and replay belong in the standard before the second team publishes. Otherwise the estate grows topics that nobody can rebuild.
+
+### Shape and runtime
+
+#### Bounded contexts
+
+Domain-Driven Design (DDD) aligns software boundaries with business language. A bounded context is a boundary inside which a term has one meaning and one model. "Policy" in underwriting and "policy" in document management may be different contexts.
+
+Use bounded contexts to stop a single shared database from becoming the integration strategy. The context should line up with a capability and a data owner. Where it does not, the context map is telling you the capability model and the system model disagree.
+
+#### Microservices
+
+Microservices split an application into independently deployable services with their own data. They pay off when teams can release independently and the domain boundaries are real. They raise cost when every database table becomes a service and every call is synchronous.
+
+[Martin Fowler's architecture material](https://martinfowler.com/architecture/) and [microservices.io](https://microservices.io/) are practical references for the tradeoffs and the patterns. Adopt a service only when the bounded context, the team, and the operational readiness exist. A distributed monolith has the failure modes of a network and the release coupling of a monolith.
+
+#### Security
+
+Applications authenticate callers, authorise actions, validate input, and protect the data they are allowed to hold. Secrets do not live in source or in images. External and partner traffic terminates on a controlled edge.
+
+Detailed control patterns are in [Security Architecture](/enterprise-architecture/security-architecture). An application review still checks that the system of record is the one [Data Architecture](/enterprise-architecture/data-architecture) named, and that a new channel cannot write around it.
+
+#### Resilience
+
+| Practice | Why it is an application concern |
+| --- | --- |
+| Timeouts | A missing timeout turns a dependency failure into a thread pile-up |
+| Retries | Retries without a limit amplify an outage |
+| Idempotency | A retry must not create a second payment, order, or customer |
+| Circuit breakers | A failing dependency is shed so the caller can degrade |
+| Bulkheads | One noisy tenant or feature does not exhaust the process |
+
+These are design obligations on the service, not only infrastructure features. Platform resilience is covered in [Technology Architecture](/enterprise-architecture/technology-architecture).
+
+### Principles
+
+These rows are illustrative for a large enterprise, and for a bank in particular. They are not a mandated catalogue. The record format and the approval path are on [Architecture Principles](/enterprise-architecture/architecture-principles). API-first is written out in full there, as the specimen record.
+
+| Principle | Statement | Example |
+| --- | --- | --- |
+| Reuse before build | Existing applications and services should be reused where suitable. | Reuse an existing payments service rather than developing another. |
+| API-first | Applications should expose capabilities through governed APIs where appropriate. | Mortgage applications consume customer information through standard APIs. |
+| Loose coupling | Applications should minimise unnecessary dependencies. | Use asynchronous events instead of tightly coupled point-to-point integrations where suitable. |
+| Modular architecture | Applications should have clearly defined responsibilities and boundaries. | Separate payments, customer management, and lending capabilities. |
+| Cloud preferred | New workloads should consider approved cloud platforms by default. | Deploy a new digital banking service on an approved cloud platform. |
+| Lifecycle management | Applications must have defined ownership and lifecycle plans. | Retire unsupported legacy applications through a modernisation roadmap. |
+
+## When it is failing
+
+### Red flags and business impact
+
+| Red flag | What you see in a review |
+| --- | --- |
+| Duplicate applications | Two systems implement the same capability or create the same entity |
+| Point-to-point integration | Each new consumer adds a private interface, often to a database or a file |
+| Unsupported legacy systems | The vendor or the internal team no longer patches the product, and it still sits on a critical path |
+
+**Business impact:** high total cost of ownership and fragile change.
+
+### Corrective actions
+
+| Action | What "done" looks like |
+| --- | --- |
+| Application rationalisation | A decision, recorded, on invest, tolerate, migrate, or eliminate for the overlapping set |
+| API standards | A written contract standard that new interfaces follow, with an owner |
+| Lifecycle roadmap | Every critical application has a state and, where needed, a retirement or replacement date |
+
+### Example
+
+Hypothetical. An insurer discovers three claims-intake applications after a merger. Each has a private feed into finance. None is on support. The review does not start by picking a framework. It maps all three to the same capability, names one target owner, publishes an API standard for new intake, and puts two of the three on a retirement date. The remaining private feeds become exceptions with expiry, not a permanent design.
+
+## In the review
+
+### Checklist
+
+- Which capability and which data entity does this application own?
+- Is there already a system that owns them?
+- Who is the business owner and the technical owner?
+- What is the lifecycle state, and is unsupported software on a critical path?
+- Do new interfaces follow the API or event standard, or are they a private link?
+- Are timeouts, idempotency, and failure behaviour specified for each dependency?
+- Is the modernisation path named (rehost, replatform, refactor, replace, or retire)?
+
+### Artefacts
+
+- Application portfolio map joined to capabilities.
+- Application dependency diagram.
+- API reference architecture and the API standard.
+- Event-driven reference architecture.
+- Application modernisation roadmap.
+- Application lifecycle matrix.
+
+### Further reading
+
+- [Martin Fowler on software architecture](https://martinfowler.com/architecture/).
+- [microservices.io](https://microservices.io/) for microservice patterns.
+- [Enterprise Integration Patterns](https://www.enterpriseintegrationpatterns.com/).
+- [Confluent on event-driven architecture](https://www.confluent.io/learn/event-driven-architecture/), a vendor learning guide.
+- TOGAF application architecture guidance via [The Open Group](https://www.opengroup.org/togaf).
+
+### Related pages
+
+Previous: [Data Architecture](/enterprise-architecture/data-architecture). Next: [Technology Architecture](/enterprise-architecture/technology-architecture). Integration detail: [Integration Architecture](/enterprise-architecture/integration-architecture).

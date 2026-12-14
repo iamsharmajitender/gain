@@ -1,0 +1,128 @@
+---
+title: Security Architecture
+sidebar_label: Security Architecture
+slug: /security-architecture
+description: "Security architecture for identity, data protection, networks, applications, and response, as design obligations rather than a tool list."
+---
+
+# Security Architecture
+
+Security architecture places controls so that identity, data, applications, and infrastructure enforce the enterprise's intent. It is a design discipline. It is not a product shortlist and it is not a penetration-test report.
+
+## The domain
+
+### Purpose
+
+This page states the design obligations: principles, access, data protection, network segmentation, application and API security, threat modelling, secrets, and monitoring. Control implementation belongs to security engineering and operations. Architecture makes sure a solution cannot go live by skipping the obligation.
+
+[Technology Architecture](/enterprise-architecture/technology-architecture) owns platforms and baselines. [Data Architecture](/enterprise-architecture/data-architecture) owns classification intent and retention purpose. This page connects them to threats and to where controls sit.
+
+Nothing here is a procedure for attacking a system. Reviews should ask whether the control exists, who owns it, and how failure is detected.
+
+### Why it matters
+
+Missing security baselines are a technology red flag because they become vulnerabilities and outages, and because the cost of retrofitting identity and logging exceeds the cost of starting with them. Security architecture is how the baseline is designed once and reused.
+
+Regulatory obligations differ by sector and country. This page does not state a legal requirement. It tells you which design questions to answer, and to confirm the obligation with the team that owns it.
+
+## How to design it
+
+### Access
+
+#### Principles
+
+Write these into the [principles catalogue](/enterprise-architecture/architecture-principles) if the board adopts them. They are the cross-cutting set: about five, kept in the same catalogue as the domain rows, not in a second document. Illustrative statements:
+
+- Access is granted to an identity for a purpose, and it expires.
+- A resource enforces its own access decision. A perimeter is not the only control.
+- Secrets and keys are stored and rotated in a dedicated store.
+- Sensitive data is classified, encrypted in transit and at rest, and retained for a stated purpose.
+- Security events are logged on the same path as operational events, and someone is accountable for the alert.
+
+Treat the list as a starting point for your catalogue, not as a certification claim.
+
+#### Zero trust
+
+Zero trust is a design stance: do not trust a request because of the network it came from. Check identity, device or workload posture where you use it, and authorisation at the resource. Segment so that a compromise of one zone is not a compromise of the estate.
+
+The practical architecture objects are: an identity provider the enterprise actually operates, short-lived credentials, policy at the application or the gateway, and a network that denies by default between segments. A product named "zero trust" does not meet the stance if applications still trust the subnet.
+
+#### Identity and access
+
+Specify the human directory, the workload identity, the joiner-mover-leaver path, and how a privileged action is approved and recorded. Separate duties where the same person should not both change a control and be the only person who can see that they changed it.
+
+Application teams integrate with this path. They do not stand up a second user store for convenience. A second store is an exception with an expiry.
+
+For governed AI and tool access, identity and authorisation continue in [AI and Emerging Technology Architecture](/enterprise-architecture/ai-architecture) and in the [runtime governance playbooks](/playbooks/governance/runtime).
+
+### Protection
+
+#### Data protection and encryption
+
+Bind encryption, tokenisation or masking, and access logging to the data class from [Data Architecture](/enterprise-architecture/data-architecture). Keys live in a managed store, with an owner and a rotation expectation. Backups are covered by the same class: a restricted dataset copied to an open bucket is a design failure.
+
+Retention and deletion are implemented with the data owner. Security architecture confirms the control can be operated, including in backups and in analytical copies.
+
+#### Network
+
+Segment by sensitivity and by environment. Publish how a request crosses a boundary: gateway, firewall, private link, or service identity. Administrative access does not share the user path and is not left open "for the project".
+
+DNS, ingress, and egress are designed. Outbound traffic from a workload to anywhere on the internet is a choice, recorded, not a default.
+
+#### Application and API security
+
+APIs authenticate callers, authorise the action, validate input, and limit abuse. Tokens are scoped and short-lived. Errors do not leak internal structure to callers who should not see it. Write these rules into the API standard in [Application Architecture](/enterprise-architecture/application-architecture) so they are not rediscovered per project.
+
+Threat modelling, below, is how you decide which of these matters for a specific system.
+
+#### Secrets
+
+Secrets, keys, and certificates are issued from a store, injected at runtime, and rotated. They are not committed to source, baked into images, or shared in tickets. Workload identity is preferable to a long-lived shared secret where the platform supports it.
+
+A secret in a repository is an incident path, not a debt item you schedule for next year.
+
+### Detection
+
+#### Threat modelling
+
+For a system that holds sensitive data or takes a material action, record: the assets, the actors, the trust boundaries, the abuses you are designing against, and the control that addresses each. Update the model when the boundary changes.
+
+Keep the record short enough to review. A model that is not updated is trivia. This page does not prescribe a single notation. STRIDE is one public vocabulary for thinking about spoofing, tampering, repudiation, information disclosure, denial of service, and elevation of privilege. Use it if it helps the conversation. Name the abuses in your own words if it does not.
+
+#### Monitoring and response
+
+Security-relevant events (authentication failures, privilege changes, policy denials, data exports) land in the same operational observability platform or in a connected one, with retention that matches the investigation need. Someone owns the alert. An architecture review asks who is woken up, not only whether a log line exists.
+
+Detection and response procedures belong to the security operations team. Architecture's obligation is that the events exist, the clocks are comparable, and the system can be isolated without taking the whole estate down.
+
+## When it is failing
+
+### Risk and control mapping
+
+Map material threats to a control objective, an owner, and evidence. Where you use a public framework as a checklist of outcomes, [NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework) is a widely used source. The [NIST Risk Management Framework](https://csrc.nist.gov/pubs/sp/800/37/r2/final) describes a risk-management lifecycle. Adopting either is a local decision. Citing them does not mean a system is certified.
+
+Missing controls go to the risk register or the debt register with a date. They do not stay as a paragraph in a design document.
+
+## In the review
+
+### Checklist
+
+- Is there an identity path the enterprise operates, rather than a project-local user store?
+- Is authorisation enforced at the resource or at a governed gateway in front of it?
+- Does data classification drive encryption, access, and retention, including backups?
+- Are network segments and administrative paths explicit?
+- Were threats named for this boundary, with a control for each material one?
+- Are secrets out of source code and images?
+- Who receives the security alert, and can the workload be isolated?
+
+### Artefacts
+
+- Security principles in the shared catalogue.
+- A zone and identity diagram for the reference architecture.
+- A threat-model record for material systems.
+- A control-to-owner map.
+- Baseline requirements contributed to the [technology standards catalogue](/enterprise-architecture/technology-standards).
+
+### Related pages
+
+[Technology Architecture](/enterprise-architecture/technology-architecture) · [Data Architecture](/enterprise-architecture/data-architecture) · [AI and Emerging Technology Architecture](/enterprise-architecture/ai-architecture)

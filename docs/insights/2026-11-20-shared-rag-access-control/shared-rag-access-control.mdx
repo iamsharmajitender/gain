@@ -11,7 +11,6 @@ tags:
   - compliance
   - system-design
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-20
 ---
 
@@ -95,7 +94,7 @@ Three facts have to be true before the layout matters.
 
 **Identity is settled before search.** The platform knows the caller: tenant, roles, groups, clearance, and any document list the identity system will vouch for. [Agent Identity](/insights/agent-identity) splits who is asking from which software is acting. Both belong on the audit record. The bearer token stays in the application. It does not travel into the model prompt.
 
-**Every chunk inherits the document.** Security metadata is written at ingest, onto each chunk, from the source document's domain, classification, and ACL. A chunk without that metadata is invisible to a fail-closed filter. The RAG ingest pipeline (coming soon) is the place that stamp belongs. Re-embed when the embedding model changes. Re-stamp when the ACL changes, or re-check the source list at query time so a stale stamp cannot admit a revoked file.
+**Every chunk inherits the document.** Security metadata is written at ingest, onto each chunk, from the source document's domain, classification, and ACL. A chunk without that metadata is invisible to a fail-closed filter. The [RAG ingest pipeline](/insights/rag-ingest-pipeline) is the place that stamp belongs. Re-embed when the embedding model changes. Re-stamp when the ACL changes, or re-check the source list at query time so a stale stamp cannot admit a revoked file.
 
 **The policy decision sits outside the model.** Role-based access control names roles. Attribute-based access control compares attributes: clearance to classification, employment type, geography, purpose. A document ACL names people or groups on that file. Those are inputs to a decision. The decision is allow, deny, or step-up, made by a policy point the model cannot edit. [Policy-Governed Agent Runtime](/insights/policy-governed-agent-runtime) is that shape for tool calls. Retrieval is one of those calls.
 
@@ -253,7 +252,7 @@ Run one enterprise control, and let every RAG application call it.
 
 **At query.** Resolve the caller. Ask the policy point whether this search may run, and which domains, classifications, and groups are in scope. Compile that verdict into a fail-closed filter. Search only the indexes the verdict allows, with the filter pushed into the store. Re-check returned document ids against the source ACL. Rerank and pack only what survives. Hand that pack to the model.
 
-**At audit.** Log the caller, the agent identity if a tool proposed the search, the policy version, the filter that actually ran, and the document ids admitted. Leave the text of refused chunks out of the trace. The RAG retrieval pipeline (coming soon) is this path in sequence. [G.A.I.N RAG](/frameworks/gain-rag) is the same boundary stated as platform principles: policy before search, validation before the user sees the answer.
+**At audit.** Log the caller, the agent identity if a tool proposed the search, the policy version, the filter that actually ran, and the document ids admitted. Leave the text of refused chunks out of the trace. The [RAG retrieval pipeline](/insights/rag-retrieval-pipeline) is this path in sequence. [G.A.I.N RAG](/frameworks/gain-rag) is the same boundary stated as platform principles: policy before search, validation before the user sees the answer.
 
 ```mermaid
 flowchart TB

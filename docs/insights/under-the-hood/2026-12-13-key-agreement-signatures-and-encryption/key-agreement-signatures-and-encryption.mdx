@@ -1,0 +1,168 @@
+---
+slug: key-agreement-signatures-and-encryption
+title: "Key Agreement, Signatures, and Data Encryption Under the Hood"
+description: "How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces."
+image: ./key-agreement-signatures-and-encryption.png
+tags:
+  - platforms-engineering
+  - exp
+  - under-the-hood
+  - compliance
+  - quantum-computing
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-13
+---
+
+<br/>
+![Three cryptography jobs, with post-quantum replacements for key agreement and signatures](./key-agreement-signatures-and-encryption.png)
+
+# Key Agreement, Signatures, and Data Encryption Under the Hood
+
+*A session proves who you are talking to, agrees a secret, then hides the records. Only the first two jobs change.*
+
+A banking connection does three jobs before a customer sees a balance. A signature check proves the server. Key agreement creates a secret the two sides share. Data encryption hides every record with that secret.
+
+The executive briefing, [Post-Quantum Cryptography: The Emerging Encryption Threat](/insights/post-quantum-cryptography-threat), names which of those jobs a quantum computer breaks. This explainer is how each job is done today, and what replaces it.
+
+This is an **explainer**: three jobs, the algorithms that do them now, and the post-quantum replacement for each.
+
+:::tip[THE CLAIM]
+**Key agreement and digital signatures are the public-key jobs. Data encryption is AES. Post-quantum cryptography replaces the first two. AES-256 stays.**
+:::
+
+<!-- truncate -->
+
+## The three jobs in one session
+
+[Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) separates the two families. Asymmetric cryptography distributes trust and agrees secrets. Symmetric cryptography protects the bytes at volume. A production session uses both, in this order. Today the signature is RSA or ECDSA, the shared secret comes from ECDHE, and AES-GCM hides the records.
+
+```mermaid
+flowchart LR
+    TSign["1. Signature: RSA or ECDSA"] --> TAgree["2. Key agreement: ECDHE"]
+    TAgree --> TEnc["3. Records: AES-GCM"]
+
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class TSign,TAgree gate
+    class TEnc runtime
+```
+
+<br/>
+
+1. **Signature.** The server presents a certificate. That certificate is a signature chain. The browser checks it and learns which public key belongs to that name.
+2. **Key agreement.** The two sides create a shared secret for this session. On the public internet that secret is not mailed across as a file. Each side computes it.
+3. **Data encryption.** AES takes that secret, derives the session keys, and encrypts the records.
+
+:::tip[TAKEAWAY]
+The signature names the peer. Key agreement makes the secret. AES spends the secret on the bytes. The quantum exposure sits on the first two.
+:::
+
+## Key agreement today
+
+Elliptic-curve Diffie-Hellman, in the ephemeral form TLS uses (ECDHE), is how a new session gets its secret.
+
+Each side generates a fresh key pair for this handshake and discards the private key when the handshake ends. They exchange the public values. Each side combines its own private key with the other side's public key. Both arrive at the same shared secret. An observer sees the public values. The elliptic-curve problem is what stops that observer from computing the secret. A key derivation step then turns the shared secret into the AES keys for this session.
+
+RSA does a different shape of the same job. One side picks a secret and encrypts it to the other side's public key. Only the matching private key opens it. TLS 1.3 dropped that pattern from the handshake. It remains in older estates, and anywhere a data key is wrapped with an RSA public key.
+
+Shor's algorithm is built for both hard problems: factoring for RSA, and the elliptic-curve problem for ECDHE. A cryptographically relevant quantum computer running it recovers the shared secret from a recorded handshake.
+
+**ML-KEM** (FIPS 203) is the standardised replacement. It is a key encapsulation mechanism. The recipient publishes an encapsulation key. The sender uses that key and produces two results: a short ciphertext, and a shared secret. The recipient uses its private key on the ciphertext and obtains the same shared secret. The secret is not the ciphertext. The hard problem underneath is not factoring, and it is not an elliptic curve. Known quantum techniques do not collapse it.
+
+How elliptic curves run ECDHE is [ECC Explained](/insights/ecc-encryption-under-the-hood). How ML-KEM works in detail is [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms).
+
+:::tip[TAKEAWAY]
+Today the shared secret comes from ECDHE, or from an RSA wrap in older systems. ML-KEM is the replacement. During the transition the two run together.
+:::
+
+## Digital signatures today
+
+A signature leaves the document readable. Its job is to prove who produced it, and that nobody changed it afterwards.
+
+The signer takes a fingerprint of the message, a hash such as SHA-256, SHA-384, or SHA-512, and seals that fingerprint with a private key. RSA and ECDSA are the schemes that do the sealing today. Anyone with the matching public key can check the seal. Change one bit of the message and the fingerprint changes. The check fails.
+
+Certificates, code signatures, and signed firmware are this job. The private key stays secret. The public key is what everyone else uses to check.
+
+Shor's algorithm breaks the sealing step when that step is RSA or ECDSA. The hash is a different tool. Shor's algorithm is not aimed at SHA-256. Longer hashes, SHA-384 and SHA-512, are the ones named beside the new signature algorithms for systems that will still be in use after 2030.
+
+**ML-DSA** (FIPS 204) is the general-purpose replacement. **SLH-DSA** (FIPS 205) is the hash-based option where a more conservative signature is required. Both still seal a fingerprint. The keys change algorithm. The job stays the same.
+
+[RSA Explained](/insights/rsa-explained) owns the RSA half. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) owns the hash and the classical signature.
+
+:::tip[TAKEAWAY]
+A signature is a sealed fingerprint. RSA and ECDSA do that sealing today. ML-DSA replaces them for general use. SLH-DSA is the conservative alternative.
+:::
+
+## Data encryption today
+
+AES hides the bytes. The same secret key locks them and unlocks them. In a session that key is derived from the key-agreement secret, used for that session, and then discarded. AES-GCM also attaches a tag, so a changed ciphertext fails the check instead of turning into data that looks real.
+
+At rest, the job is the same and the lifetime is longer. A data encryption key, itself an AES key, encrypts the rows or the backup. That data key is often wrapped with a public-key algorithm. The lock on the rows lasts only as long as the wrap around its key. Copy the wrapped key and the ciphertext, and a later break of the wrap opens the rows.
+
+Grover's algorithm is the quantum result that touches AES. It cuts the cost of searching for the key to about the square root of the classical effort. That is why AES-128 deserves a harder look, and why AES-256 remains the comfortable choice. AES does not inherit Shor's break. Bulk encryption stays in the AES family.
+
+[AES Explained](/insights/aes-encryption-under-the-hood) owns the mode, the key lengths, and the tag.
+
+:::tip[TAKEAWAY]
+AES-256 continues to encrypt the data. The change that cannot wait is the key agreement, or the wrap, that delivered the AES key.
+:::
+
+## What the handshake becomes
+
+The order of the three jobs stays. The algorithms in the first two change. ML-DSA seals the certificate. Key agreement runs ML-KEM together with ECDHE. AES-256 still hides the records.
+
+```mermaid
+flowchart LR
+    FSign["1. Signature: ML-DSA"] --> FAgree["2. Key agreement: ML-KEM and ECDHE"]
+    FAgree --> FEnc["3. Records: AES-256"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class FSign,FAgree process
+    class FEnc runtime
+```
+
+<br/>
+
+| Job | Today | After the move |
+| --- | --- | --- |
+| Key agreement | ECDHE. Older estates still wrap a secret with RSA. | ML-KEM. Hybrid agreement runs ECDHE and ML-KEM together, and the session secret depends on both. |
+| Digital signature | RSA or ECDSA over a hash. | ML-DSA for general use. SLH-DSA where a conservative signature is required. |
+| Data encryption | AES-GCM with a session key or a data key. | AES-256. |
+
+Hybrid key agreement is the bridge. The session secret depends on both halves. A flaw found in the newer algorithm leaves the classical half standing. A later quantum break of the classical half leaves the post-quantum half standing. Hybrid has an end date. It is how TLS moves while the systems already installed catch up.
+
+```mermaid
+flowchart TB
+    Ecdhe["ECDHE secret"] --> Mix["Session secret"]
+    Kem["ML-KEM secret"] --> Mix
+    Mix --> Aes["AES-256 on the records"]
+
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Ecdhe gate
+    class Kem process
+    class Mix,Aes runtime
+```
+
+<br/>
+
+Australia's Information Security Manual, in the December 2026 Guidelines for cryptography, tells designers of equipment, applications, and libraries that will be used beyond 2030 to support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by 2030.
+
+[HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the session this sits on: a short asymmetric agreement, then symmetric encryption of every record. The record step stays in the AES family. The agreement step changes.
+
+[How Does Encryption Work?](/insights/how-encryption-works) is the vocabulary of plaintext, ciphertext, and keys. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) is the migration: certificates, HSMs, and the order of the cutover.
+
+:::tip[TAKEAWAY]
+Replace key agreement with ML-KEM, signatures with ML-DSA or SLH-DSA, and keep AES-256 on the records. Hybrid agreement is the bridge, with an end date.
+:::
+
+## Final takeaway
+
+A connection proves identity with a signature, creates a shared secret with key agreement, and hides the records with AES. Shor's algorithm is aimed at the first two when they use RSA or elliptic curves. ML-KEM replaces key agreement. ML-DSA replaces signatures for general use, and SLH-DSA is the conservative signature. AES-256 stays. A recorded handshake is the copy you cannot claw back once its agreement can be unwound. That is why the public-key step moves first.
+

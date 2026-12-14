@@ -22,7 +22,7 @@ This is not `write-insight`. Do not fatten the System Design essay. Do not creat
 
 **Parent optional.** A System Design insight under `docs/insights/system-design/` may be the parent. A standalone architecture page has no parent. Do not refuse the page for that.
 
-**This site only.** Companion is an MDX page under **`docs/architecture/{slug}/`**. URL is **`/architecture/{slug}`**. A page with a parent is discovered from **one link on that insight** and stays `unlisted: true` after publish. A standalone page has no parent link and stays listed on `/architecture`. Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting: `draft: true` only. At publish (`@remove-draft`): drop `draft`. Set `unlisted: true` only when a parent insight exists. Never an Insights card, homepage tab, navbar item, or docs sidebar entry.
+**This site only.** Companion is an MDX page under **`docs/architecture/{slug}/`**. URL is **`/architecture/{slug}`**. A page with a parent is discovered from **one link on that insight** and stays `unlisted: true` after publish. A standalone page has no parent link and stays listed on `/architecture`. Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting: `draft: true` only. At publish (`@remove-draft`): drop `draft`. Set `unlisted: true` only when a parent insight exists. Never an Insights card, a navbar item, or a docs sidebar entry. A published standalone page can appear on the homepage Architecture tab (eight titles, newest first). A page with a parent stays unlisted and off that tab.
 
 **Packet order is fixed** (these headings, this order):
 

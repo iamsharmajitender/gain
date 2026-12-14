@@ -30,5 +30,6 @@ export const publishedInsightTypeTags = [
 
 export const publishedInsightSeriesTags = [
   "system-design",
-  "under-the-hood"
+  "under-the-hood",
+  "deep-dive"
 ] as const;

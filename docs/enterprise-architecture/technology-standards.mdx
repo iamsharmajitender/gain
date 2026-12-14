@@ -1,0 +1,109 @@
+---
+title: Technology Standards Catalogue
+sidebar_label: Technology Standards
+slug: /technology-standards
+description: "How to run an approved technology stack: status, ownership, lifecycle, exceptions, and review cadence."
+---
+
+# Technology Standards Catalogue
+
+The technology standards catalogue is the list of what the enterprise allows, under what conditions, and who can change that answer. It is the enforceable form of [Technology Architecture](/enterprise-architecture/technology-architecture).
+
+## The domain
+
+### Purpose
+
+A standard entry covers a product, a protocol, or a baseline configuration. It has a status, an owner, a version policy, and a review date. Teams consult it before they introduce a platform. The architecture review board consults it before they approve an exception.
+
+Principles explain why. The catalogue says what. A design that needs a product the catalogue has never heard of is either a candidate for inclusion or an exception. It is not a quiet install.
+
+### Why it matters
+
+Uncatalogued technology is how end-of-life platforms and missing baselines return. Every new database, identity provider, and cluster is a future patching and skills obligation. The catalogue makes that obligation visible before the purchase.
+
+Technology standards are also the corrective action for the technology-domain red flags. A baseline that is written down and applied is how "missing security baselines" gets closed.
+
+## How to design it
+
+### Status and the entry
+
+#### Status values
+
+| Status | Meaning for a new workload | Meaning for an existing workload |
+| --- | --- | --- |
+| Approved | Allowed inside the documented baseline | Keep within the version policy |
+| Conditional | Allowed only if the named precondition is true | Fix the precondition or move |
+| Deprecated | Not for new use | Plan the exit before the review date |
+| Prohibited | Not allowed | Existing use needs an exception with an expiry, then removal |
+
+Use these four words only. Local synonyms ("strategic", "tactical", "legacy") decay into noise.
+
+#### What an entry contains
+
+| Field | Content |
+| --- | --- |
+| Name and version range | The product or the baseline, not "databases" |
+| Status | Approved, conditional, deprecated, or prohibited |
+| Purpose | The problem it is allowed to solve |
+| Owner | The role that can change the status |
+| Baseline | Required configuration: identity, logging, encryption, network, backup |
+| Lifecycle | How versions are picked up and how old versions are retired |
+| Alternatives | The approved option a team should use instead, if this one is refused |
+| Review date | When the status is confirmed again |
+
+### Choosing and running the catalogue
+
+#### Selection criteria
+
+When a team proposes a new standard, ask:
+
+- Which capability and which NFR does it serve?
+- Is an approved product already fit?
+- Who will patch, operate, and pay for it in two years?
+- Does it meet the security baseline, or does it require a compensating control?
+- What is the exit if the vendor or the project fails?
+- Which data classes may it hold?
+
+A proof of concept is not a standard. Give it a time box and a decision date.
+
+#### Ownership
+
+The catalogue has one owner (usually the technology domain architect or the head of architecture). Each entry has a product or platform owner who runs the baseline. Business owners do not pick infrastructure products in isolation, and platform teams do not add a product because a project is late. Both come through the entry.
+
+#### Version and lifecycle
+
+State the supported versions, the date new deployments must be on them, and the date old versions become prohibited. Tie those dates to vendor support where the vendor publishes them. An entry without a version is how "approved" software sits unpatched.
+
+End-of-life items move to deprecated and then prohibited. They also appear on the [obsolescence view](/enterprise-architecture/technology-architecture) and the [roadmap](/enterprise-architecture/architecture-roadmaps).
+
+#### Review cadence
+
+Review the whole catalogue at least annually, and review any entry when vendor support changes, when a major incident involves it, or when a second exception is requested. Publish the result. A catalogue that lives in a slide from last year will not be followed.
+
+## When it is failing
+
+### Exceptions and waivers
+
+An exception names the entry, the scope, the reason, the compensating control, the owner, and the expiry. The process is the same as in [Architecture Governance](/enterprise-architecture/architecture-governance). A repeated exception against the same entry is a signal to change the standard or to fund the remediation, not to keep waiving it.
+
+## In the review
+
+### Checklist
+
+- Is the product already in the catalogue, and at which status?
+- Is the version inside the allowed range?
+- Does the deployment meet the baseline, with evidence?
+- If not, is there an exception with an owner and an expiry?
+- Who pays for and patches this in two years?
+- When is the entry next reviewed?
+
+### Artefacts
+
+- The catalogue itself, in the repository, with the fields above.
+- The baseline configuration referenced by approved entries.
+- The exception register filtered by standard.
+- A short "how to request a standard" path so teams do not bypass the list.
+
+### Related pages
+
+[Technology Architecture](/enterprise-architecture/technology-architecture) · [Architecture Principles](/enterprise-architecture/architecture-principles) · [Security Architecture](/enterprise-architecture/security-architecture)

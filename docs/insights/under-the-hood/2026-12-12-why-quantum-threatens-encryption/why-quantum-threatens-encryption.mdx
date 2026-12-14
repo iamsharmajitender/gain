@@ -1,0 +1,138 @@
+---
+slug: why-quantum-threatens-encryption
+title: "Why Quantum Computing Threatens Today's Encryption"
+description: "A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet."
+image: ./why-quantum-threatens-encryption.png
+tags:
+  - platforms-engineering
+  - exp
+  - under-the-hood
+  - compliance
+  - quantum-computing
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-12
+---
+
+<br/>
+![A fault-tolerant quantum computer recovers an RSA and elliptic-curve private key via Shor, while AES-256 remains a vast search under Grover](./why-quantum-threatens-encryption.png)
+
+# Why Quantum Computing Threatens Today's Encryption
+
+Ordinary computers attack RSA by factoring and elliptic curves by solving a discrete logarithm, and both hunts are too expensive at the sizes banks deploy. A quantum computer does not win by being a faster laptop at the same hunt. It runs a different algorithm, Shor's algorithm, that turns those two hunts into a period-finding problem a large enough machine can finish. AES is left as a search problem. Grover's algorithm speeds that search up by a square root, which is a reason to prefer AES-256, not a reason to retire AES.
+
+This article is the machine and the two algorithms. The RSA construction is [RSA Explained](/insights/rsa-explained). The curve is [ECC Explained](/insights/ecc-encryption-under-the-hood). The block cipher is [AES Explained](/insights/aes-encryption-under-the-hood). What a bank does about recordings it cannot decrypt yet is [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later).
+
+:::tip[THE CLAIM]
+**Shor's algorithm removes the hard problem under RSA and elliptic-curve keys, once a fault-tolerant machine can run it at deployed sizes. Grover's algorithm only square-roots the search for an AES key.** No such machine has broken a production key. The mathematics is already public, and the ciphertext already recorded does not wait.
+:::
+
+<!-- truncate -->
+
+:::info[In this series]
+Part 7 of 12. The locks themselves are [RSA Explained](/insights/rsa-explained), [ECC Explained](/insights/ecc-encryption-under-the-hood), and [AES Explained](/insights/aes-encryption-under-the-hood).
+:::
+
+## Conventional computers and quantum computers
+
+A conventional computer stores bits, each a 0 or a 1, and applies gates that flip and combine them. Factoring a 2048-bit RSA modulus on that machine means running the best known classical method, the general number field sieve, until a prime falls out. The cost of that method at 2048 bits is why RSA-2048 is still standing in public.
+
+A quantum computer stores qubits and applies quantum gates. The useful difference for cryptography is not a slogan about trying every key at once. It is that some problems, hidden periods in particular, have a quantum algorithm whose cost grows gently as the key grows, while the classical cost grows brutally. RSA and elliptic curves were built on problems of the second kind. They are exposed to an algorithm of the first kind.
+
+The machines in laboratories today have more physical qubits than the toys of a decade ago, and they can run small demonstrations. A demonstration that factors a tiny integer, or that runs a few logical operations, is a research result. A break of RSA-2048 or of P-256 is a different object. The name used in standards for the second object is a **cryptographically relevant quantum computer**: a machine that can run Shor's algorithm against a key size people actually deploy, and finish while the answer still matters.
+
+:::tip[TAKEAWAY]
+**A quantum computer threatens banking cryptography when it can run Shor's algorithm on a real key, not when it has a larger qubit count on a slide.** That machine is the cryptographically relevant one, and it has not arrived.
+:::
+
+## What a qubit is
+
+A qubit is the quantum stand-in for a bit. A bit is 0 or 1. A qubit can be prepared in a superposition, a combination of 0 and 1, and in combinations with other qubits called entanglement. When the computation measures a qubit, it gets a classical bit, 0 or 1, with probabilities the computation was designed to shape.
+
+Superposition is not "the qubit is both keys, so the search is free." Measurement returns one outcome. The engineering of a quantum algorithm is arranging the amplitudes so the outcome you want is the likely one. Shor's algorithm does that for a period. Grover's algorithm does that for a marked item in an unstructured list, and it still needs about a square root as many steps as the list is long.
+
+Physical qubits are noisy. They lose their state, they pick up errors from the environment, and a long computation on raw hardware falls apart. That is why a count of physical qubits is not a count of useful qubits.
+
+:::tip[TAKEAWAY]
+**A qubit is a physical system that is put into superposition and then measured.** The cryptographic algorithms depend on shaping that measurement, on a machine stable enough to finish.
+:::
+
+## What quantum error correction is
+
+Quantum error correction encodes one stable **logical qubit** into many noisy **physical qubits**, and it continually detects and repairs errors without measuring the logical state in a way that destroys the computation. The surface code is the family of schemes most public estimates assume. The overhead is large: hundreds or thousands of physical qubits per logical qubit in the estimates people cite, depending on the error rate of the hardware and the length of the computation.
+
+Shor's algorithm against RSA-2048 needs a long, deep circuit, not a handful of perfect qubits. Published resource estimates have fallen over the years as the circuits and the codes improved, and they still describe a fault-tolerant machine well beyond what laboratories operate. Treat any single headline number of qubits as a snapshot of a paper, not as a delivery date. The direction of the papers is that the bill is finite and is being reduced. The existence of the bill is why a bank plans. The size of the bill is why the plan is a migration, not an incident response this quarter.
+
+Error correction is also why "we bought a quantum processor" and "we can forge our certificates" are different sentences. The processor is the physical layer. The attack needs the logical layer, at scale, for long enough.
+
+:::tip[TAKEAWAY]
+**Error correction turns many noisy physical qubits into fewer stable logical qubits.** Cryptographic attacks need that stable layer, run to completion. Today's devices are still on the noisy side of that line.
+:::
+
+## Shor's algorithm
+
+Shor's algorithm finds the period of a function: the secret cycle length hidden in a calculation you can write down from public data. A quantum Fourier transform reads that length out of a superposition of many inputs. Classical arithmetic then converts a usable period into the secret the cryptosystem was hiding. Some runs produce a useless period. The algorithm retries. The expected number of tries is modest. The expensive part is the quantum period-finding, not the retries.
+
+For **RSA**, the public modulus N defines a repeating power. The period is fixed by the unknown primes. A good period factors N. Key generation then produces the private exponent. [RSA Explained](/insights/rsa-explained) is the exponent and the padding. Padding does not remove the period.
+
+For **elliptic curves**, the public point and the base point define a function whose period encodes the secret integer. The same period-finding idea, on that function, produces the integer. ECDH agreements that used it, and ECDSA signatures that depend on it, then fall. [ECC Explained](/insights/ecc-encryption-under-the-hood) is the integer and the point. A larger curve increases the machine. It does not change the algorithm.
+
+Shor's algorithm has been public since 1994. What has been missing is the fault-tolerant computer. That split is the whole planning problem: the break is not a surprise idea. The surprise, when it comes, is a machine.
+
+```mermaid
+flowchart LR
+    Pub["Public key<br/>RSA modulus or curve point"] --> Fn["Function with<br/>a hidden period"]
+    Fn --> Qft["Quantum Fourier transform<br/>reads the period"]
+    Qft --> Classic["Classical arithmetic<br/>primes or secret integer"]
+    Classic --> Priv["Private key"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Pub actor
+    class Fn,Qft process
+    class Classic gate
+    class Priv action
+```
+
+<br/>
+
+:::tip[TAKEAWAY]
+**Shor's algorithm measures a hidden period and the private key falls out.** RSA's period hides the primes. A curve's period hides the secret integer. One algorithm, two presentations.
+:::
+
+## Grover's algorithm
+
+Grover's algorithm searches an unstructured list. If a classical search expects N trials, Grover's algorithm expects about a square root of N quantum trials. There is no known way to turn a well-designed block cipher into a period problem and then use Shor's algorithm on it. AES stays in Grover's column.
+
+| Algorithm | Problem it faces | Quantum algorithm | Planning result |
+| --- | --- | --- | --- |
+| RSA | Factoring | Shor | Replace key transport and signatures |
+| ECDH, ECDSA | Discrete logarithm | Shor | Replace agreement and signatures |
+| AES-128 | Search a 128-bit key | Grover, abstractly about 2 to the 64 | Too thin for long-term data |
+| AES-256 | Search a 256-bit key | Grover, abstractly about 2 to the 128 | Keep. This is the long-term width |
+| SHA-256 | Preimage search, and a thinner collision margin | Grover, and quantum collision methods | Prefer SHA-384 or SHA-512 for long-term signatures |
+
+The square root is the planning number. It is not a stopwatch. Grover's algorithm must be run as a coherent computation, and splitting it across many quantum computers does not divide the time the way a classical search farm does. [AES Explained](/insights/aes-encryption-under-the-hood) keeps that nuance next to the mode and the nonce. The architectural consequence is still: do not promise AES-128 for archives that must stay secret for decades, and do not invent a new bulk cipher when AES-256 absorbs the penalty.
+
+:::tip[TAKEAWAY]
+**Grover's algorithm is a square-root search. Shor's algorithm is a collapse of factoring and discrete logs.** AES-256 is sized for the first. RSA and elliptic curves have no size that survives the second.
+:::
+
+## Why RSA and ECC are vulnerable, and why AES is not in the same way
+
+RSA and elliptic curves are different tools. RSA publishes a product of primes and is how older paths wrap a key and how many certificates still sign. Elliptic curves publish a point and are how modern TLS agrees a session key and how many new certificates sign. They are not interchangeable. A bank that "moved from RSA to ECC" improved size and speed. It stayed inside the set of problems Shor's algorithm targets.
+
+AES is the cipher on the bytes after either of those bootstraps. When Shor's algorithm recovers the private key that agreed or wrapped the AES key, the AES ciphertext opens because the key is now known, not because the block cipher failed. Ciphertext whose key never left an HSM, and was never agreed on a classical handshake, does not open by that route.
+
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. That is the response this vulnerability allows. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) names the algorithms. The executive briefing [Post-Quantum Cryptography: The Emerging Encryption Threat](/insights/post-quantum-cryptography-threat) is the decision in front of the mechanism.
+
+:::tip[TAKEAWAY]
+**RSA and ECC fall to Shor's algorithm. AES faces Grover's algorithm and stays, at 256 bits, with margin.** Breaking the handshake and then reading AES is the incident. Breaking AES-256 by search is not the incident this series is about.
+:::
+
+## Final takeaway
+
+A conventional computer fails to factor RSA-2048 and fails to recover an elliptic-curve integer because those searches are too large. A quantum computer, once it has enough error-corrected logical qubits to finish Shor's algorithm, finds the hidden period and the private key follows. Grover's algorithm only square-roots an AES key search, so AES-256 remains the symmetric cipher. The machine that can do the first attack is not here. The algorithm is. Recorded handshakes and long-lived signatures are already living on that difference.

@@ -9,12 +9,13 @@ id: {companion-slug}
 slug: /{companion-slug}
 title: "{Story}: High-level architecture"
 description: "{One line: services, APIs, store keys, and the request path for this system.}"
+date: {YYYY-MM-DD}
 draft: true
 pagination_prev: null
 pagination_next: null
 ```
 
-Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting, `draft: true` only. At publish, remove `draft`. Set `unlisted: true` only when a parent System Design insight exists. A standalone page stays listed on `/architecture`. Do not add insight `tags`, `authors`, `homepage`, or `date`.
+Docusaurus docs cannot be `draft` and `unlisted` at once. While drafting, `draft: true` only. At publish, remove `draft`. Set `unlisted: true` only when a parent System Design insight exists. A standalone page stays listed on `/architecture` and can appear on the homepage Architecture tab. Do not add insight `tags`, `authors`, or `homepage`. Set `date` to the day the page is written (`YYYY-MM-DD`).
 
 ## Open and close
 

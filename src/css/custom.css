@@ -4641,6 +4641,19 @@ html[data-architecture-index] .gain-view-counter {
   margin: 0;
 }
 
+.gain-architecture-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 1.25rem;
+  font-size: 0.9rem;
+  color: var(--gain-text-muted);
+}
+
+.gain-architecture-meta time {
+  color: var(--gain-text-muted);
+}
+
 .theme-doc-markdown:has(.gain-architecture-index) {
   max-width: none;
 }

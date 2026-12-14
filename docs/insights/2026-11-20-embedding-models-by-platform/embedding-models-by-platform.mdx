@@ -9,7 +9,6 @@ tags:
   - rag
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-20
 ---
 
@@ -20,7 +19,7 @@ date: 2026-11-20
 
 The question that shows up in design reviews is "which embedding model is best?" The question that decides the index is narrower: which platform already holds this corpus, and which vector length will you store for the life of that index. A leaderboard row does not survive a residency review, a 512-token truncation, or a Friday swap from 1,536 dimensions to 3,072.
 
-This is a **decision guide**: a November 2026 catalog of the embedding models on the major clouds and model APIs, the dimension each one actually returns, and the job each one is for. [RAG Is Not a Database](/insights/rag-is-not-a-database) is the pipeline around the map. A companion on how to freeze the map (window, prefixes, metric, re-embed) is coming soon, as is the primer on what an embedding model is.
+This is a **decision guide**: a November 2026 catalog of the embedding models on the major clouds and model APIs, the dimension each one actually returns, and the job each one is for. [RAG Is Not a Database](/insights/rag-is-not-a-database) is the pipeline around the map. A companion on how to freeze the map (window, prefixes, metric, re-embed) is [Embedding Models for RAG](/insights/embedding-models-for-rag), as is the primer [What Is an Embedding Model](/insights/what-is-an-embedding-model).
 
 Specs below were checked against vendor cards in November 2026. Model ids, defaults, and legal shorten lists move. Re-read the card before you pin a production key.
 
@@ -51,7 +50,7 @@ Each table is the contract for one model, not a quality ranking.
 | **Input mode** | `input_type`, `task`, or purpose enum, the same way at ingest and query | Neighbours rotate. Search quality drops with no error |
 | **When** | The job this row is for | A code model on HR policy, or a 256-token image model on long memos |
 
-Dimension is storage, latency, and recall at once. A float32 vector is 4 bytes times the length: 1,024 dimensions is about 4 KB, 1,536 is about 6 KB, 3,072 is about 12 KB, before the index. Shorter vectors fit more points in memory and scan faster. Longer vectors keep more of the model's ranking signal. Matryoshka (MRL) models are trained so a prefix of the vector still ranks. Use the API's shorten parameter. If you slice the array yourself, L2-normalize again or cosine and inner product stop agreeing. A cosine-versus-inner-product guide is coming soon.
+Dimension is storage, latency, and recall at once. A float32 vector is 4 bytes times the length: 1,024 dimensions is about 4 KB, 1,536 is about 6 KB, 3,072 is about 12 KB, before the index. Shorter vectors fit more points in memory and scan faster. Longer vectors keep more of the model's ranking signal. Matryoshka (MRL) models are trained so a prefix of the vector still ranks. Use the API's shorten parameter. If you slice the array yourself, L2-normalize again or cosine and inner product stop agreeing. A cosine-versus-inner-product guide is [Cosine Similarity in RAG](/insights/cosine-similarity-in-rag).
 
 MTEB is a public average. It is not your policy corpus, your ticket language, or your mix of ids and paraphrases. Use the tables to build a shortlist of two, then score them on a golden set you own.
 

@@ -8,7 +8,6 @@ tags:
   - arch
   - system-design
 authors: [iamsharmajitender]
-draft: true
 date: 2026-08-04
 ---
 
@@ -23,7 +22,7 @@ import Details from '@theme/Details';
 
 A load balancer spreads traffic. It does not invent capacity. If every client that lands on the VIP can call `POST /shows/{showId}/hold`, you still melt auth, booking, inventory, and payments in the same second. The virtual waiting room sits **in front of the book path**. The crowd gets a queue number. Only a controlled trickle may attempt a seat.
 
-This is an **architecture breakdown** of waiting-room admission for open-second spikes. Exact vendor topologies differ (CDN waiting rooms, custom Redis rooms, Queue-it style products). The design lesson stays stable: **admit on your schedule, not theirs.** Sibling pieces: Active Token Concurrency (coming soon) and Redis Atomic Inventory (coming soon).
+This is an **architecture breakdown** of waiting-room admission for open-second spikes. Exact vendor topologies differ (CDN waiting rooms, custom Redis rooms, Queue-it style products). The design lesson stays stable: **admit on your schedule, not theirs.** Sibling pieces: [Active Token Concurrency](/insights/active-token-concurrency-control) and [Redis Atomic Inventory](/insights/redis-atomic-inventory-counters).
 
 :::tip[THE CLAIM]
 **A virtual waiting room is admission control, not inventory.** It turns an unbounded stampede into an ordered wait. It does not allocate seats, take payment, or prove fairness against bots. Those are later planes. If booking is reachable without passing the room, the room is decoration.
@@ -204,8 +203,8 @@ Shedding is kinder than a silent hang. Size the cap from Redis memory and status
 | Plane | Job |
 | --- | --- |
 | **Waiting room** | Who may wait / who may proceed next |
-| **Active tokens** | How many users may hit hold/pay at once (coming soon) |
-| **Atomic inventory** | Whether a seat lease succeeds, and whether it expires (coming soon) |
+| **Active tokens** | How many users may hit hold/pay at once ([Active Token Concurrency](/insights/active-token-concurrency-control)) |
+| **Atomic inventory** | Whether a seat lease succeeds, and whether it expires ([Redis Atomic Inventory](/insights/redis-atomic-inventory-counters)) |
 | **Abuse** | Bots, farms, multi-accounting |
 
 A room without the next planes still lets admitted users stampede hold. A hold that expires returns seats on inventory. Booking then tells the room (`DELETE /shows/{showId}/queue`) so the admit slot opens. The room does not watch inventory itself. A room without abuse controls still fills with scripts that grabbed queue ids early.

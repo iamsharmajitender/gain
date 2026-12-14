@@ -1,0 +1,196 @@
+---
+slug: how-encryption-works
+title: "How Does Encryption Work?"
+description: "Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools."
+image: ./how-encryption-works.png
+tags:
+  - platforms-engineering
+  - exp
+  - under-the-hood
+  - compliance
+  - quantum-computing
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-12
+---
+
+<br/>
+![Plaintext becomes ciphertext under a key, while a hash and a signature sit beside the lock as separate tools](./how-encryption-works.png)
+
+# How Does Encryption Work?
+
+A bank customer sees a balance. On the wire, and often on disk, that balance is a string of bytes that is useless without a key. Encryption is the step that makes the readable form unreadable, and the step that turns it back when the right key is present.
+
+The rest of digital security is easy to mix up with that step. A hash does not hide a payment so it can be opened later. A signature does not conceal the payment either. It lets someone else check that the payment still matches what the signer approved. Banking uses all three on the same transaction, for different reasons.
+
+[Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) is the engineering comparison of the two key patterns. This article is the foundation under that comparison: what the words mean, and why a bank cannot pick only one of them.
+
+:::tip[THE CLAIM]
+**Encryption hides data with a key. A hash fingerprints data. A signature proves who produced that fingerprint.** Banks need all three. Confusing them is how a control gets applied to the wrong risk.
+:::
+
+<!-- truncate -->
+
+:::info[In this series]
+Part 1 of 12. The front door is the executive briefing [Post-Quantum Cryptography: The Emerging Encryption Threat](/insights/post-quantum-cryptography-threat). The other parts are:
+
+1. How Does Encryption Work? (this article)
+2. [RSA Explained](/insights/rsa-explained)
+3. [ECC Explained](/insights/ecc-encryption-under-the-hood)
+4. [AES Explained](/insights/aes-encryption-under-the-hood)
+5. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures)
+6. [Behind HTTPS](/insights/tls-pki-and-certificates)
+7. [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption)
+8. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later)
+9. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms)
+10. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum)
+11. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness)
+12. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank)
+:::
+
+## What encryption is
+
+Encryption is a reversible transformation. You start with data a person or a system can use. You apply an algorithm and a key. You get data that is still the same length, roughly, and that reveals nothing useful about the original until the matching key runs the transformation backwards.
+
+The algorithm can be public. AES, RSA, and the elliptic-curve schemes in this series are public specifications. Secrecy sits in the key. A bank publishes the method so that vendors, auditors, and partners can implement the same steps. It does not publish the key that opens a customer's file.
+
+Two properties matter in production, and they are separate:
+
+- **Confidentiality.** Someone who sees the output, and who lacks the key, cannot recover the input.
+- **Integrity.** Someone who alters the output is detected before the bank trusts the result. Modern encryption usually attaches a tamper check for this. A cipher on its own only scrambles. The check is a second job, covered with AES-GCM in [AES Explained](/insights/aes-encryption-under-the-hood).
+
+Encryption has a key and an inverse. That is the whole definition a banker needs before the names of algorithms arrive.
+
+:::tip[TAKEAWAY]
+**Encryption is reversible with the right key, and the algorithm can be public.** The secret is the key, not the name of the cipher.
+:::
+
+## Plaintext and ciphertext
+
+Plaintext is the readable form: a payment amount, a name, a card number, a session cookie, a database row. Ciphertext is that same information after encryption.
+
+The words are about form, not about where the data lives. A row in a core-banking database can be plaintext on disk and ciphertext on the backup tape. A mobile request can be plaintext inside the phone and ciphertext on the mobile network. The moment that matters is the moment a key is applied, and the moment it is removed.
+
+A few properties follow, and they show up in every later article:
+
+- The same plaintext encrypted twice with the same key should not always produce the same ciphertext, once a proper mode and a fresh nonce are in use. Repeating ciphertext leaks which fields are identical.
+- Ciphertext is not compressed secrecy. It is still data. It can be copied, stored for years, and attacked later. That copy is the subject of [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later).
+- Decrypting with the wrong key fails the integrity check, or it yields garbage. It does not yield a plausible second customer's balance.
+
+```mermaid
+flowchart LR
+    Plain["Plaintext<br/>balance, payment, row"] --> Enc["Encrypt<br/>algorithm plus key"]
+    Enc --> Cipher["Ciphertext<br/>stored or sent"]
+    Cipher --> Dec["Decrypt<br/>matching key"]
+    Dec --> Back["Plaintext<br/>only for the holder"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class Plain,Back actor
+    class Enc,Dec process
+    class Cipher runtime
+```
+
+<br/>
+
+:::tip[TAKEAWAY]
+**Plaintext is the usable form. Ciphertext is the locked form.** A backup of ciphertext is still a backup of the secret, waiting on the key.
+:::
+
+## Symmetric and asymmetric encryption
+
+There are two ways to hold the key.
+
+**Symmetric encryption** uses one secret on both sides. The party that locks the data and the party that opens it share that secret. AES is the symmetric cipher this series treats in detail. It is fast enough for database rows, payment files, backups, and the records inside a TLS session. The hard operational problem is sharing the secret without leaking it, and storing it somewhere an attacker does not already have.
+
+**Asymmetric encryption** uses a key pair. One key is published. The other stays private. An operation done with one key is undone, or checked, only with the other. RSA and elliptic-curve cryptography are the asymmetric families in production banking today. They are slower, and they move small values: a key, a hash, a certificate. They do not encrypt the transaction history byte by byte.
+
+Production systems use both. The asymmetric half bootstraps trust between strangers, or between a phone and a bank that have never shared a secret. The symmetric half then protects the bytes. [Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) walks that split as an engineering choice. [RSA Explained](/insights/rsa-explained), [ECC Explained](/insights/ecc-encryption-under-the-hood), and [AES Explained](/insights/aes-encryption-under-the-hood) each take one family and stay there.
+
+| | Symmetric | Asymmetric |
+| --- | --- | --- |
+| Keys | One shared secret | A public key and a private key |
+| Speed | Built for bulk data | Built for small values |
+| Banking job | Rows, files, sessions, backups | Agree a secret, or prove origin |
+| Examples in this series | AES | RSA and elliptic curves |
+
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. That sentence is the migration rule for the whole series. RSA and ECC are not substitutes for each other, and neither one is a substitute for AES.
+
+:::tip[TAKEAWAY]
+**Symmetric encryption protects the bytes. Asymmetric encryption moves trust and small secrets.** A bank system that uses only one of them is unfinished.
+:::
+
+## Public and private keys
+
+A key pair is the unit of asymmetric cryptography.
+
+The **public key** can be shared. It can sit in a certificate, in a mobile app, or in a partner's configuration. Anyone who has it can lock a short value to the owner, or check a signature the owner made.
+
+The **private key** stays with the owner. It opens what the public key locked, or it creates the signature others will check. In a bank the private key lives in a hardware security module or a key-management service when the designers have done the job properly. A private key copied onto a build server is a private key that has already left the building.
+
+The pair is not two copies of the same secret. The public key is derived from the private key by a one-way operation. For RSA, that operation multiplies two secret primes and publishes the product. For elliptic curves, it multiplies a public base point by a secret number and publishes the resulting point. Those two constructions are different articles. What they share is the shape: publish one result, keep the input that produced it.
+
+Losing a public key is an availability problem. You publish it again. Losing a private key is a trust problem. Everything that key could open, and everything it could sign from now on, has to be treated as exposed.
+
+:::tip[TAKEAWAY]
+**The public key is for other people. The private key is the bank's.** Publishing the public key is the design. Copying the private key is the incident.
+:::
+
+## Encryption, hashing, and signatures
+
+These three show up side by side in a payment, and they answer different questions.
+
+| Tool | Question it answers | Key? | Reversible? |
+| --- | --- | --- | --- |
+| **Encryption** | Who can read this? | Yes | Yes, with the key |
+| **Hash** | Is this the same data we saw before? | No | No |
+| **Signature** | Did the holder of this private key approve this exact data? | A private key signs. A public key checks | The check is public. The data stays visible |
+
+A **hash** such as SHA-256 takes an input of any length and produces a short fixed fingerprint. Change one bit of a payment file and the fingerprint changes. You cannot run the fingerprint backwards to recover the file. There is no key in the basic hash. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) covers SHA-256, SHA-384, and SHA-512.
+
+A **digital signature** is what you get when the holder of a private key signs a hash. The payment file can stay readable. The signature is the proof. Anyone with the public key checks that the hash still matches and that the private key was present when the signature was made. A signature that encrypts the file is a category error. Banks sign payment files so partners can verify them, and they encrypt the channel so the path is private. Both happen. They are not the same control.
+
+```mermaid
+flowchart TB
+    Pay["Payment file"] --> EncJob["Encrypt the channel<br/>who can read it"]
+    Pay --> HashJob["Hash the file<br/>fingerprint"]
+    HashJob --> SigJob["Sign the hash<br/>who approved it"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Pay actor
+    class EncJob process
+    class HashJob gate
+    class SigJob action
+```
+
+<br/>
+
+:::tip[TAKEAWAY]
+**Encryption hides. A hash fingerprints. A signature binds a private key to that fingerprint.** Using a hash where a customer expected confidentiality leaves the data readable.
+:::
+
+## Why encryption is essential for banking
+
+A bank is a set of promises about other people's data: that a balance is accurate, that a payment went to the named account, that a statement from seven years ago is still the statement that was issued, and that a stranger on the path cannot read it.
+
+Encryption is how those promises survive contact with networks, vendors, and disks.
+
+- **The session.** Internet banking, a mobile app, and an open-banking API cross networks the bank does not control. TLS encrypts that session. [Behind HTTPS](/insights/tls-pki-and-certificates) is the walk through certificates and the handshake. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet-level companion.
+- **The record.** Account data, card data, and stored statements sit in databases, warehouses, and backups. The rows are encrypted with a data key. The data key is wrapped by a key service. [AES Explained](/insights/aes-encryption-under-the-hood) is that layer.
+- **The instruction.** A high-value payment, a software release, and a certificate are signed so a receiver can reject a forgery. RSA and elliptic curves do that job today. The quantum articles explain why those signatures are on a clock, and what replaces the job.
+
+Regulation follows the same split. Confidentiality controls point at encryption and at key management. Integrity controls point at hashes, signatures, and tamper-evident logs. An architecture diagram that labels every box "encrypted" has not yet said which question each box answers.
+
+:::tip[TAKEAWAY]
+**Banking needs encryption for the session and the record, and signatures for the instruction.** One control does not cover the other two questions.
+:::
+
+## Final takeaway
+
+Encryption turns plaintext into ciphertext with a key, and turns it back with the matching key. Symmetric encryption, with one shared secret, is how banks protect bulk data. Asymmetric encryption, with a public key and a private key, is how strangers agree that secret or prove who approved a file. A hash only fingerprints. A signature binds a private key to a hash. The articles that follow keep those jobs apart: RSA and elliptic curves on the asymmetric side, AES on the symmetric side, and the quantum migration aimed at the job that actually breaks.

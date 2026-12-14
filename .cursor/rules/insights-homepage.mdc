@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Insights homepage cards
 
-Homepage “latest insights” come from `src/data/latestInsights.generated.ts`, written by `scripts/sync-published-routes.mjs`. The homepage renders them as tabs: **All**, **System Design**, **Under the Hood**, **Deep Dive** (`latestInsightsByTab`), up to 8 cards each. A series tab stays hidden until at least one published post carries that tag.
+Homepage “latest insights” come from `src/data/latestInsights.generated.ts`, written by `scripts/sync-published-routes.mjs`. The homepage renders them as tabs: **All**, **System Design**, **Under the Hood**, **Deep Dive** (`latestInsightsByTab`), up to 8 cards each. A series tab stays hidden until at least one published post carries that tag. **Architecture** is a separate tab fed by `latestArchitecture` in `architecturePages.generated.ts`, also eight titles maximum, published pages only.
 
 ## Tab behavior (important)
 
@@ -17,7 +17,7 @@ Homepage “latest insights” come from `src/data/latestInsights.generated.ts`,
 ## Do not put these on the homepage
 
 1. **Drafts** (`draft: true`) — never appear in any tab. The sync script skips them even if you pass `--include-drafts`.
-2. **Architecture companions** — they live under `docs/architecture/`, not Insights. They never appear on homepage tabs. Discovery is one link from the parent System Design insight (`@high-level-architecture`).
+2. **Draft and unlisted architecture pages** stay off the homepage. Published architecture pages (not `unlisted`) appear on the homepage **Architecture** tab, newest first, eight titles maximum. They are not mixed into All, System Design, Under the Hood, or Deep Dive.
 3. **Under the Hood (Internet foundations) series** and any insight that should stay off the flat All strip — set:
 
 ```yaml

@@ -8,7 +8,6 @@ tags:
   - exp
   - llm
 authors: [iamsharmajitender]
-draft: true
 homepage: false
 date: 2026-07-31
 ---
@@ -124,7 +123,7 @@ Which positions are *allowed* into that lookup is the attention contract:
 | **Causal** | Position *t* sees only `1…t`. Required for next-token training without cheating. Default for GPT-class decoders |
 | **Bidirectional** | Every position sees the full sequence. Classic encoder (BERT-class) behaviour |
 
-Same block machinery, different visibility. The dedicated comparison of encoder vs decoder vs encoder-decoder families is Encoder vs Decoder LLM Architecture (coming soon).
+Same block machinery, different visibility. The dedicated comparison of encoder vs decoder vs encoder-decoder families is [Encoder vs Decoder LLM Architecture](/insights/encoder-vs-decoder-llm-architecture).
 
 <Details summary="Pseudo-code: one attention head (shape intuition)">
 

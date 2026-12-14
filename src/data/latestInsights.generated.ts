@@ -17,72 +17,96 @@ export interface LatestInsight {
 export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]> = {
   "all": [
     {
-      "title": "Enterprise AI Workflow Patterns: Autonomy vs Control",
-      "date": "2026-08-17",
-      "readTime": 45,
-      "description": "Choose between single inference, fully autonomous agents, deterministic workflows, and guided hybrid agents. Comparison matrix, JSON contracts, and when to escalate from one call to a full agent.",
-      "typeTag": "arch",
-      "to": "/insights/enterprise-ai-workflow-patterns-autonomy-vs-control"
-    },
-    {
-      "title": "One Agent with Routes vs Specialized Agents: When to Split",
-      "date": "2026-08-15",
-      "readTime": 8,
-      "description": "Enterprise agent architecture: when a shared runtime with governed routes is enough, and when different execution boundaries require specialized agents.",
-      "typeTag": "arch",
-      "to": "/insights/one-agent-routes-vs-specialized-agents"
-    },
-    {
-      "title": "Agent Identity: Who Is Asking vs Which Software Is Acting",
-      "date": "2026-08-06",
-      "readTime": 15,
-      "description": "User identity answers who is asking; agent identity answers which software is acting. Least privilege, audit, revoke, and dual gateway checks for real-time and batch.",
-      "typeTag": "arch",
-      "to": "/insights/agent-identity"
-    },
-    {
-      "title": "Spotify Music Discovery: Inverted Index Search Explained",
-      "date": "2026-08-05",
-      "readTime": 19,
-      "description": "System design of inverted index search with a Spotify worked example: catalog vs index, title artist album lyrics postings, autocomplete, fuzzy match, ranking, and play hydration.",
-      "typeTag": "arch",
-      "to": "/insights/music-search-inverted-index"
-    },
-    {
-      "title": "Spotify Music Streaming Pipeline: From Upload to Search and Play",
-      "date": "2026-08-05",
-      "readTime": 19,
-      "description": "How a Spotify-class stack turns a master upload into searchable catalog and playable audio: ingest, multi-bitrate encode, search index, multi-CDN delivery, and client ABR over HTTP range requests.",
-      "typeTag": "arch",
-      "to": "/insights/spotify-music-streaming-pipeline"
-    },
-    {
-      "title": "After Training an LLM: From Frozen Weights to Token-by-Token Inference",
-      "date": "2026-07-29",
-      "readTime": 11,
-      "description": "What happens once training stops: frozen weights, prefill vs decode, sampling, the KV cache, and the serving tricks that make inference faster without changing what the model knows.",
+      "title": "The AI Governance Lifecycle: Controls a Regulated Bank Can Defend",
+      "date": "2026-12-01",
+      "readTime": 18,
+      "description": "How a regulated bank turns AI governance into a lifecycle: classify the use case, bind what an agent may do, and prove the system stays inside risk appetite.",
       "typeTag": "exp",
-      "to": "/insights/after-training-an-llm"
+      "to": "/insights/ai-governance-lifecycle"
     },
     {
-      "title": "Aligning an LLM: From Autocomplete to Assistant",
-      "date": "2026-07-27",
+      "title": "What Is Enterprise AI Strategy: Where to Invest, Why, and How to Scale",
+      "date": "2026-12-01",
+      "readTime": 19,
+      "description": "AI strategy is the portfolio decision of where a bank uses AI, why the spend is justified, and how adoption scales past pilots into measurable outcomes.",
+      "typeTag": "pov",
+      "to": "/insights/what-is-enterprise-ai-strategy"
+    },
+    {
+      "title": "Forward Deployed Engineering: Own the Outcome, Not the Control Plane",
+      "date": "2026-11-29",
       "readTime": 6,
-      "description": "How SFT and preference tuning (RLHF/DPO) turn a pre-trained next-token model into a helpful assistant: same training loop, different data, thin layer that shapes behavior not knowledge.",
-      "typeTag": "exp",
-      "to": "/insights/aligning-an-llm"
+      "description": "When an embedded engineer is the right shape for enterprise AI, and which planes they must not own.",
+      "typeTag": "pov",
+      "to": "/insights/forward-deployed-owns-the-outcome"
     },
     {
-      "title": "During Training an LLM: From Random Weights to a Working Model",
-      "date": "2026-07-25",
-      "readTime": 32,
-      "description": "What happens inside the weight tensors as an LLM trains: random initialisation, the four-step training loop (forward, loss, backprop, optimizer), and what each component learns as a next-token model.",
+      "title": "What Is an Open Model: Weights, Source, and the Licence",
+      "date": "2026-11-29",
+      "readTime": 10,
+      "description": "Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.",
       "typeTag": "exp",
-      "to": "/insights/during-training-an-llm"
+      "to": "/insights/what-is-an-open-model"
+    },
+    {
+      "title": "Amazon Bedrock AgentCore: Where the Agent Loop Runs",
+      "date": "2026-11-28",
+      "readTime": 14,
+      "description": "AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.",
+      "typeTag": "arch",
+      "to": "/insights/amazon-bedrock-agentcore"
+    },
+    {
+      "title": "Amazon Bedrock: The Model Call and What Sits on It",
+      "date": "2026-11-28",
+      "readTime": 11,
+      "description": "Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.",
+      "typeTag": "arch",
+      "to": "/insights/amazon-bedrock-model-platform"
+    },
+    {
+      "title": "Amazon SageMaker AI: From Features to a Served Model",
+      "date": "2026-11-28",
+      "readTime": 21,
+      "description": "SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path.",
+      "typeTag": "arch",
+      "to": "/insights/amazon-sagemaker-ai"
+    },
+    {
+      "title": "The Same Three AI Jobs on AWS, Azure, and Google Cloud",
+      "date": "2026-11-28",
+      "readTime": 17,
+      "description": "SageMaker AI, Bedrock, and AgentCore map to Azure Machine Learning, Microsoft Foundry, and Foundry Agent Service, and to Vertex AI, Model Garden, and Agent Runtime on Google Cloud.",
+      "typeTag": "arch",
+      "to": "/insights/three-clouds-three-ai-jobs"
     }
   ],
   "system-design": [
     {
+      "title": "Context Packing Service: Fitting Evidence Into the Token Budget",
+      "date": "2026-11-22",
+      "readTime": 6,
+      "description": "System design of context packing for enterprise RAG: dedupe, compress, expand, group, and fit ranked chunks into the generation model's token budget without losing citations or ACLs.",
+      "typeTag": "arch",
+      "to": "/insights/context-packing-service-system-design"
+    },
+    {
+      "title": "Securing Data Access in a Shared Enterprise RAG Platform",
+      "date": "2026-11-20",
+      "readTime": 15,
+      "description": "How a shared enterprise RAG platform limits retrieval to documents the caller may see: index split, metadata filters, document ACLs, and a check before the model.",
+      "typeTag": "arch",
+      "to": "/insights/shared-rag-access-control"
+    },
+    {
+      "title": "Spotify Music Discovery: Query Cache and Personalization",
+      "date": "2026-08-10",
+      "readTime": 11,
+      "description": "After inverted-index ranking: cache popular queries and typeahead, then personalize with taste, prefs, and listening history for suggestions and recommendations.",
+      "typeTag": "arch",
+      "to": "/insights/music-search-cache-personalization"
+    },
+    {
       "title": "Spotify Music Discovery: Inverted Index Search Explained",
       "date": "2026-08-05",
       "readTime": 19,
@@ -99,89 +123,122 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/spotify-music-streaming-pipeline"
     },
     {
-      "title": "Adaptive Video Streaming Explained: How Netflix Streams One Chunk at a Time",
-      "date": "2026-07-21",
-      "readTime": 9,
-      "description": "Netflix does not stream one file. Chunks, quality ladders, manifests, ABR decisions, buffering, seeking, and CDN caching, one segment at a time.",
-      "typeTag": "exp",
-      "to": "/insights/adaptive-video-streaming-explained"
+      "title": "Active Token Concurrency: Turning a Spike into a Pace",
+      "date": "2026-08-04",
+      "readTime": 6,
+      "description": "System design of active booking tokens: only a few thousand users enter hold and pay at once, token TTL and drain rate, and why a queue position is not a seat.",
+      "typeTag": "arch",
+      "to": "/insights/active-token-concurrency-control"
     },
     {
-      "title": "Netflix Video Processing Pipeline: From Studio Upload to Global Streaming",
-      "date": "2026-07-21",
-      "readTime": 12,
-      "description": "How Netflix turns a studio mezzanine into globally streamed ABR assets: Cosmos microservices, encoding, quality, packaging, and Open Connect delivery.",
+      "title": "Redis Atomic Inventory: DECR for Scarce Seats",
+      "date": "2026-08-04",
+      "readTime": 6,
+      "description": "System design of hot-path seat inventory in Redis: atomic DECR or Lua guard, hold TTL release, shard by train and date, and why Postgres stays the source of truth for confirmed tickets.",
       "typeTag": "arch",
-      "to": "/insights/netflix-video-processing-pipeline"
+      "to": "/insights/redis-atomic-inventory-counters"
+    },
+    {
+      "title": "Virtual Waiting Room: Absorbing the Open-Second Stampede",
+      "date": "2026-08-04",
+      "readTime": 9,
+      "description": "System design of a virtual waiting room: queue the crowd at the edge, admit a trickle to booking, and shed when even waiting is too expensive.",
+      "typeTag": "arch",
+      "to": "/insights/virtual-waiting-room-system-design"
     }
   ],
   "under-the-hood": [
     {
-      "title": "REST vs gRPC - Under the Hood",
-      "date": "2026-07-19",
+      "title": "Key Agreement, Signatures, and Data Encryption Under the Hood",
+      "date": "2026-12-13",
       "readTime": 8,
-      "description": "Resource APIs over HTTP/JSON versus function calls over HTTP/2 and protobuf. Stack placement, streaming, and when enterprises use both.",
+      "description": "How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.",
       "typeTag": "exp",
-      "to": "/insights/rest-vs-grpc-under-the-hood"
+      "to": "/insights/key-agreement-signatures-and-encryption"
     },
     {
-      "title": "HTTP/1.1 vs HTTP/2 vs HTTP/3 - Under the Hood",
-      "date": "2026-07-18",
-      "readTime": 9,
-      "description": "One HTTP application model, three wire contracts: text + TCP, multiplexed binary on TLS/TCP, and HTTP over QUIC on UDP. Head-of-line blocking, streams, and when each wins.",
-      "typeTag": "exp",
-      "to": "/insights/http-1-vs-http-2-vs-http-3-under-the-hood"
-    },
-    {
-      "title": "Load Balancer - Under the Hood",
-      "date": "2026-07-18",
-      "readTime": 12,
-      "description": "Layer 4 vs Layer 7 load balancing: what each sees on the wire, network vs application load balancers, algorithms, health checks, and when to use which.",
-      "typeTag": "exp",
-      "to": "/insights/load-balancer-under-the-hood"
-    },
-    {
-      "title": "SQL vs NoSQL - Under the Hood",
-      "date": "2026-07-18",
+      "title": "AES Explained: How One Secret Key Protects Billions of Transactions",
+      "date": "2026-12-12",
       "readTime": 16,
-      "description": "Relational tables, document stores, key-value, graph, vector, and time-series: what each model is, when to use it, when not to, and the tradeoffs under the hood.",
+      "description": "AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.",
       "typeTag": "exp",
-      "to": "/insights/sql-vs-nosql-under-the-hood"
+      "to": "/insights/aes-encryption-under-the-hood"
     },
     {
-      "title": "HTTPS Encryption Lifecycle - Under the Hood",
-      "date": "2026-07-16",
-      "readTime": 11,
-      "description": "One HTTPS call from TCP open through TLS handshake, session keys, AEAD records, and teardown. Where asymmetric trust ends and symmetric bulk encryption begins.",
+      "title": "Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions",
+      "date": "2026-12-12",
+      "readTime": 12,
+      "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
       "typeTag": "exp",
-      "to": "/insights/https-encryption-lifecycle-under-the-hood"
+      "to": "/insights/tls-pki-and-certificates"
     },
     {
-      "title": "HTTP vs HTTPS - Under the Hood",
-      "date": "2026-07-15",
-      "readTime": 8,
-      "description": "HTTP is the application protocol for requests and responses. HTTPS is HTTP over TLS. Methods, status, headers, the TLS wrap, certificates, and which failures people mislabel as network or app.",
-      "typeTag": "exp",
-      "to": "/insights/http-vs-https-under-the-hood"
-    },
-    {
-      "title": "Symmetric vs Asymmetric Encryption - Under the Hood",
-      "date": "2026-07-15",
+      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
+      "date": "2026-12-12",
       "readTime": 13,
-      "description": "Symmetric crypto shares one secret for speed. Asymmetric uses key pairs for trust and key exchange. Where each appears in TLS, APIs, data at rest, and which mistakes look like security.",
-      "typeTag": "exp",
-      "to": "/insights/symmetric-vs-asymmetric-encryption-under-the-hood"
+      "description": "A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.",
+      "typeTag": "arch",
+      "to": "/insights/quantum-ready-bank"
     },
     {
-      "title": "CDN - Under the Hood",
-      "date": "2026-07-14",
-      "readTime": 11,
-      "description": "A CDN is a cache-and-route fabric at the edge: PoPs, origin, cache keys, TTL, anycast, and the hit/miss path. Why delivery scales, and which failures people mislabel as app or network.",
+      "title": "ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking",
+      "date": "2026-12-12",
+      "readTime": 16,
+      "description": "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.",
       "typeTag": "exp",
-      "to": "/insights/cdn-under-the-hood"
+      "to": "/insights/ecc-encryption-under-the-hood"
+    },
+    {
+      "title": "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?",
+      "date": "2026-12-12",
+      "readTime": 13,
+      "description": "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.",
+      "typeTag": "exp",
+      "to": "/insights/migrating-to-post-quantum"
+    },
+    {
+      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
+      "date": "2026-12-12",
+      "readTime": 12,
+      "description": "An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.",
+      "typeTag": "exp",
+      "to": "/insights/harvest-now-decrypt-later"
+    },
+    {
+      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
+      "date": "2026-12-12",
+      "readTime": 12,
+      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
+      "typeTag": "exp",
+      "to": "/insights/hashing-and-digital-signatures"
     }
   ],
-  "deep-dive": []
+  "deep-dive": [
+    {
+      "title": "Amazon Bedrock AgentCore: Where the Agent Loop Runs",
+      "date": "2026-11-28",
+      "readTime": 14,
+      "description": "AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.",
+      "typeTag": "arch",
+      "to": "/insights/amazon-bedrock-agentcore"
+    },
+    {
+      "title": "Amazon Bedrock: The Model Call and What Sits on It",
+      "date": "2026-11-28",
+      "readTime": 11,
+      "description": "Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.",
+      "typeTag": "arch",
+      "to": "/insights/amazon-bedrock-model-platform"
+    },
+    {
+      "title": "Amazon SageMaker AI: From Features to a Served Model",
+      "date": "2026-11-28",
+      "readTime": 21,
+      "description": "SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path.",
+      "typeTag": "arch",
+      "to": "/insights/amazon-sagemaker-ai"
+    }
+  ]
 };
 
 // Back-compat: the curated "All" strip.

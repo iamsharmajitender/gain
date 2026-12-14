@@ -8,7 +8,6 @@ tags:
   - exp
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-26
 ---
 
@@ -20,9 +19,9 @@ import Details from '@theme/Details';
 
 # Inside an LLM Inference Server: Files, Code, CPU, and GPU
 
-The weights are already filled. Inside an LLM Training Job (coming soon) is the process that wrote them. [After Training an LLM](/insights/after-training-an-llm) is the math of a request: prefill, decode, sampling, and the KV cache. This page is the server around that math. It names the files on disk, the code that stays up, and which machine does which work.
+The weights are already filled. [Inside an LLM Training Job](/insights/inside-an-llm-training-job) is the process that wrote them. [After Training an LLM](/insights/after-training-an-llm) is the math of a request: prefill, decode, sampling, and the KV cache. This page is the server around that math. It names the files on disk, the code that stays up, and which machine does which work.
 
-The server consumes one prompt at a time and returns tokens. A frozen vocabulary of size V, and the same tokenizer the checkpoint was trained with, sit in front of the GPUs. What Is a Vocabulary (coming soon) and What Is a Tokenizer (coming soon) define those two artefacts. Here they are files the server loads and must not change.
+The server consumes one prompt at a time and returns tokens. A frozen vocabulary of size V, and the same tokenizer the checkpoint was trained with, sit in front of the GPUs. [What Is a Vocabulary](/insights/what-is-a-vocabulary) and [What Is a Tokenizer](/insights/what-is-a-tokenizer) define those two artefacts. Here they are files the server loads and must not change.
 
 This is a companion to Stage 4 of [How LLM Works Under the Hood](/insights/how-llm-works-under-the-hood).
 
@@ -317,7 +316,7 @@ Nothing in that list is a weight update. A crash mid-stream loses that answer. T
 
 Those files were produced earlier. This process does not go back and edit them.
 
-Inside an LLM Training Job (coming soon) wrote the weights, the optimizer state, and the step. Serving never opens the optimizer state. [During Training an LLM](/insights/during-training-an-llm) is the loop that filled the values. [Aligning an LLM](/insights/aligning-an-llm) may have run a shorter loop on the same vocabulary before the files were copied here. V stayed put.
+[Inside an LLM Training Job](/insights/inside-an-llm-training-job) wrote the weights, the optimizer state, and the step. Serving never opens the optimizer state. [During Training an LLM](/insights/during-training-an-llm) is the loop that filled the values. [Aligning an LLM](/insights/aligning-an-llm) may have run a shorter loop on the same vocabulary before the files were copied here. V stayed put.
 
 [After Training an LLM](/insights/after-training-an-llm) is the geometry this server walks: one prefill of the prompt, then a decode step per new id, scores over the same V. The server is the files, the queue, and the machines around that walk.
 

@@ -1,0 +1,199 @@
+---
+title: Business Architecture
+sidebar_label: Business Architecture
+slug: /business-architecture
+description: "Capabilities, value streams, processes, and ownership, and the red flags that show strategy and spend have drifted apart."
+---
+
+# Business Architecture
+
+Business Architecture describes how the organisation creates outcomes: the capabilities it needs, the value streams that deliver them, the processes and roles that run them, and the way strategy connects to investment.
+
+## The domain
+
+### Purpose
+
+Business architecture is the structural design of the business. It answers which abilities the enterprise must have, who is accountable for them, and which value streams those abilities serve. It is not the strategy itself. Strategy chooses the outcomes. Business architecture turns those outcomes into a map that technology investment can follow.
+
+Scope includes capabilities, value streams, processes, organisation, operating model, and the trace from strategy to spend. It does not include server topology or API design. Those belong to [Technology Architecture](/enterprise-architecture/technology-architecture) and [Application Architecture](/enterprise-architecture/application-architecture), and they should trace back here.
+
+### Why it matters
+
+Without this domain, every programme can claim strategic alignment and the portfolio still duplicates effort.
+
+- Funding follows sponsors instead of capabilities, so the same ability is bought three times.
+- Process ownership is unclear, so integration projects automate a dispute.
+- Value streams are invisible, so local optimisation in one department slows the customer journey.
+- Technology roadmaps modernise platforms that no capability needs.
+
+The business impact of getting this wrong is misaligned spend and duplicated effort.
+
+### Terms
+
+| Term | Meaning in this section |
+| --- | --- |
+| Capability | What the business does, independent of who does it today and which system supports it |
+| Value stream | The end-to-end sequence that delivers a result to a customer, partner, or internal consumer |
+| Process | How work is performed inside a capability or a stage of a value stream |
+| Operating model | How the organisation is structured, governed, and measured to run those capabilities |
+| Capability owner | The accountable person for outcomes, funding, and process ownership of a capability |
+| Heatmap | A view of capabilities coloured by a stated dimension such as maturity, cost, or strategic importance |
+
+Use "capability" for the ability and "process" for the procedure. Mixing them produces a process catalogue that cannot guide investment. Name the capability for what the enterprise manages, such as Customer Management. A bare noun is usually a team, a channel, or a data domain. The banking names are on the [Banking capability model](/enterprise-architecture/banking-capability-model).
+
+## How to design it
+
+### Capability model
+
+A capability model is a stable map of what the enterprise does. Build it from outcomes and value streams, not from the current org chart or the current system list. Org charts change. Capabilities should change only when the business model changes.
+
+A usable model has an owner for every capability that receives investment, a short definition that a non-architect can recognise, and a link to the strategy themes it serves. Capabilities with no strategy link are either hygiene, and should be labelled as such, or they are candidates to stop funding.
+
+### Levels, heatmaps, and maturity
+
+#### Levels
+
+| Level | What it shows | Used by |
+| --- | --- | --- |
+| L1 | The small set of enterprise capabilities an executive team can discuss | Strategy, funding, target architecture |
+| L2 | The groups inside an L1 that can carry a heatmap | Architects, domain owners, portfolio reviews |
+| L3 | Specific abilities used when designing processes and systems | Solution architecture and process design |
+
+Keep L1 small enough to present on one page. Do heatmaps at L2. Drop to L3 only for the capabilities you are changing. A model that starts at L3 becomes a process inventory and loses the investment conversation. A worked banking example of the three levels is the [Banking capability model](/enterprise-architecture/banking-capability-model).
+
+#### Heatmaps and maturity
+
+A heatmap is a capability map plus one declared dimension: strategic importance, maturity, cost, risk, or customer impact. State the dimension in the title. A heatmap that mixes "important" and "immature" in one colour is not readable.
+
+Maturity here means whether the capability is defined, performed consistently, measured, and improved. Any numeric scale you adopt should be labelled as a local model. The proposed scale used in reviews on this site is defined once, on [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment).
+
+Heatmaps are also the corrective action when strategy and capability have come apart. Colour the capabilities that strategy names, then colour the ones that actually receive funding. The gap is the conversation.
+
+### Value streams and processes
+
+#### Value streams
+
+A value stream is the path from a trigger to an outcome the consumer recognises: onboard a customer, settle a claim, fulfil an order, resolve an incident. Map the stages, the capabilities each stage uses, the handoffs, and the measures (cycle time, failure demand, cost).
+
+Value-stream mapping is the corrective action for siloed investment. If two departments fund systems that serve the same stage, the stream makes the overlap obvious in a way a system inventory does not.
+
+Do not confuse a value stream with a process model. The stream is the end-to-end result. The process is how one stage is performed.
+
+#### Processes and BPMN
+
+Process architecture places processes under capabilities and value-stream stages. It names the process, the owner, the trigger, the outcome, and the systems it touches. It does not start by drawing every task.
+
+Where a shared diagram is required, [BPMN](https://www.omg.org/bpmn/) (Business Process Model and Notation) from the Object Management Group is the common notation for activity flow. Use it for processes that cross teams or systems. A capability map does not need BPMN.
+
+Every process that moves money, customer commitment, or regulated data needs a named owner. "The team" is not an owner.
+
+### Organisation and operating model
+
+#### Organisation and roles
+
+Organisation architecture shows how roles, decision rights, and teams map onto capabilities. It changes more often than the capability map. Keep the two diagrams separate so a reorganisation does not erase the capability model.
+
+For each capability that is in scope, name the capability owner, the process owners inside it, and the forum that resolves cross-capability disputes. Architecture cannot assign a business owner by itself. It can refuse to approve a design that has none.
+
+#### Operating model
+
+The operating model is how the enterprise chooses to run: what is central, what sits in the business line, how shared services work, and which measures define success. Record it as a set of choices, not a slogan.
+
+Typical choices to write down:
+
+- Which capabilities are shared, and which are owned by a business line.
+- Where product ownership sits relative to technology ownership.
+- How funding moves: by capability, by project, or by run-cost.
+- Which decisions are local, and which require the architecture review board.
+
+[Architecture Governance](/enterprise-architecture/architecture-governance) describes centralised, federated, and hybrid decision rights for the architecture function. The business operating model should be consistent with that choice.
+
+### Strategy-to-capability mapping
+
+This is the trace the first red flag asks for. Each strategic outcome lists the L1 or L2 capabilities it depends on, the value streams that deliver it, and the current investment against those capabilities.
+
+| Strategy outcome | Capabilities | Value streams | Funded this cycle? |
+| --- | --- | --- | --- |
+| Example row | The abilities required | The journeys that produce the outcome | Yes, partial, or no |
+
+A strategy with no capability row is a slogan. A capability with funding and no strategy row is a candidate for challenge, not an automatic cut: some capabilities exist to stay safe and legal. Label those as hygiene so they are not mistaken for growth bets.
+
+### Principles
+
+These rows are illustrative for a large enterprise, and for a bank in particular. They are not a mandated catalogue. The record format and the approval path are on [Architecture Principles](/enterprise-architecture/architecture-principles).
+
+| Principle | Statement | Example |
+| --- | --- | --- |
+| Business alignment | Technology investments must support business objectives. | A new application must demonstrate which business capability it supports. |
+| Business ownership | Every business capability must have an accountable owner. | Lending owns mortgage origination processes and outcomes. |
+| Process standardisation | Common business processes should be standardised where practical. | Use a common customer onboarding process across business channels. |
+| Customer first | Architecture decisions should improve customer experience. | Avoid asking customers to provide the same information repeatedly. |
+| Reuse before build | Reuse existing business capabilities before creating new ones. | Reuse an existing identity verification capability rather than building another. |
+
+### Governance and ownership
+
+Governance of this domain means the capability map, value streams, and process owners stay current, and investment reviews use them.
+
+- One owner for the capability model as an artefact, separate from the owner of each capability.
+- A review cadence tied to planning, not to a tooling upgrade.
+- A rule that new funding names the capability and the value stream.
+- A rule that cross-business integration has a process owner on each side.
+
+## When it is failing
+
+### Red flags and business impact
+
+From the reference graphic. Impact is stated for the domain, not as three different impacts.
+
+| Red flag | What you see in a review |
+| --- | --- |
+| No capability-to-strategy mapping | Programmes claim alignment, and nobody can point to the capability or the outcome |
+| Unclear process ownership | Incidents and change requests bounce between teams; the process has a system and no owner |
+| Siloed investments | Two business lines fund overlapping systems for the same value-stream stage |
+
+**Business impact:** misaligned spend and duplicated effort.
+
+### Corrective actions
+
+These three actions belong to the domain as a set.
+
+| Action | What "done" looks like |
+| --- | --- |
+| Capability heatmap | A current L2 map coloured by one declared dimension, used in the planning forum |
+| Value-stream mapping | The customer-facing streams in scope, with stages, capabilities, and a measure |
+| Accountable owners | A named owner for each in-scope capability and for each process that crosses teams |
+
+### Example
+
+Hypothetical. A regional bank funds a new onboarding portal in retail and a separate broker onboarding stack in wealth. Both implement "establish customer". The capability map already had one L2 capability. Neither project named it. A value-stream map of "become a customer" showed the same stages, two identity stores, and no process owner across the handoff. The corrective set was a heatmap of customer capabilities, one value stream, and one owner for the shared stages. The second build was not automatically cancelled. It had to show why the shared capability was insufficient.
+
+## In the review
+
+### Checklist
+
+- Can a planner trace this proposal to a strategy outcome and a capability?
+- Is there a named owner for the capability and for the processes it changes?
+- Which value stream stage does this investment serve, and who else funds that stage?
+- Is the capability model at the level the decision needs (L1, L2, or L3)?
+- Are hygiene capabilities labelled, so they are not scored as growth?
+- Would a second team recognise the capability names without a translator?
+
+### Artefacts
+
+- Enterprise capability map (L1 and L2).
+- Capability heatmap with the dimension written on the page.
+- Business value-stream map.
+- Business process map for the processes in scope, with owners.
+- Strategy-to-capability traceability matrix.
+
+Field lists are on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+### Further reading
+
+- TOGAF Series Guides on business capabilities and value streams, via [The Open Group](https://www.opengroup.org/togaf).
+- [ArchiMate](https://www.opengroup.org/archimate), for business-layer concepts that link to applications and technology.
+- [OMG BPMN](https://www.omg.org/bpmn/), for process notation when a shared activity model is required.
+
+### Related pages
+
+Next domain: [Data Architecture](/enterprise-architecture/data-architecture). Red-flag workflow: [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment).

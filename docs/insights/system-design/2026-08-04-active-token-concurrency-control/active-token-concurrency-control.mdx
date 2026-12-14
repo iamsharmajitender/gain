@@ -8,7 +8,6 @@ tags:
   - arch
   - system-design
 authors: [iamsharmajitender]
-draft: true
 date: 2026-08-04
 ---
 
@@ -23,7 +22,7 @@ import Details from '@theme/Details';
 
 In Tatkal-class and BookMyShow-class drops, the useful work is tiny compared with demand: tens or hundreds of scarce items, not millions of successful checkouts. The system should therefore **choose its own concurrency**, for example only 2-3k users at a time in hold and pay, while everyone else keeps seeing "You are in queue."
 
-This is an **architecture breakdown** of tokenized concurrency after admission. Pair with Virtual Waiting Room (coming soon) upstream and Redis Atomic Inventory (coming soon) downstream.
+This is an **architecture breakdown** of tokenized concurrency after admission. Pair with [Virtual Waiting Room](/insights/virtual-waiting-room-system-design) upstream and [Redis Atomic Inventory](/insights/redis-atomic-inventory-counters) downstream.
 
 :::tip[THE CLAIM]
 **Active tokens set the pace. The crowd does not.** A token is permission to attempt hold and pay inside a concurrency budget. It is not a seat, not a PNR, and not a guarantee. Confusing queue position, active token, and inventory lease is how designs oversell fairness and underspecify failure.

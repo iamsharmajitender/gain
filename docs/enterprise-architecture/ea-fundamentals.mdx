@@ -1,0 +1,152 @@
+---
+title: EA Fundamentals
+sidebar_label: EA Fundamentals
+slug: /ea-fundamentals
+description: "What Enterprise Architecture is, how the five domains interact, and how strategy becomes a governed roadmap."
+---
+
+# EA Fundamentals
+
+Enterprise Architecture is a management discipline with a method, a set of domains, a repository, and named roles. This page is the shared language for the domain pages that follow.
+
+## What Enterprise Architecture is
+
+Enterprise Architecture describes the enterprise so that change can be chosen, sequenced, and governed. It covers business capabilities, information, applications, technology, and the decisions that keep them aligned.
+
+It is not a software design method, a project document, or a certification syllabus. Solution architecture designs one initiative. System architecture designs how systems behave at runtime. EA sets the constraints those designs must satisfy: which capabilities exist, where truth lives, which platforms are standard, and which exceptions are allowed.
+
+## Purpose and business value
+
+EA exists so that spending, risk, and change can be discussed in business terms.
+
+- Investment can be traced from strategy to capability to system.
+- Duplicate processes, data stores, and applications become visible.
+- Delivery teams inherit principles, standards, and reference architectures instead of rediscovering them.
+- Exceptions expire. Decisions stay readable after the project team disbands.
+- Outcomes can be measured against the roadmap, not only against a go-live date.
+
+If none of those decisions change, the practice is a documentation function. Stop adding artefacts until a review uses them.
+
+## Business strategy and technology execution
+
+Strategy chooses outcomes, customers, and what will not be funded. Enterprise Architecture translates that choice into structure: capabilities, information, applications, platforms, and a roadmap.
+
+The handoff fails in two familiar ways. A strategy deck never names the capabilities it depends on, so every programme claims alignment. Or a technology roadmap modernises platforms that no value stream needs. [Business Architecture](/enterprise-architecture/business-architecture) is the translation layer. [Architecture Roadmaps](/enterprise-architecture/architecture-roadmaps) is where the translation becomes a sequence.
+
+## The five domains and how they interact
+
+| Domain | Question it answers | Depends on |
+| --- | --- | --- |
+| [Business](/enterprise-architecture/business-architecture) | Which capabilities and value streams produce the outcome? | Strategy |
+| [Data](/enterprise-architecture/data-architecture) | Which information do those capabilities trust, and who owns it? | Business capabilities |
+| [Application](/enterprise-architecture/application-architecture) | Which systems perform the work, and how do they integrate? | Business processes and data ownership |
+| [Technology](/enterprise-architecture/technology-architecture) | Which platforms host those systems, and how do they fail? | Application portfolio and non-functional requirements |
+| [Governance](/enterprise-architecture/architecture-governance) | Which decisions, standards, and exceptions keep the target intact? | All four |
+
+A change in one domain is incomplete until the others are checked. Retiring an application is also a data-ownership decision, a process decision, and a technology-lifecycle decision. Governance is how that check is recorded.
+
+## TOGAF and the Architecture Development Method
+
+[The Open Group TOGAF Standard](https://www.opengroup.org/togaf) is a method and a content framework for enterprise architecture. The Architecture Development Method (ADM) is its cycle for creating and governing architecture. The phases below are a reading guide in original wording, not a reproduction of the standard.
+
+| Phase | What you leave with |
+| --- | --- |
+| Preliminary | The architecture capability: principles, governance, and the repository |
+| Architecture Vision | The problem, the stakeholders, and the scope worth funding |
+| Business Architecture | Capabilities, value streams, organisation, and process scope |
+| Information Systems Architecture | Data architecture and application architecture for that scope |
+| Technology Architecture | The platforms and infrastructure that host the information systems |
+| Opportunities and Solutions | Work packages that close the gap |
+| Migration Planning | A sequenced roadmap and transition states |
+| Implementation Governance | Reviews that check delivery against the architecture |
+| Architecture Change Management | A way to absorb change without silent drift |
+| Requirements Management | A continuous thread through every phase |
+
+You do not have to run a full ADM cycle to use this section. You do need the same outputs: a current state, a target, a gap, a roadmap, and a governance path. [ArchiMate](https://www.opengroup.org/archimate) is the companion modelling language when you need one set of concepts across business, application, and technology layers.
+
+## Architecture capability and operating model
+
+An architecture capability is the team, the process, and the repository that make EA repeatable. The operating model says where decisions sit.
+
+| Model | Decision rights | Use when |
+| --- | --- | --- |
+| Centralised | One architecture function sets standards and reviews most change | The estate is fragmented and standards do not exist yet |
+| Federated | Domain teams decide inside shared principles, with a light central board | Domains are mature and can own exceptions |
+| Hybrid | Central ownership of principles, standards, and cross-domain concerns; domain ownership of local design | Most large enterprises after the first standards exist |
+
+[Architecture Governance](/enterprise-architecture/architecture-governance) specifies the review board, decision records, and exceptions for whichever model you choose. Name the model. A hybrid practice that behaves as centralised approval for every diagram will be avoided, and drift will return.
+
+## Architecture repository and artefacts
+
+The repository is the system of record for architecture, not a shared drive of undated slides. Minimum contents:
+
+- Approved principles and standards, with owners and review dates.
+- Reference architectures and the patterns teams are allowed to use.
+- Capability, data, application, and technology views that match the current estate.
+- The target architecture and the roadmap that gets there.
+- Decision records, open exceptions, and the debt register.
+- The assessment that produced the current red flags.
+
+If two documents disagree, the repository states which one wins. [Templates and Reference Materials](/enterprise-architecture/templates) holds the field lists for these objects.
+
+## Architecture lifecycle
+
+The same six moves appear on the [overview](/enterprise-architecture). Here they are expanded with the gap and the transition states that a roadmap needs.
+
+```mermaid
+flowchart LR
+  S["Understand strategy"]
+  C["Assess current state"]
+  T["Define target"]
+  Gap["Identify gaps"]
+  R["Roadmap and transitions"]
+  G["Govern delivery"]
+  M["Measure and evolve"]
+  S --> C --> T --> Gap --> R --> G --> M
+  M --> C
+
+  classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+  classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+  classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+  classDef shared fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+  class S actor
+  class C,T,Gap,R process
+  class G gate
+  class M shared
+```
+
+<br/>
+
+1. **Understand strategy.** Outcomes, constraints, and explicit deferrals.
+2. **Assess current state.** Inventories, owners, red flags, and known debt.
+3. **Define target state.** Principles, reference architectures, and standards applied to this scope.
+4. **Identify gaps.** Missing capabilities, duplicate systems, data without owners, platforms past support.
+5. **Develop roadmap and transition states.** Sequences that the business can fund and operations can run.
+6. **Govern delivery.** Reviews, decision records, and exceptions with expiry dates.
+7. **Measure outcomes and evolve.** Did the outcome move, and which exceptions became the new normal?
+
+## EA roles and responsibilities
+
+| Role | Accountable for |
+| --- | --- |
+| Head of architecture | The capability, the operating model, and the target architecture |
+| Domain architect | One of business, data, application, or technology, including its standards |
+| Solution architect | One initiative, inside the principles and reference architectures |
+| Business capability owner | The outcome, funding, and process ownership for a capability |
+| Data owner | Definition, quality, and access for a data domain |
+| Architecture review board | Decision rights, exceptions, and compliance with the target |
+| Delivery owner | Implementing the agreed architecture and raising exceptions before they are built |
+
+One person can hold more than one role in a small organisation. The roles still need to be named, because "the architect" cannot be the owner of every exception.
+
+### Further reading
+
+- [The Open Group TOGAF Standard](https://www.opengroup.org/togaf), including the Architecture Development Method and architecture capability.
+- [ArchiMate](https://www.opengroup.org/archimate), for a modelling language that spans the domains.
+- [Microsoft Cloud Adoption Framework](https://learn.microsoft.com/azure/cloud-adoption-framework/), for a practical transformation context on cloud estates.
+- The reading library and six-week sequence on [Templates and Reference Materials](/enterprise-architecture/templates).
+
+### Related pages
+
+Next: [Business Architecture](/enterprise-architecture/business-architecture). Assessment loop: [Architecture Risk and Assessment](/enterprise-architecture/architecture-assessment).

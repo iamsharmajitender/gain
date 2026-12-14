@@ -7,13 +7,20 @@ import {
   type InsightTabId,
   type LatestInsight,
 } from '@site/src/data/latestInsights.generated';
+import {latestArchitecture} from '@site/src/data/architecturePages.generated';
 
-const TABS: readonly {id: InsightTabId; label: string}[] = [
+type HomeTabId = InsightTabId | 'architecture';
+
+const INSIGHT_TABS: readonly {id: InsightTabId; label: string}[] = [
   {id: 'all', label: 'All'},
   {id: 'system-design', label: 'System Design'},
   {id: 'under-the-hood', label: 'Under the Hood'},
   {id: 'deep-dive', label: 'Deep Dive'},
 ];
+
+const ARCHITECTURE_TAB = {id: 'architecture', label: 'Architecture'} as const;
+
+const HOMEPAGE_TITLE_LIMIT = 8;
 
 function formatInsightDate(isoDate: string): string {
   return new Date(`${isoDate}T00:00:00.000Z`).toLocaleDateString('en-US', {
@@ -45,14 +52,31 @@ function InsightCard({item}: {item: LatestInsight}): ReactNode {
   );
 }
 
+function architectureCards(): LatestInsight[] {
+  return latestArchitecture.slice(0, HOMEPAGE_TITLE_LIMIT).map((item) => ({
+    title: item.title,
+    date: item.date,
+    readTime: item.readTime,
+    description: item.description,
+    typeTag: 'arch',
+    to: item.href,
+  }));
+}
+
 export default function HomepageBottom(): ReactNode {
   // Only surface tabs that actually have cards, but always keep "All".
-  const availableTabs = TABS.filter(
-    (tab) => tab.id === 'all' || (latestInsightsByTab[tab.id]?.length ?? 0) > 0,
-  );
-  const [activeTab, setActiveTab] = useState<InsightTabId>('all');
+  const availableTabs: readonly {id: HomeTabId; label: string}[] = [
+    ...INSIGHT_TABS.filter(
+      (tab) => tab.id === 'all' || (latestInsightsByTab[tab.id]?.length ?? 0) > 0,
+    ),
+    ...(latestArchitecture.length > 0 ? [ARCHITECTURE_TAB] : []),
+  ];
+  const [activeTab, setActiveTab] = useState<HomeTabId>('all');
+  const isArchitecture = activeTab === 'architecture';
   // Render only the active tab's cards; other tabs mount on demand when selected.
-  const activeItems = latestInsightsByTab[activeTab] ?? [];
+  const activeItems = isArchitecture
+    ? architectureCards()
+    : (latestInsightsByTab[activeTab] ?? []).slice(0, HOMEPAGE_TITLE_LIMIT);
 
   return (
     <section className="gain-home-bottom">
@@ -66,8 +90,10 @@ export default function HomepageBottom(): ReactNode {
                 have to run.
               </p>
             </div>
-            <Link to="/insights" className="gain-latest-insights__view-all">
-              View all insights →
+            <Link
+              to={isArchitecture ? '/architecture' : '/insights'}
+              className="gain-latest-insights__view-all">
+              {isArchitecture ? 'View all architecture →' : 'View all insights →'}
             </Link>
           </div>
           <div

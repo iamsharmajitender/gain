@@ -9,7 +9,6 @@ tags:
   - agents
   - llm
 authors: [iamsharmajitender]
-draft: true
 date: 2026-11-11
 ---
 
@@ -375,7 +374,7 @@ code = CodeSplitter(language="python", chunk_lines=40, chunk_lines_overlap=15, m
 
 </Details>
 
-For a deeper comparison of fixed, structural and semantic chunking outside any one framework, see the RAG chunking strategies explainer (coming soon).
+For a deeper comparison of fixed, structural and semantic chunking outside any one framework, see [RAG Chunking Strategies](/insights/rag-chunking-strategies).
 
 ### Metadata extractors
 
@@ -626,7 +625,7 @@ index = VectorStoreIndex.from_documents(documents, storage_context=storage_conte
 
 </Details>
 
-How each vector database lays out and searches embeddings is covered in the how vector indexes work explainer (coming soon).
+How each vector database lays out and searches embeddings is covered in [How Vector Indexes Work](/insights/how-vector-indexes-work).
 
 :::tip[TAKEAWAY]
 **Pick the vector store for filters and operations, not benchmarks.** It must support the metadata filters your tenancy model needs, hybrid search if you want it, and backup and access control your platform team can run. LlamaIndex makes switching cheap, so the choice is about operations, not lock-in.
@@ -828,7 +827,7 @@ Postprocessors run between retrieval and synthesis. They take `NodeWithScore` li
 | `FixedRecencyPostprocessor`, `TimeWeightedPostprocessor` | Prefer recent nodes by a date field | core |
 | `MetadataReplacementPostProcessor` | Replaces node text with a metadata field (sentence windows) | core |
 
-**Retrieve wide, rerank narrow.** Retrieval is optimised for recall and cheap per candidate; rerankers are optimised for precision and expensive per candidate. Fetch 20 to 50 candidates with hybrid search, rerank to the best 3 to 8, then synthesise. A cross-encoder sees the query and passage together, which an embedding similarity cannot. The embedding vs reranker vs chat model explainer (coming soon) covers why.
+**Retrieve wide, rerank narrow.** Retrieval is optimised for recall and cheap per candidate; rerankers are optimised for precision and expensive per candidate. Fetch 20 to 50 candidates with hybrid search, rerank to the best 3 to 8, then synthesise. A cross-encoder sees the query and passage together, which an embedding similarity cannot. [Embedding vs Cross-Encoder Reranker vs Chat Model](/insights/embedding-vs-reranker-vs-chat-model) covers why.
 
 <Details summary="Postprocessor chain: cutoff, rerank, reorder, PII mask (pseudo-code)">
 
@@ -1721,7 +1720,7 @@ print(llm.chat([msg]).message.content)
 
 </Details>
 
-Two rules that save pain: the **query** embedding model must be the same model (and version) used at ingest, so re-embedding is a migration, not a config change. And a model that answers well may still be weak at tool calling or structured output, so evaluate each role (answering, grading, routing, extraction) separately. Choosing which models fill those roles is covered in the embedding models for RAG explainer (coming soon).
+Two rules that save pain: the **query** embedding model must be the same model (and version) used at ingest, so re-embedding is a migration, not a config change. And a model that answers well may still be weak at tool calling or structured output, so evaluate each role (answering, grading, routing, extraction) separately. Choosing which models fill those roles is covered in [Embedding Models for RAG](/insights/embedding-models-for-rag).
 
 :::tip[TAKEAWAY]
 **Assign models per role.** A small, cheap model can grade, route and condense; a stronger one answers; a local one can mask PII. LlamaIndex makes that a few constructor arguments.
@@ -1889,7 +1888,7 @@ print(r.score, r.passing, r.feedback)
 | TruLens | Feedback functions (the RAG triad) with tracing and a dashboard | Instruments LlamaIndex apps |
 | Phoenix, Langfuse | Online evaluation on production traces, datasets from traces | Via observability handlers (section 17) |
 
-LLM judges are models too: calibrate them against human labels on a sample, pin the judge model version, and track judge agreement over time. The eval engineering article (coming soon) treats evaluation as a control system rather than a one-off score.
+LLM judges are models too: calibrate them against human labels on a sample, pin the judge model version, and track judge agreement over time. [Eval Engineering](/insights/eval-engineering) treats evaluation as a control system rather than a one-off score.
 
 :::tip[TAKEAWAY]
 **Evaluate retrieval separately from generation.** If hit rate and MRR are poor, no prompt or model change will fix faithfulness. Keep a golden set of at least 50 to 200 real questions and run it on every change to parsing, chunking, retrieval, prompts or models.
@@ -2235,7 +2234,7 @@ What makes this production-shaped is not any single class. It is the boundaries:
 | Smallest dependency surface, full control of every token | Moderate surface | Moderate surface | **Best fit** |
 | TypeScript-first stack | LlamaIndex.TS (narrower) | LangGraph.js | Provider SDKs |
 
-They are not mutually exclusive. A common shape is LlamaIndex for ingestion and retrieval, exposed as tools, with LangGraph or plain code orchestrating the agent. The LangChain vs LangGraph decision guide (coming soon) covers the other side of that comparison.
+They are not mutually exclusive. A common shape is LlamaIndex for ingestion and retrieval, exposed as tools, with LangGraph or plain code orchestrating the agent. [LangChain vs LangGraph](/insights/langchain-vs-langgraph) covers the other side of that comparison.
 
 **Five rules of thumb**
 
@@ -2255,5 +2254,5 @@ LlamaIndex is best understood as two pipelines joined by an index, with progress
 - [Enterprise AI Workflow Patterns: Autonomy vs Control](/insights/enterprise-ai-workflow-patterns-autonomy-vs-control): where Workflows and agents sit
 - [One Agent with Routes vs Specialized Agents](/insights/one-agent-routes-vs-specialized-agents): when multi-agent handoffs pay off
 - [AI Observability in the Enterprise](/insights/ai-observability-in-enterprise): tracing AI requests end to end
-- Coming soon: RAG ingest pipeline, RAG chunking strategies, How vector indexes work, RAG retrieval pipeline, Embedding vs reranker vs chat model, Types of RAG, LangChain vs LangGraph, Eval engineering, What is an agentic loop
+- [RAG ingest pipeline](/insights/rag-ingest-pipeline), [RAG chunking strategies](/insights/rag-chunking-strategies), [how vector indexes work](/insights/how-vector-indexes-work), [RAG Retrieval Pipeline](/insights/rag-retrieval-pipeline), [Embedding vs reranker vs chat model](/insights/embedding-vs-reranker-vs-chat-model), [Types of RAG](/insights/types-of-rag), [LangChain vs LangGraph](/insights/langchain-vs-langgraph), [Eval Engineering](/insights/eval-engineering), What is an agentic loop
 :::
