@@ -19,7 +19,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[AES Explained: How One Secret Key Protects Billions of Transactions]]></title>
@@ -32,7 +32,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking]]></title>
@@ -45,7 +45,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?]]></title>
@@ -58,7 +58,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA]]></title>
@@ -71,46 +71,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
-        </item>
-        <item>
-            <title><![CDATA[From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?]]></title>
-            <link>https://jitendersharma.dev/insights/migrating-to-post-quantum</link>
-            <guid>https://jitendersharma.dev/insights/migrating-to-post-quantum</guid>
-            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></description>
-            <content:encoded><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Compliance</category>
-            <category>Quantum Computing</category>
-        </item>
-        <item>
-            <title><![CDATA[Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms]]></title>
-            <link>https://jitendersharma.dev/insights/post-quantum-algorithms</link>
-            <guid>https://jitendersharma.dev/insights/post-quantum-algorithms</guid>
-            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></description>
-            <content:encoded><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Explainer</category>
-            <category>Under the Hood</category>
-            <category>Compliance</category>
-            <category>Quantum Computing</category>
-        </item>
-        <item>
-            <title><![CDATA[Designing a Quantum-Ready Bank: A Future-State Reference Architecture]]></title>
-            <link>https://jitendersharma.dev/insights/quantum-ready-bank</link>
-            <guid>https://jitendersharma.dev/insights/quantum-ready-bank</guid>
-            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></description>
-            <content:encoded><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></content:encoded>
-            <category>Platforms &amp; Engineering</category>
-            <category>Architecture</category>
-            <category>Under the Hood</category>
-            <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[How Does Encryption Work?]]></title>
@@ -123,7 +84,33 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
+        </item>
+        <item>
+            <title><![CDATA[From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?]]></title>
+            <link>https://jitendersharma.dev/insights/migrating-to-post-quantum</link>
+            <guid>https://jitendersharma.dev/insights/migrating-to-post-quantum</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></description>
+            <content:encoded><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Cryptography</category>
+        </item>
+        <item>
+            <title><![CDATA[Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms]]></title>
+            <link>https://jitendersharma.dev/insights/post-quantum-algorithms</link>
+            <guid>https://jitendersharma.dev/insights/post-quantum-algorithms</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></description>
+            <content:encoded><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Explainer</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[The Enterprise Architect's Guide to Post-Quantum Readiness]]></title>
@@ -136,7 +123,20 @@
             <category>Architecture</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
+        </item>
+        <item>
+            <title><![CDATA[Designing a Quantum-Ready Bank: A Future-State Reference Architecture]]></title>
+            <link>https://jitendersharma.dev/insights/quantum-ready-bank</link>
+            <guid>https://jitendersharma.dev/insights/quantum-ready-bank</guid>
+            <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></description>
+            <content:encoded><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></content:encoded>
+            <category>Platforms &amp; Engineering</category>
+            <category>Architecture</category>
+            <category>Under the Hood</category>
+            <category>Compliance</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[RSA Explained: How Public and Private Keys Protect Our Digital World]]></title>
@@ -149,7 +149,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions]]></title>
@@ -162,7 +162,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[Why Quantum Computing Threatens Today's Encryption]]></title>
@@ -175,7 +175,7 @@
             <category>Explainer</category>
             <category>Under the Hood</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[Post-Quantum Cryptography: The Emerging Encryption Threat]]></title>
@@ -187,7 +187,7 @@
             <category>Governance &amp; Trust</category>
             <category>Point of View</category>
             <category>Compliance</category>
-            <category>Quantum Computing</category>
+            <category>Quantum Cryptography</category>
         </item>
         <item>
             <title><![CDATA[The AI Governance Lifecycle: Controls a Regulated Bank Can Defend]]></title>
