@@ -278,12 +278,12 @@
         <category label="Quantum Cryptography" term="Quantum Cryptography"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
-        <id>https://jitendersharma.dev/insights/inside-an-llm-inference-server</id>
-        <link href="https://jitendersharma.dev/insights/inside-an-llm-inference-server"/>
+        <title type="html"><![CDATA[Inside an LLM Training Job: Files, Code, CPU, and GPU]]></title>
+        <id>https://jitendersharma.dev/insights/inside-an-llm-training-job</id>
+        <link href="https://jitendersharma.dev/insights/inside-an-llm-training-job"/>
         <updated>2026-11-26T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></summary>
-        <content type="html"><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content>
+        <summary type="html"><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></summary>
+        <content type="html"><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></content>
         <author>
             <name>Jitender Sharma</name>
             <uri>https://jitendersharma.dev</uri>
@@ -293,12 +293,12 @@
         <category label="LLM" term="LLM"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Inside an LLM Training Job: Files, Code, CPU, and GPU]]></title>
-        <id>https://jitendersharma.dev/insights/inside-an-llm-training-job</id>
-        <link href="https://jitendersharma.dev/insights/inside-an-llm-training-job"/>
+        <title type="html"><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
+        <id>https://jitendersharma.dev/insights/inside-an-llm-inference-server</id>
+        <link href="https://jitendersharma.dev/insights/inside-an-llm-inference-server"/>
         <updated>2026-11-26T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></summary>
-        <content type="html"><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></content>
+        <summary type="html"><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></summary>
+        <content type="html"><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content>
         <author>
             <name>Jitender Sharma</name>
             <uri>https://jitendersharma.dev</uri>
