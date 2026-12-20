@@ -2,86 +2,34 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://jitendersharma.dev/insights</id>
     <title>Jitender Sharma Blog</title>
-    <updated>2026-12-13T00:00:00.000Z</updated>
+    <updated>2026-12-20T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://jitendersharma.dev/insights"/>
     <subtitle>Jitender Sharma Blog</subtitle>
     <icon>https://jitendersharma.dev/img/favicon.ico</icon>
     <entry>
+        <title type="html"><![CDATA[Post-Quantum Cryptography: The Emerging Encryption Threat]]></title>
+        <id>https://jitendersharma.dev/insights/post-quantum-cryptography-threat</id>
+        <link href="https://jitendersharma.dev/insights/post-quantum-cryptography-threat"/>
+        <updated>2026-12-20T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.]]></summary>
+        <content type="html"><![CDATA[Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="Governance &amp; Trust" term="Governance &amp; Trust"/>
+        <category label="Point of View" term="Point of View"/>
+        <category label="Compliance" term="Compliance"/>
+        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
+    </entry>
+    <entry>
         <title type="html"><![CDATA[Key Agreement, Signatures, and Data Encryption Under the Hood]]></title>
         <id>https://jitendersharma.dev/insights/key-agreement-signatures-and-encryption</id>
         <link href="https://jitendersharma.dev/insights/key-agreement-signatures-and-encryption"/>
-        <updated>2026-12-13T00:00:00.000Z</updated>
+        <updated>2026-12-16T00:00:00.000Z</updated>
         <summary type="html"><![CDATA[How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.]]></summary>
         <content type="html"><![CDATA[How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[AES Explained: How One Secret Key Protects Billions of Transactions]]></title>
-        <id>https://jitendersharma.dev/insights/aes-encryption-under-the-hood</id>
-        <link href="https://jitendersharma.dev/insights/aes-encryption-under-the-hood"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.]]></summary>
-        <content type="html"><![CDATA[AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking]]></title>
-        <id>https://jitendersharma.dev/insights/ecc-encryption-under-the-hood</id>
-        <link href="https://jitendersharma.dev/insights/ecc-encryption-under-the-hood"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.]]></summary>
-        <content type="html"><![CDATA[Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?]]></title>
-        <id>https://jitendersharma.dev/insights/harvest-now-decrypt-later</id>
-        <link href="https://jitendersharma.dev/insights/harvest-now-decrypt-later"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.]]></summary>
-        <content type="html"><![CDATA[An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA]]></title>
-        <id>https://jitendersharma.dev/insights/hashing-and-digital-signatures</id>
-        <link href="https://jitendersharma.dev/insights/hashing-and-digital-signatures"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.]]></summary>
-        <content type="html"><![CDATA[A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.]]></content>
         <author>
             <name>Jitender Sharma</name>
             <uri>https://jitendersharma.dev</uri>
@@ -110,78 +58,10 @@
         <category label="Quantum Cryptography" term="Quantum Cryptography"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms]]></title>
-        <id>https://jitendersharma.dev/insights/post-quantum-algorithms</id>
-        <link href="https://jitendersharma.dev/insights/post-quantum-algorithms"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></summary>
-        <content type="html"><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?]]></title>
-        <id>https://jitendersharma.dev/insights/migrating-to-post-quantum</id>
-        <link href="https://jitendersharma.dev/insights/migrating-to-post-quantum"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></summary>
-        <content type="html"><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[The Enterprise Architect's Guide to Post-Quantum Readiness]]></title>
-        <id>https://jitendersharma.dev/insights/post-quantum-readiness</id>
-        <link href="https://jitendersharma.dev/insights/post-quantum-readiness"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.]]></summary>
-        <content type="html"><![CDATA[Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Architecture" term="Architecture"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Designing a Quantum-Ready Bank: A Future-State Reference Architecture]]></title>
-        <id>https://jitendersharma.dev/insights/quantum-ready-bank</id>
-        <link href="https://jitendersharma.dev/insights/quantum-ready-bank"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></summary>
-        <content type="html"><![CDATA[A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Architecture" term="Architecture"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[RSA Explained: How Public and Private Keys Protect Our Digital World]]></title>
         <id>https://jitendersharma.dev/insights/rsa-explained</id>
         <link href="https://jitendersharma.dev/insights/rsa-explained"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
+        <updated>2026-12-08T00:00:00.000Z</updated>
         <summary type="html"><![CDATA[RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.]]></summary>
         <content type="html"><![CDATA[RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.]]></content>
         <author>
@@ -195,12 +75,12 @@
         <category label="Quantum Cryptography" term="Quantum Cryptography"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Why Quantum Computing Threatens Today's Encryption]]></title>
-        <id>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</id>
-        <link href="https://jitendersharma.dev/insights/why-quantum-threatens-encryption"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></summary>
-        <content type="html"><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></content>
+        <title type="html"><![CDATA[ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking]]></title>
+        <id>https://jitendersharma.dev/insights/ecc-encryption-under-the-hood</id>
+        <link href="https://jitendersharma.dev/insights/ecc-encryption-under-the-hood"/>
+        <updated>2026-12-04T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.]]></summary>
+        <content type="html"><![CDATA[Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.]]></content>
         <author>
             <name>Jitender Sharma</name>
             <uri>https://jitendersharma.dev</uri>
@@ -208,39 +88,6 @@
         <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
         <category label="Explainer" term="Explainer"/>
         <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions]]></title>
-        <id>https://jitendersharma.dev/insights/tls-pki-and-certificates</id>
-        <link href="https://jitendersharma.dev/insights/tls-pki-and-certificates"/>
-        <updated>2026-12-12T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></summary>
-        <content type="html"><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
-        <category label="Explainer" term="Explainer"/>
-        <category label="Under the Hood" term="Under the Hood"/>
-        <category label="Compliance" term="Compliance"/>
-        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[Post-Quantum Cryptography: The Emerging Encryption Threat]]></title>
-        <id>https://jitendersharma.dev/insights/post-quantum-cryptography-threat</id>
-        <link href="https://jitendersharma.dev/insights/post-quantum-cryptography-threat"/>
-        <updated>2026-12-06T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.]]></summary>
-        <content type="html"><![CDATA[Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.]]></content>
-        <author>
-            <name>Jitender Sharma</name>
-            <uri>https://jitendersharma.dev</uri>
-        </author>
-        <category label="Governance &amp; Trust" term="Governance &amp; Trust"/>
-        <category label="Point of View" term="Point of View"/>
         <category label="Compliance" term="Compliance"/>
         <category label="Quantum Cryptography" term="Quantum Cryptography"/>
     </entry>
@@ -280,19 +127,21 @@
         <category label="Compliance" term="Compliance"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
-        <id>https://jitendersharma.dev/insights/what-is-an-open-model</id>
-        <link href="https://jitendersharma.dev/insights/what-is-an-open-model"/>
-        <updated>2026-11-29T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></summary>
-        <content type="html"><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content>
+        <title type="html"><![CDATA[AES Explained: How One Secret Key Protects Billions of Transactions]]></title>
+        <id>https://jitendersharma.dev/insights/aes-encryption-under-the-hood</id>
+        <link href="https://jitendersharma.dev/insights/aes-encryption-under-the-hood"/>
+        <updated>2026-12-01T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.]]></summary>
+        <content type="html"><![CDATA[AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.]]></content>
         <author>
             <name>Jitender Sharma</name>
             <uri>https://jitendersharma.dev</uri>
         </author>
-        <category label="AI &amp; Intelligence" term="AI &amp; Intelligence"/>
+        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
         <category label="Explainer" term="Explainer"/>
-        <category label="LLM" term="LLM"/>
+        <category label="Under the Hood" term="Under the Hood"/>
+        <category label="Compliance" term="Compliance"/>
+        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[Forward Deployed Engineering: Own the Outcome, Not the Control Plane]]></title>
@@ -312,6 +161,21 @@
         <category label="Policy" term="Policy"/>
     </entry>
     <entry>
+        <title type="html"><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
+        <id>https://jitendersharma.dev/insights/what-is-an-open-model</id>
+        <link href="https://jitendersharma.dev/insights/what-is-an-open-model"/>
+        <updated>2026-11-29T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></summary>
+        <content type="html"><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="AI &amp; Intelligence" term="AI &amp; Intelligence"/>
+        <category label="Explainer" term="Explainer"/>
+        <category label="LLM" term="LLM"/>
+    </entry>
+    <entry>
         <title type="html"><![CDATA[The Same Three AI Jobs on AWS, Azure, and Google Cloud]]></title>
         <id>https://jitendersharma.dev/insights/three-clouds-three-ai-jobs</id>
         <link href="https://jitendersharma.dev/insights/three-clouds-three-ai-jobs"/>
@@ -325,6 +189,23 @@
         <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
         <category label="Architecture" term="Architecture"/>
         <category label="LLM" term="LLM"/>
+        <category label="Agents" term="Agents"/>
+        <category label="Policy" term="Policy"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
+        <id>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</id>
+        <link href="https://jitendersharma.dev/insights/amazon-bedrock-agentcore"/>
+        <updated>2026-11-28T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></summary>
+        <content type="html"><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="AI &amp; Intelligence" term="AI &amp; Intelligence"/>
+        <category label="Architecture" term="Architecture"/>
+        <category label="Deep Dive" term="Deep Dive"/>
         <category label="Agents" term="Agents"/>
         <category label="Policy" term="Policy"/>
     </entry>
@@ -344,5 +225,119 @@
         <category label="Deep Dive" term="Deep Dive"/>
         <category label="LLM" term="LLM"/>
         <category label="RAG" term="RAG"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Amazon SageMaker AI: From Features to a Served Model]]></title>
+        <id>https://jitendersharma.dev/insights/amazon-sagemaker-ai</id>
+        <link href="https://jitendersharma.dev/insights/amazon-sagemaker-ai"/>
+        <updated>2026-11-28T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path.]]></summary>
+        <content type="html"><![CDATA[SageMaker AI is where you own the model lifecycle: features, a training job, a registered version, and an endpoint or a batch transform. Lakehouse, data processing, SQL, the catalog, and Unified Studio sit beside that path.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
+        <category label="Architecture" term="Architecture"/>
+        <category label="Deep Dive" term="Deep Dive"/>
+        <category label="LLM" term="LLM"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Amazon Bedrock and AgentCore: What Each Does and When to Use It]]></title>
+        <id>https://jitendersharma.dev/insights/amazon-bedrock-and-agentcore</id>
+        <link href="https://jitendersharma.dev/insights/amazon-bedrock-and-agentcore"/>
+        <updated>2026-11-27T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Amazon Bedrock is the managed model and GenAI layer. AgentCore is the managed agent runtime and operations layer. They combine, and neither requires the other.]]></summary>
+        <content type="html"><![CDATA[Amazon Bedrock is the managed model and GenAI layer. AgentCore is the managed agent runtime and operations layer. They combine, and neither requires the other.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="AI &amp; Intelligence" term="AI &amp; Intelligence"/>
+        <category label="Architecture" term="Architecture"/>
+        <category label="Agents" term="Agents"/>
+        <category label="LLM" term="LLM"/>
+        <category label="Policy" term="Policy"/>
+        <category label="RAG" term="RAG"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA]]></title>
+        <id>https://jitendersharma.dev/insights/hashing-and-digital-signatures</id>
+        <link href="https://jitendersharma.dev/insights/hashing-and-digital-signatures"/>
+        <updated>2026-11-27T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.]]></summary>
+        <content type="html"><![CDATA[A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
+        <category label="Explainer" term="Explainer"/>
+        <category label="Under the Hood" term="Under the Hood"/>
+        <category label="Compliance" term="Compliance"/>
+        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
+        <id>https://jitendersharma.dev/insights/inside-an-llm-inference-server</id>
+        <link href="https://jitendersharma.dev/insights/inside-an-llm-inference-server"/>
+        <updated>2026-11-26T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></summary>
+        <content type="html"><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="Strategy &amp; Architecture" term="Strategy &amp; Architecture"/>
+        <category label="Explainer" term="Explainer"/>
+        <category label="LLM" term="LLM"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Inside an LLM Training Job: Files, Code, CPU, and GPU]]></title>
+        <id>https://jitendersharma.dev/insights/inside-an-llm-training-job</id>
+        <link href="https://jitendersharma.dev/insights/inside-an-llm-training-job"/>
+        <updated>2026-11-26T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></summary>
+        <content type="html"><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="Strategy &amp; Architecture" term="Strategy &amp; Architecture"/>
+        <category label="Explainer" term="Explainer"/>
+        <category label="LLM" term="LLM"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Prompt Engineering: Why It Matters and What Good Looks Like]]></title>
+        <id>https://jitendersharma.dev/insights/prompt-engineering-why-it-matters</id>
+        <link href="https://jitendersharma.dev/insights/prompt-engineering-why-it-matters"/>
+        <updated>2026-11-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Prompt engineering is the interface contract between your intent and the model. What a production-grade prompt includes, what fails silently, and what to watch for.]]></summary>
+        <content type="html"><![CDATA[Prompt engineering is the interface contract between your intent and the model. What a production-grade prompt includes, what fails silently, and what to watch for.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="AI &amp; Intelligence" term="AI &amp; Intelligence"/>
+        <category label="Explainer" term="Explainer"/>
+        <category label="LLM" term="LLM"/>
+        <category label="Hallucinations" term="Hallucinations"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions]]></title>
+        <id>https://jitendersharma.dev/insights/tls-pki-and-certificates</id>
+        <link href="https://jitendersharma.dev/insights/tls-pki-and-certificates"/>
+        <updated>2026-11-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></summary>
+        <content type="html"><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></content>
+        <author>
+            <name>Jitender Sharma</name>
+            <uri>https://jitendersharma.dev</uri>
+        </author>
+        <category label="Platforms &amp; Engineering" term="Platforms &amp; Engineering"/>
+        <category label="Explainer" term="Explainer"/>
+        <category label="Under the Hood" term="Under the Hood"/>
+        <category label="Compliance" term="Compliance"/>
+        <category label="Quantum Cryptography" term="Quantum Cryptography"/>
     </entry>
 </feed>
