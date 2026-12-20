@@ -123,6 +123,17 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
+            <title><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
+            <link>https://jitendersharma.dev/insights/what-is-an-open-model</link>
+            <guid>https://jitendersharma.dev/insights/what-is-an-open-model</guid>
+            <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></description>
+            <content:encoded><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content:encoded>
+            <category>AI &amp; Intelligence</category>
+            <category>Explainer</category>
+            <category>LLM</category>
+        </item>
+        <item>
             <title><![CDATA[Forward Deployed Engineering: Own the Outcome, Not the Control Plane]]></title>
             <link>https://jitendersharma.dev/insights/forward-deployed-owns-the-outcome</link>
             <guid>https://jitendersharma.dev/insights/forward-deployed-owns-the-outcome</guid>
@@ -134,17 +145,6 @@
             <category>G.A.I.N</category>
             <category>Agents</category>
             <category>Policy</category>
-        </item>
-        <item>
-            <title><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
-            <link>https://jitendersharma.dev/insights/what-is-an-open-model</link>
-            <guid>https://jitendersharma.dev/insights/what-is-an-open-model</guid>
-            <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></description>
-            <content:encoded><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content:encoded>
-            <category>AI &amp; Intelligence</category>
-            <category>Explainer</category>
-            <category>LLM</category>
         </item>
         <item>
             <title><![CDATA[The Same Three AI Jobs on AWS, Azure, and Google Cloud]]></title>
@@ -225,23 +225,23 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
-            <title><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
-            <link>https://jitendersharma.dev/insights/inside-an-llm-inference-server</link>
-            <guid>https://jitendersharma.dev/insights/inside-an-llm-inference-server</guid>
-            <pubDate>Thu, 26 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></description>
-            <content:encoded><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content:encoded>
-            <category>Strategy &amp; Architecture</category>
-            <category>Explainer</category>
-            <category>LLM</category>
-        </item>
-        <item>
             <title><![CDATA[Inside an LLM Training Job: Files, Code, CPU, and GPU]]></title>
             <link>https://jitendersharma.dev/insights/inside-an-llm-training-job</link>
             <guid>https://jitendersharma.dev/insights/inside-an-llm-training-job</guid>
             <pubDate>Thu, 26 Nov 2026 00:00:00 GMT</pubDate>
             <description><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></description>
             <content:encoded><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></content:encoded>
+            <category>Strategy &amp; Architecture</category>
+            <category>Explainer</category>
+            <category>LLM</category>
+        </item>
+        <item>
+            <title><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
+            <link>https://jitendersharma.dev/insights/inside-an-llm-inference-server</link>
+            <guid>https://jitendersharma.dev/insights/inside-an-llm-inference-server</guid>
+            <pubDate>Thu, 26 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></description>
+            <content:encoded><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content:encoded>
             <category>Strategy &amp; Architecture</category>
             <category>Explainer</category>
             <category>LLM</category>
