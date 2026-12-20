@@ -160,6 +160,19 @@
             <category>Policy</category>
         </item>
         <item>
+            <title><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
+            <link>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</link>
+            <guid>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</guid>
+            <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></description>
+            <content:encoded><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content:encoded>
+            <category>AI &amp; Intelligence</category>
+            <category>Architecture</category>
+            <category>Deep Dive</category>
+            <category>Agents</category>
+            <category>Policy</category>
+        </item>
+        <item>
             <title><![CDATA[Amazon Bedrock: The Model Call and What Sits on It]]></title>
             <link>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</link>
             <guid>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</guid>
@@ -183,19 +196,6 @@
             <category>Architecture</category>
             <category>Deep Dive</category>
             <category>LLM</category>
-        </item>
-        <item>
-            <title><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
-            <link>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</link>
-            <guid>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</guid>
-            <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></description>
-            <content:encoded><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content:encoded>
-            <category>AI &amp; Intelligence</category>
-            <category>Architecture</category>
-            <category>Deep Dive</category>
-            <category>Agents</category>
-            <category>Policy</category>
         </item>
         <item>
             <title><![CDATA[Amazon Bedrock and AgentCore: What Each Does and When to Use It]]></title>
