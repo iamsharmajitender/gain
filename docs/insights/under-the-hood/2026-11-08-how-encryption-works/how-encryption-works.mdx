@@ -1,7 +1,7 @@
 ---
 slug: how-encryption-works
 title: "Encryption - Under the hood"
-description: "Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools."
+description: "Encryption hides banking data with a key. Hashing fingerprints it. A signature proves which private key signed the fingerprint. They are three different tools."
 image: ./how-encryption-works.png
 tags:
   - platforms-engineering
@@ -26,7 +26,7 @@ The rest of digital security is easy to mix up with that step. A hash does not h
 [Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) is the engineering comparison of the two key patterns. This article is the foundation under that comparison: what the words mean, and why a bank cannot pick only one of them.
 
 :::tip[THE CLAIM]
-**Encryption hides data with a key. A hash fingerprints data. A signature proves who produced that fingerprint.** Banks need all three. Confusing them is how a control gets applied to the wrong risk.
+**Encryption hides data with a key. A hash fingerprints data. A signature proves which private key signed that fingerprint.** Who holds that key is a separate control. Banks need all three. Confusing them is how a control gets applied to the wrong risk.
 :::
 
 <!-- truncate -->
@@ -46,6 +46,8 @@ Two properties matter in production, and they are separate:
 - **Confidentiality.** Someone who sees the output, and who lacks the key, cannot recover the input.
 - **Integrity.** Someone who alters the output is detected before the bank trusts the result. Modern encryption usually attaches a tamper check for this. A cipher on its own only scrambles. The check is a second job, covered with AES-GCM in [AES - Under the hood](/insights/aes-encryption-under-the-hood).
 
+**Authenticated encryption** does both jobs in one operation. AES-GCM is the mode banks meet most often: it encrypts and attaches a tag, and the receiver rejects the message before releasing any plaintext if the tag does not match. Authentication in the sense of "which party sent this" is a third property again. It comes from certificates and signatures, not from the cipher.
+
 Encryption has a key and an inverse. That is the whole definition a banker needs before the names of algorithms arrive.
 
 :::tip[TAKEAWAY]
@@ -62,7 +64,7 @@ A few properties follow, and they show up in every later article:
 
 - The same plaintext encrypted twice with the same key should not always produce the same ciphertext, once a proper mode and a fresh nonce are in use. Repeating ciphertext leaks which fields are identical.
 - Ciphertext is not compressed secrecy. It is still data. It can be copied, stored for years, and attacked later. That copy is the subject of [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later).
-- Decrypting with the wrong key fails the integrity check, or it yields garbage. It does not yield a plausible second customer's balance.
+- Decrypting with the wrong key is only guaranteed to be caught when the scheme is authenticated encryption used correctly: the tag check fails and nothing is released. Without a tag, a wrong key or altered ciphertext yields bytes the application may accept without noticing. Integrity has to be specified. It is not a side effect of encrypting.
 
 ```mermaid
 flowchart LR
@@ -103,7 +105,9 @@ Production systems use both. The asymmetric half bootstraps trust between strang
 | Banking job | Rows, files, sessions, backups | Agree a secret, or prove origin |
 | Examples in this series | AES | RSA and elliptic curves |
 
-ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. That sentence is the migration rule for the whole series. RSA and ECC are not substitutes for each other, and neither one is a substitute for AES.
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. That sentence is the migration rule for the whole series. RSA and ECC are not substitutes for each other, and neither one is a substitute for AES. ML-KEM is not a substitute for AES either: it is a key-encapsulation mechanism that delivers a symmetric key, and AES still encrypts the bytes.
+
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) put dates on that rule. RSA, ECDH, and ECDSA will not be approved beyond 2030. AES-128, AES-192, SHA-224, and SHA-256 will not be approved beyond 2030 either, for interoperability and maintainability reasons rather than because they are broken. New equipment, applications, and libraries are to support ML-KEM-1024, ML-DSA-87, AES-256, SHA-384, and SHA-512 by 2030. ASD approves ML-DSA for signatures. SLH-DSA is a NIST standard that is not on ASD's approved list. These are platform transition requirements. They are not a statement that today's cryptography has already been compromised.
 
 :::tip[TAKEAWAY]
 **Symmetric encryption protects the bytes. Asymmetric encryption moves trust and small secrets.** A bank system that uses only one of them is unfinished.
@@ -133,11 +137,13 @@ These three show up side by side in a payment, and they answer different questio
 | --- | --- | --- | --- |
 | **Encryption** | Who can read this? | Yes | Yes, with the key |
 | **Hash** | Is this the same data we saw before? | No | No |
-| **Signature** | Did the holder of this private key approve this exact data? | A private key signs. A public key checks | The check is public. The data stays visible |
+| **Signature** | Was this exact data signed with this private key? | A private key signs. A public key checks | The check is public. The data stays visible |
 
 A **hash** such as SHA-256 takes an input of any length and produces a short fixed fingerprint. Change one bit of a payment file and the fingerprint changes. You cannot run the fingerprint backwards to recover the file. There is no key in the basic hash. [Hashing and Signatures - Under the hood](/insights/hashing-and-digital-signatures) covers SHA-256, SHA-384, and SHA-512.
 
 A **digital signature** is what you get when the holder of a private key signs a hash. The payment file can stay readable. The signature is the proof. Anyone with the public key checks that the hash still matches and that the private key was present when the signature was made. A signature that encrypts the file is a category error. Banks sign payment files so partners can verify them, and they encrypt the channel so the path is private. Both happen. They are not the same control.
+
+A valid signature proves that the private key was used. It does not prove, on its own, that a named employee, customer, or the bank authorised the payment. That conclusion rests on four other controls: the certificate that binds the public key to a name, the custody of the private key, the approval workflow that decided who may invoke it, and the audit evidence that records when it did.
 
 ```mermaid
 flowchart TB
@@ -171,6 +177,7 @@ Encryption is how those promises survive contact with networks, vendors, and dis
 - **The session.** Internet banking, a mobile app, and an open-banking API cross networks the bank does not control. TLS encrypts that session. [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) is the walk through certificates and the handshake. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet-level companion.
 - **The record.** Account data, card data, and stored statements sit in databases, warehouses, and backups. The rows are encrypted with a data key. The data key is wrapped by a key service. [AES - Under the hood](/insights/aes-encryption-under-the-hood) is that layer.
 - **The instruction.** A high-value payment, a software release, and a certificate are signed so a receiver can reject a forgery. RSA and elliptic curves do that job today. The quantum articles explain why those signatures are on a clock, and what replaces the job.
+- **The key.** Every one of those controls is only as good as the key behind it: where it was generated, who can use it, how it is rotated, and whether it can be revoked. Key management, storage, rotation, and access control decide more incidents than algorithm choice does.
 
 Regulation follows the same split. Confidentiality controls point at encryption and at key management. Integrity controls point at hashes, signatures, and tamper-evident logs. An architecture diagram that labels every box "encrypted" has not yet said which question each box answers.
 
@@ -180,4 +187,4 @@ Regulation follows the same split. Confidentiality controls point at encryption 
 
 ## Final takeaway
 
-Encryption turns plaintext into ciphertext with a key, and turns it back with the matching key. Symmetric encryption, with one shared secret, is how banks protect bulk data. Asymmetric encryption, with a public key and a private key, is how strangers agree that secret or prove who approved a file. A hash only fingerprints. A signature binds a private key to a hash. The articles that follow keep those jobs apart: RSA and elliptic curves on the asymmetric side, AES on the symmetric side, and the quantum migration aimed at the job that actually breaks.
+Encryption turns plaintext into ciphertext with a key, and turns it back with the matching key. Symmetric encryption, with one shared secret, is how banks protect bulk data. Asymmetric encryption, with a public key and a private key, is how strangers agree that secret or prove which key signed a file. A hash only fingerprints. A signature binds a private key to a hash, and the certificate, key custody, and approval workflow decide who stands behind that key. The articles that follow keep those jobs apart: RSA and elliptic curves on the asymmetric side, AES on the symmetric side, and the quantum migration aimed at the job that actually breaks.

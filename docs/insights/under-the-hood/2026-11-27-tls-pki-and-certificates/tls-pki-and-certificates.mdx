@@ -41,9 +41,11 @@ The short version of a modern connection:
 
 1. The phone says which TLS versions and key-agreement options it can do, and it sends its half of an ephemeral agreement.
 2. The server picks a version and an option, sends its half of the agreement, and sends the certificate chain.
-3. The server signs the handshake with the certificate's private key, so the agreement is tied to that certificate.
-4. The phone checks the chain back to a trust anchor, checks the name, and checks the signature.
+3. The server signs the handshake with the certificate's private key, so the agreement is tied to that certificate. In TLS 1.3 this message is called CertificateVerify, and the signature covers a hash of the whole handshake transcript, including both ephemeral key shares.
+4. The phone checks the chain back to a trust anchor, checks the name, and checks the CertificateVerify signature with the public key from the certificate.
 5. Both sides derive the same session keys and switch to encrypted records.
+
+Step 3 is what makes the agreement authenticated. Without it, an attacker in the middle could run one agreement with the phone and another with the bank. With it, only the holder of the certificate's private key could have produced a signature over that transcript. In TLS 1.2 with ECDHE, the server signs its ephemeral parameters in the ServerKeyExchange message instead, which binds less of the handshake.
 
 The customer then sends a password, a step-up, or a payment. Those bytes are plaintext only inside the phone and inside the bank's TLS terminator. On the path they are ciphertext under the session key. The password check is an application problem after decryption. TLS did not decide whether the password was good. It decided whether the bytes reached the bank unreadable to the network.
 
@@ -76,9 +78,17 @@ TLS is a handshake plus a record layer.
 
 The handshake agrees keys and authenticates at least the server. The record layer carries the application data in sequence-numbered, encrypted, integrity-protected fragments. In a current profile those fragments are AES-GCM or ChaCha20-Poly1305. The keys for the records come from a key-derivation function, not from using the certificate key as a stream cipher.
 
-Session keys are many, not one: keys for each direction, and separate keys when the handshake itself is encrypted after the first messages. For an architect the detail that matters is lifetime. Record keys exist for the connection. They are not the key that signs the certificate, and they should not be the key that encrypts the database after the request is logged.
+Session keys are many, not one: keys for each direction, and separate keys when the handshake itself is encrypted after the first messages. For an architect the detail that matters is lifetime. Three kinds of key are in play, and they are easy to merge in a diagram:
 
-Resumption and session tickets let a later connection skip a full agreement. A ticket encrypted under a key the bank holds is a new place where a long-lived symmetric key protects old session state. That key belongs in the same inventory as the certificate.
+| Key | Lifetime | Job |
+| --- | --- | --- |
+| Certificate signing key | Months to years, in an HSM | Signs CertificateVerify to prove the server's identity |
+| Ephemeral agreement key | One handshake, then discarded | Produces the shared secret with the client's share |
+| Traffic keys | One connection | Derived from the shared secret, encrypt and authenticate the records |
+
+Record keys are not the key that signs the certificate, and they should not be the key that encrypts the database after the request is logged.
+
+Resumption and session tickets let a later connection skip a full agreement. A ticket encrypted under a key the bank holds is a new place where a long-lived symmetric key protects old session state. Resumption that uses the ticket's pre-shared key alone, without a fresh ECDHE share, also gives up forward secrecy for that connection: whoever obtains the ticket key can open it. The ticket-encryption key belongs in the same cryptographic inventory as the certificate, with its own rotation.
 
 :::tip[TAKEAWAY]
 **The handshake makes keys. The record layer uses them once.** The certificate key is not the key on the customer's balance in transit.
@@ -86,7 +96,7 @@ Resumption and session tickets let a later connection skip a full agreement. A t
 
 ## TLS 1.2 and TLS 1.3
 
-Both versions can protect a session today. They do not offer the same choices, and the choices are the risk.
+Both versions can be configured to protect a session today. They are not equally acceptable. Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) say TLS 1.2 and earlier are no longer suitable for use as an ASD-approved cryptographic protocol, and require only the latest version of TLS, which is TLS 1.3 (ISM-1139). The same section requires AES-GCM for the records, ephemeral DH or ECDH for key establishment, and perfect forward secrecy. For an Australian bank, TLS 1.3 is the target. TLS 1.2 is a documented exception with an owner and an end date, and the table below is why the exception still needs a safe cipher suite while it lasts.
 
 | | TLS 1.2 | TLS 1.3 |
 | --- | --- | --- |
@@ -101,7 +111,7 @@ RSA key transport in TLS 1.2 encrypts the premaster secret under the server's lo
 Old versions before 1.2 should already be gone. If a mainframe path or a vendor appliance still offers them, that is an exception with an owner and an end date, not a compatibility footnote.
 
 :::tip[TAKEAWAY]
-**TLS 1.3 always does ephemeral agreement and authenticated encryption.** TLS 1.2 can be configured to the same shape, and it can be configured to RSA key transport. The suite is the control.
+**TLS 1.3 always does ephemeral agreement and authenticated encryption, and it is the version the Australian ISM requires.** TLS 1.2 can be configured to the same shape, and it can be configured to RSA key transport. Where TLS 1.2 survives as an exception, the suite is the control.
 :::
 
 ## Certificate authorities and PKI
@@ -140,7 +150,7 @@ ML-KEM replaces the agreement job. ML-DSA replaces the signature job. A migratio
 
 ## How AES encrypts the session
 
-After the handshake, each record is encrypted with an AEAD key derived for that direction. AES-GCM is the common choice on bank servers. ChaCha20-Poly1305 is the peer suite phones and some middleboxes prefer. [AES - Under the hood](/insights/aes-encryption-under-the-hood) covers GCM, the nonce rule, and why AES-256 is the long-term width.
+After the handshake, each record is encrypted with an AEAD key derived for that direction. AES-GCM is the common choice on bank servers. ChaCha20-Poly1305 is the peer suite phones and some middleboxes prefer. The Australian ISM requires AES-GCM for TLS and does not approve ChaCha20, so an ISM-governed endpoint offers only the AES-GCM suites. [AES - Under the hood](/insights/aes-encryption-under-the-hood) covers GCM, the nonce rule, and why AES-256 is the long-term width.
 
 For the session, the practical points are:
 
@@ -170,7 +180,7 @@ A passive recorder stores the handshake and the records. Today the records are A
 
 Forward secrecy does not close this. The ephemeral integers are in the recording as public points. They were secret from classical attackers who lack the private integers. They are not secret from an attacker who can recover those integers later. [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption) is the algorithm. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) is the decision to store the recording now.
 
-The repair in the handshake is hybrid key agreement: an elliptic-curve share and an ML-KEM encapsulation, combined so the session key depends on both. The repair on the certificate is a signature algorithm a quantum computer does not forge, ML-DSA in the general case. TLS stacks are starting to offer the hybrid agreement. Certificate lifetimes and private PKI move more slowly. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) is that sequence. Until both halves have moved, a recorded banking session is only as private as the public-key half that agreed its AES key.
+The repair in the handshake is ML-KEM. Most TLS stacks reach it first through hybrid key agreement: an elliptic-curve share and an ML-KEM encapsulation, combined so the session key depends on both. Hybrid protects a recorded session if either half holds, which is why browsers and CDNs shipped it first. The Australian ISM is more cautious. It says hybrid schemes are not recommended but not prohibited, notes that once a cryptographically relevant quantum computer exists the hybrid is only as strong as its ML-KEM half, and asks organisations to budget for a later move to pure ML-KEM-1024. Treat hybrid as a migration step, not an end state. The repair on the certificate is a signature algorithm a quantum computer does not forge, ML-DSA-87 in the Australian profile. Certificate lifetimes and private PKI move more slowly. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) is that sequence. Until both halves have moved, a recorded banking session is only as private as the public-key half that agreed its AES key.
 
 :::tip[TAKEAWAY]
 **A future quantum computer attacks the handshake, then reads AES records it stored years earlier.** TLS 1.3 and forward secrecy fix stolen certificates. They do not fix a break of ECDHE or RSA.
@@ -178,4 +188,4 @@ The repair in the handshake is hybrid key agreement: an elliptic-curve share and
 
 ## Final takeaway
 
-Internet banking is a certificate chain, an ephemeral agreement, and AES on the records. TLS 1.3 made the agreement ephemeral and the records authenticated. TLS 1.2 can still wrap the session under a long-lived RSA key if the suite says so. Mutual TLS adds a client certificate and does not change the cipher. The quantum exposure is the agreement and the signatures in that handshake, which is why a recorded session is a harvest-now problem, and why ML-KEM and ML-DSA are the replacements for those two jobs while AES-256 stays on the data.
+Internet banking is a certificate chain, an ephemeral agreement authenticated by CertificateVerify, and AES on the records. TLS 1.3 made the agreement ephemeral and the records authenticated, and it is the only version the Australian ISM accepts. TLS 1.2 can still wrap the session under a long-lived RSA key if the suite says so. Mutual TLS adds a client certificate and does not change the cipher. The quantum exposure is the agreement and the signatures in that handshake, which is why a recorded session is a harvest-now problem, and why ML-KEM and ML-DSA are the replacements for those two jobs while AES-256 stays on the data.

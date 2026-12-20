@@ -57,9 +57,9 @@ You open your bank's app and send $5,000 to another account. Before that payment
 1. The app is talking to the real bank, not an impostor.
 2. Nobody else can read the payment on the way.
 3. Nobody can change the amount or the account number.
-4. Only the authorised TLS endpoints can read the payment while it travels across the protected connection. In a typical banking architecture, that endpoint is the bank's CDN, firewall, or API gateway, not the core banking system itself.
+4. Only authorised TLS endpoints can read the payment while it travels across the protected connection. In a typical banking architecture, that endpoint is the bank's CDN, firewall, or API gateway, not the core banking system itself.
 
-Three steps make that happen, each with its own job:
+Three cryptographic steps make that happen, each with its own job:
 
 1. **The bank proves who it is.** It shows a digital certificate with a digital signature (RSA or ECDSA). Your phone checks the signature, like checking a passport.
 2. **The app and bank establish a shared secret.** They use ECDHE, which lets both sides end up with the same secret without ever sending it across the internet. A key derivation function such as HKDF then turns that secret into the traffic keys for the connection.
@@ -116,7 +116,10 @@ If you want the step-by-step version, [Encryption - Under the hood](/insights/ho
 
 ## 2. What a quantum computer breaks, and what it does not
 
-**Steps 1 and 2 are at risk.** RSA and ECC are safe because certain maths problems take classical computers an infeasibly long time. A quantum computer running **Shor's algorithm** (published in 1994) could solve them quickly. Against step 1, that is an **integrity and trust risk**: an attacker could forge the bank's signatures. Against step 2, it is a **confidentiality risk**: an attacker could recover the shared secret from a recorded session.
+**Steps 1 and 2 are at risk.** RSA and ECC are safe because certain maths problems take classical computers an infeasibly long time. A quantum computer running **Shor's algorithm** (published in 1994) could solve them quickly. These are two separate attack paths, not one combined operation:
+
+- **Recovering recorded ECDHE shared secrets** threatens confidentiality. An attacker could decrypt sessions recorded in the past.
+- **Recovering RSA or ECDSA private signing keys** threatens identity and signature trust. An attacker could impersonate the bank or forge signatures.
 
 **Step 3 keeps a strong margin.** AES is not completely unaffected by quantum computing. **Grover's algorithm** theoretically reduces the search complexity of brute-force attacks against symmetric encryption. In simplified terms, it can reduce AES-128's idealised search complexity from about 2<sup>128</sup> to 2<sup>64</sup> quantum queries, while AES-256 retains an idealised margin of about 2<sup>128</sup> quantum queries. These are theoretical complexity estimates, not practical attack times. AES-256 remains a strong choice for bulk data encryption in post-quantum architectures.
 
@@ -128,7 +131,7 @@ If you want the step-by-step version, [Encryption - Under the hood](/insights/ho
 
 ## 3. Why the clock starts today
 
-An attacker does not need the quantum computer today. They only need to record the encrypted traffic and keep it. When the machine arrives, they use the recorded handshake to recover the shared secret from step 2, derive the traffic keys, and unlock everything.
+An attacker does not need the quantum computer today. They only need to record the encrypted traffic and keep it. When a sufficiently capable quantum computer becomes available, an attacker could analyse the recorded handshake values offline, use Shor's algorithm against the vulnerable key-establishment mechanism, reconstruct the shared secret, and derive the session traffic keys. The attacker could then decrypt the previously recorded traffic.
 
 **Forward secrecy does not stop this.** Forward secrecy protects previously recorded sessions against later compromise of a server's long-term private key, provided the session's ephemeral secrets have been discarded. It does not protect recorded sessions against a sufficiently capable quantum computer that can use Shor's algorithm to solve the classical elliptic-curve key-establishment problem from the public handshake values in the recording.
 
@@ -138,7 +141,7 @@ Nothing shows up in the bank's logs on the day of the copy. Any data that must s
 
 The bank keeps AES-256. It swaps out the two at-risk steps with new standards published by the US standards body NIST in 2024:
 
-- **ML-KEM (FIPS 203) replaces vulnerable public-key key-establishment mechanisms (step 2).** It allows one party to encapsulate a shared secret using the other party's public key, so both sides can establish a secret that classical and known quantum attacks cannot practically recover.
+- **ML-KEM (FIPS 203) replaces vulnerable public-key key-establishment mechanisms (step 2).** It allows one party to encapsulate a shared secret using the other party's public key, so both sides can establish a shared secret using a mechanism designed to resist known classical and quantum attacks, provided the approved parameters and implementation are used correctly.
 - **ML-DSA (FIPS 204) replaces digital signatures (step 1).** It lets the bank prove its identity with a signature designed to resist known quantum attacks.
 
 They are two different tools for two different jobs. One cannot do the other's work. ML-KEM is not an encryption algorithm for payment data: it establishes the shared secret from which symmetric keys are derived, and AES-256 still encrypts the payment.

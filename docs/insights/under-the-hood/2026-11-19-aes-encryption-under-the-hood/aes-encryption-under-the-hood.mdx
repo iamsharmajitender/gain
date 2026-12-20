@@ -77,7 +77,7 @@ The three AES key sizes use the same block size and the same kind of round. They
 
 AES-128 is not "broken" on classical computers. A 128-bit search is not a practical brute force. It is the quantum margin that is tight, in the abstract model of Grover's algorithm, and it is why standards that look past 2030 stop treating 128 as the comfortable default. AES-192 exists in the standard and almost never appears in a bank's TLS or storage profile. If a vendor offers it as a middle option, the useful question is whether the platform can do AES-256. The middle size is not a strategy.
 
-Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) say that new cryptographic equipment, applications, and libraries intended for use beyond 2030 should support AES-256, together with SHA-384, SHA-512, ML-KEM-1024, and ML-DSA-87, by 2030. That is a support requirement for what you build and buy. It is the symmetric half of the same sentence as the post-quantum algorithms.
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) say that new cryptographic equipment, applications, and libraries intended for use beyond 2030 should support AES-256, together with SHA-384, SHA-512, ML-KEM-1024, and ML-DSA-87, by 2030. That is a support requirement for what you build and buy. It is the symmetric half of the same sentence as the post-quantum algorithms. The same guidance prefers AES-256 today and says AES-128 and AES-192 will not be approved beyond 2030. It gives the reason as interoperability and maintainability. It does not say AES-128 is broken, and nothing in the public research says so either.
 
 :::tip[TAKEAWAY]
 **AES-128, AES-192, and AES-256 are the same cipher with a longer key and more rounds.** For data and platforms that will still be in service after 2030, AES-256 is the size to support.
@@ -125,7 +125,7 @@ CBC with a separate MAC is an older pattern. It can be done correctly and it is 
 
 **Backups and archives.** A backup encrypted under a key that was itself wrapped by RSA inherits the lifetime of that RSA key. AES on the tape holds. The wrap is the clock. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) is that split. A second wrap that never travelled in a TLS handshake, rotated on a schedule, is what keeps a seven-year archive from depending on a handshake recorded today.
 
-**Transactions in flight.** Card authorisation, internal ledger messages, and core-to-channel calls ride in TLS, and the record protection is AES-GCM or ChaCha20-Poly1305. The transaction is also signed or mac'd at the application layer when the bank needs a proof that outlives the session. The MAC or the signature is a different tool. AES on the TLS record hides the transaction from the network. It does not, by itself, prove which payment switch created it.
+**Transactions in flight.** Card authorisation, internal ledger messages, and core-to-channel calls ride in TLS, and the record protection is AES-GCM or ChaCha20-Poly1305. Under the Australian ISM, AES is the only approved symmetric algorithm and AES-GCM is the required TLS cipher, so an ISM-governed bank endpoint does not negotiate ChaCha20. The transaction is also signed or mac'd at the application layer when the bank needs a proof that outlives the session. The MAC or the signature is a different tool. AES on the TLS record hides the transaction from the network. It does not, by itself, prove which payment switch created it.
 
 **Cloud storage.** Object storage encryption uses a key the cloud key service holds, a key the bank holds, or both. The bytes at rest are AES. The questions that matter are who can unwrap, whether the cloud operator can, and whether a snapshot copied out of the account is still ciphertext under a key the bank can rotate. "Encrypted in the cloud" is AES only after those answers exist.
 
@@ -193,6 +193,8 @@ AES-256 remains the bulk cipher because:
 - Grover's algorithm is a square-root penalty, and 256 bits absorbs it with margin.
 - AES-128 can stay in short-lived TLS sessions where the profile and the peer require it. Data at rest, backups, and archives that must remain confidential for years are the place to spend the extra rounds on AES-256.
 - New equipment specified against the Australian cryptography guidelines is expected to support AES-256. Buying a platform that cannot turn that on is a 2030 problem purchased in advance.
+
+AES-256 is not, on its own, an answer to quantum risk. A TLS session encrypted under AES-256 still opens if the ECDHE agreement that produced its key is recorded and later broken. A database encrypted under AES-256 is still readable if its data key was wrapped under RSA and the RSA key falls. AES-256 is the right width for the data. The quantum exposure sits in whatever delivered the key.
 
 Rotate the data key. Wrap it with a mechanism that will survive, ML-KEM or an HSM wrap that is itself on the migration plan. Leave the ciphertext format as authenticated AES. That is the symmetric half of a quantum-ready bank, and [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank) puts it on the diagram.
 

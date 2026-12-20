@@ -152,7 +152,9 @@ Add this lifetime column to the data catalogue the bank already has. [Designing 
 
 ## Set the target
 
-The target is a short set of architecture principles that every new design and migration can be assessed against. For an Australian bank, the reference is the Australian Signals Directorate's December 2026 Information Security Manual (ISM), specifically its [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography).
+The target is a short set of architecture principles that every new design and migration can be assessed against. For an Australian bank, a useful reference is the Australian Signals Directorate's December 2026 Information Security Manual (ISM), specifically its [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography).
+
+The ISM provides an important Australian government security benchmark and a useful reference for financial institutions developing their post-quantum transition plans. Its direct applicability depends on the organisation and its regulatory, contractual, and operating context. Australian banks should assess the guidance alongside their applicable APRA obligations, internal security policies, and contractual requirements.
 
 | Purpose | Target capability |
 | --- | --- |
@@ -273,7 +275,7 @@ Vendors are where dates slip. "We have a quantum-safe roadmap" is not an answer.
 3. Are the operations performed within the HSM or through an associated cryptographic provider?
 4. Which product versions, firmware releases, and deployment configurations support them?
 5. Does the upgrade require new hardware, firmware, or application changes?
-6. What independent assurance or cryptographic module validation applies, such as FIPS 140-3?
+6. What independent assurance or cryptographic module validation applies, such as FIPS 140-3? Confirm the exact validation status and whether the required post-quantum algorithms and operations are included in the validated configuration. Module validation is not proof that every advertised algorithm or deployment mode is validated.
 7. What are the throughput, latency, memory, and bandwidth characteristics?
 8. How are existing certificates, keys, trust anchors, and encrypted data migrated?
 9. Are backup, recovery, and disaster-recovery paths supported?

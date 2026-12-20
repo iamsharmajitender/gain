@@ -123,7 +123,7 @@ flowchart LR
 
 ## How RSA encryption and digital signatures work
 
-One key pair runs in two directions. Both use the same trick: raise a number to a power, divide by N, and keep the remainder.
+The mathematics lets one key pair run in two directions. Both use the same trick: raise a number to a power, divide by N, and keep the remainder.
 
 **Encryption, or key transport.** The sender raises a short block to the power e modulo N. The holder of d raises the result to d and recovers the block. In banking this block is almost never a statement. It is a symmetric key, or a piece of key material. The statement is then encrypted with AES. This direction is "encrypt with the public key, open with the private key."
 
@@ -131,10 +131,12 @@ One key pair runs in two directions. Both use the same trick: raise a number to 
 
 Production RSA wraps the block before the power step. Encryption uses a padding scheme called OAEP. A signature hashes the message, then uses a padding scheme called PSS. The padding blocks a family of classical mistakes: guessing a small message, forging a signature from a mathematical property of raw RSA, and mixing up two messages that happen to land on the same power. OAEP and PSS do not hide the primes. An attacker who factors N does not care which padding was used.
 
+Mathematical capability is not production practice. Production systems do not use one RSA key pair for both directions. A key that unwraps session keys and also signs payment files lets a fault in one job become a forgery or a decryption in the other, and it cannot be rotated, revoked, or retired for one job without breaking the other. The Australian ISM makes this a control: when RSA is used for both digital signatures and key transport, a different key pair is used for each (ISM-0477). The certificate's key usage field is where that separation becomes visible to an auditor.
+
 RSA fits a short secret or a hash. A file of account transactions is the wrong input. If a system "RSA-encrypts the database," it is either wrapping a data key, or it is doing something that will not scale and may be unsafe.
 
 :::tip[TAKEAWAY]
-**Encrypt with the public exponent. Sign with the private exponent.** Both directions become public once the primes are known. Padding stops older classical mistakes. It does not stop factoring.
+**Encrypt with the public exponent, using OAEP. Sign with the private exponent, using PSS. Use a separate key pair for each job.** Both directions become public once the primes are known. Padding stops older classical mistakes. It does not stop factoring.
 :::
 
 ## RSA-2048 and RSA-3072
@@ -150,6 +152,8 @@ The number in the name is the bit length of N.
 | Quantum outcome | Shor's algorithm applies | Shor's algorithm applies |
 
 RSA-1024 is retired in serious profiles because the factoring margin got too thin, even though a general 1024-bit modulus has not been published as factored in the way the smaller RSA challenge numbers were. Moving from 1024 to 2048 was a classical upgrade. Moving from 2048 to 3072 is another classical upgrade: it matches the rough classical target people associate with AES-128 and with a 256-bit elliptic curve. It does not match AES-256, and it does not change the quantum result.
+
+The Australian ISM sets the same floor: at least 2048 bits, preferably 3072, and RSA at any size will not be approved beyond 2030.
 
 A longer modulus raises the size of the quantum computer required to run Shor's algorithm against that N. The attack still applies. Secrets that must stay secret for many years, and signatures that must still be trustworthy for many years, do not get that property from a bigger N. They get it from a different public-key algorithm.
 
@@ -196,7 +200,7 @@ RSA needs replacing because its hard problem is one Shor's algorithm is aimed at
 Replace the job, not the brand name:
 
 - Where RSA still **wraps or transports a key**, the replacement is a key-establishment mechanism. ML-KEM is the standardised one, and the Australian target for new equipment that will be used beyond 2030 is ML-KEM-1024.
-- Where RSA **signs** a certificate, a payment file, or a release, the replacement is a signature algorithm. ML-DSA is the general-purpose one. SLH-DSA is the hash-based alternative. The Australian target in that same guidance is ML-DSA-87.
+- Where RSA **signs** a certificate, a payment file, or a release, the replacement is a signature algorithm. ML-DSA is the general-purpose one. SLH-DSA is the hash-based alternative in the NIST standards. ASD approves ML-DSA and not SLH-DSA, so the Australian target in that same guidance is ML-DSA-87.
 - Where AES encrypts the payload under a key RSA only wrapped, **keep AES**, and prefer AES-256 for data that must last.
 
 Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) put that set on a procurement clock: new cryptographic equipment, applications, and libraries intended for use beyond 2030 support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by 2030. [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) is what those names mean. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) is how a bank changes the certificate and the handshake without a single cutover weekend.
@@ -209,4 +213,4 @@ Until that machine exists, a well-implemented RSA-2048 or RSA-3072 key, with OAE
 
 ## Final takeaway
 
-RSA publishes the product of two secret primes and a public exponent, and keeps the private exponent those primes define. Encryption and signatures both raise a value to a power modulo N. They run in opposite directions, and both directions become public once the primes are known. RSA-2048 and RSA-3072 differ in classical cost and in certificate size. Shor's algorithm applies to both. In the bank, treat certificates and file signatures as one job and legacy key transport as another, because ML-DSA replaces the first and ML-KEM replaces the second. AES-256 stays on the data.
+RSA publishes the product of two secret primes and a public exponent, and keeps the private exponent those primes define. Encryption and signatures both raise a value to a power modulo N. They run in opposite directions, production keeps a separate key pair for each, and both directions become public once the primes are known. RSA-2048 and RSA-3072 differ in classical cost and in certificate size. Shor's algorithm applies to both. In the bank, treat certificates and file signatures as one job and legacy key transport as another, because ML-DSA replaces the first and ML-KEM replaces the second. AES-256 stays on the data.

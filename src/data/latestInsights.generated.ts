@@ -175,7 +175,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "TLS and Certificates - Under the hood",
       "date": "2026-11-27",
-      "readTime": 12,
+      "readTime": 14,
       "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
       "typeTag": "exp",
       "to": "/insights/tls-pki-and-certificates"
@@ -183,7 +183,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "Hashing and Signatures - Under the hood",
       "date": "2026-11-23",
-      "readTime": 12,
+      "readTime": 14,
       "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
       "typeTag": "exp",
       "to": "/insights/hashing-and-digital-signatures"
@@ -199,7 +199,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "ECC - Under the hood",
       "date": "2026-11-16",
-      "readTime": 16,
+      "readTime": 17,
       "description": "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.",
       "typeTag": "exp",
       "to": "/insights/ecc-encryption-under-the-hood"
@@ -207,7 +207,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "RSA - Under the hood",
       "date": "2026-11-12",
-      "readTime": 16,
+      "readTime": 17,
       "description": "RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.",
       "typeTag": "exp",
       "to": "/insights/rsa-explained"
@@ -299,7 +299,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "TLS and Certificates - Under the hood",
       "date": "2026-11-27",
-      "readTime": 12,
+      "readTime": 14,
       "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
       "typeTag": "exp",
       "to": "/insights/tls-pki-and-certificates"

@@ -41,9 +41,16 @@ Three properties are the contract:
 
 - **Preimage resistance.** Given a digest, finding any file that hashes to it is infeasible.
 - **Second-preimage resistance.** Given a file, finding a different file with the same digest is infeasible.
-- **Collision resistance.** Finding any two different files with the same digest is infeasible, and this bar is lower than the other two, because the attacker chooses both files.
+- **Collision resistance.** Finding any two different files with the same digest is infeasible. This is the easiest of the three for an attacker, because they choose both files, which is why collision work is the square root of the digest space rather than the whole of it.
 
-Banks use hashes to name a file without storing a second copy, to detect a changed record, and as the input to a signature. They also use a keyed cousin, HMAC, when both sides already share a secret and want a tag that an outsider cannot forge. HMAC is an integrity tool for a shared secret. It is not a signature a stranger can check with a public key.
+Banks use hashes to name a file without storing a second copy, to detect a changed record, and as the input to a signature. They also use a keyed cousin, HMAC, when both sides already share a secret and want a tag that an outsider cannot forge. HMAC is an integrity tool for a shared secret. It is not a signature a stranger can check with a public key, and because both sides hold the same key, it cannot show a third party which of the two produced the tag.
+
+| | Hash | HMAC | Digital signature |
+| --- | --- | --- | --- |
+| Key | None | One shared secret | Private key signs, public key verifies |
+| Who can create it | Anyone | Either holder of the shared key | Only the private-key holder |
+| Who can check it | Anyone with the data | Only holders of the shared key | Anyone with the public key |
+| What it proves | The bytes are the same | One of the key holders produced this | This private key signed these bytes |
 
 :::tip[TAKEAWAY]
 **A hash names the exact bytes.** Same bytes, same digest. One changed bit, a different digest. There is no key in SHA-256 itself.
@@ -55,7 +62,7 @@ Encryption is reversible with the key. A hash is built so that reversal is not a
 
 That shows up in designs that go wrong in a familiar way. Storing a password as SHA-256 with no salt and no slow function lets an attacker test guesses at the speed of the hash. The repair is a password hashing function built to be slow and salted, not a longer SHA-2 digest alone. Storing a card number as a hash so it can be matched later is a fingerprint, and it is only safe when the set of possible card numbers is not small enough to try. Hiding the card number from a reader is encryption, under AES, with a key.
 
-[Encryption - Under the hood](/insights/how-encryption-works) puts the three tools in one table. The practical test is the question the control answers. "Who can read this?" is encryption. "Is this the same file?" is a hash. "Did this private key approve this file?" is a signature.
+[Encryption - Under the hood](/insights/how-encryption-works) puts the three tools in one table. The practical test is the question the control answers. "Who can read this?" is encryption. "Is this the same file?" is a hash. "Was this file signed with this private key?" is a signature.
 
 :::tip[TAKEAWAY]
 **A hash has no inverse and no confidentiality.** If a customer must not see the data, the control is encryption. The hash can sit beside it. It cannot replace it.
@@ -63,7 +70,7 @@ That shows up in designs that go wrong in a familiar way. Storing a password as 
 
 ## SHA-256, SHA-384, and SHA-512
 
-SHA-256, SHA-384, and SHA-512 are the SHA-2 family that banking profiles still specify. SHA-1 is retired for signatures. SHA-3 exists and is a different construction. The installed base, and the Australian guidance cited below, speak SHA-2.
+SHA-256, SHA-384, and SHA-512 are the SHA-2 family that banking profiles still specify. SHA-1 is retired for signatures. SHA-3 exists and is a different construction. The installed base speaks SHA-2, and the Australian guidance cited below approves SHA-2 for general use and SHA-3 only inside ML-DSA and ML-KEM.
 
 | | SHA-256 | SHA-384 | SHA-512 |
 | --- | --- | --- | --- |
@@ -74,7 +81,7 @@ SHA-256, SHA-384, and SHA-512 are the SHA-2 family that banking profiles still s
 
 SHA-384 is SHA-512 with a different starting value and the output truncated to 384 bits. It is not "SHA-256 with extra bits." On a 64-bit server, SHA-512 is often faster than SHA-256. The reason to prefer SHA-384 or SHA-512 in new work is the security margin, including the quantum margin below, and interoperability with profiles that already name them.
 
-Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) tell designers of new equipment, applications, and libraries that will be used beyond 2030 to support SHA-384 and SHA-512, with AES-256, ML-KEM-1024, and ML-DSA-87, by 2030. A new signing pipeline that can only produce SHA-256 is the hash-shaped version of buying a platform that cannot turn AES-256 on.
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) tell designers of new equipment, applications, and libraries that will be used beyond 2030 to support SHA-384 and SHA-512, with AES-256, ML-KEM-1024, and ML-DSA-87, by 2030. The same guidance says SHA-224, SHA-256, and HMAC-SHA256 will not be approved beyond 2030, and gives the reason as interoperability and maintainability, not a break. A new signing pipeline that can only produce SHA-256 is the hash-shaped version of buying a platform that cannot turn AES-256 on.
 
 Truncation has a rule when a signature scheme wants a shorter digest. You truncate a strong hash. You do not invent a short hash. For ML-DSA's pre-hash option, the same guidance expects the pre-hash to be twice as long as the security strength you are claiming, which is why SHA-384 and SHA-512 are the names on the page rather than a 128-bit checksum.
 
@@ -86,9 +93,14 @@ Truncation has a rule when a signature scheme wants a shorter digest. You trunca
 
 A signature scheme has three operations. Key generation produces a private key and a public key. Sign takes the private key and a message and produces a signature. Verify takes the public key, the message, and the signature and returns yes or no.
 
-The message can be large, so the signer hashes first and signs the digest. The verifier hashes the message they received and checks the signature against that digest. If the message changed in transit, the digest changed, and verify fails. If a different private key produced the signature, verify fails. If both match, the holder of that private key approved those exact bytes.
+The message can be large, so the signer hashes first and signs the digest. The verifier hashes the message they received and checks the signature against that digest. If the message changed in transit, the digest changed, and verify fails. If a different private key produced the signature, verify fails. If both match, that private key signed those exact bytes.
 
-What verify does not do is decide whether that public key is the bank's. That decision is the certificate, the pin in the mobile app, or the key the receiver already installed. A valid signature under an attacker's key is a valid signature. Trust is the binding of the key to a name.
+What verify does not do is decide who stands behind the key. A signature proves that the private key was used. It does not, on its own, prove that a particular employee, customer, or the bank authorised the payment. That conclusion depends on four separate controls:
+
+- **Identity binding.** The certificate, the pin in the mobile app, or the key the receiver already installed says whose key this is. A valid signature under an attacker's key is a valid signature.
+- **Authorisation.** The approval workflow decides who may ask the key to sign, and for what. A signing service that signs whatever reaches it turns every caller into the bank.
+- **Key custody.** An HSM, access policy, and dual control decide whether anyone other than the intended holder could have used the key.
+- **Audit evidence.** A log of who requested the signature, when, and under which approval is what lets an auditor or a court connect the signature to a person.
 
 ECDSA is the elliptic-curve signature banks meet in TLS certificates and in many API tokens. The curve, the nonce, and the failure mode when the nonce is reused are in [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). RSA-PSS is the RSA signature, in [RSA - Under the hood](/insights/rsa-explained). This article's job is the pattern they share: hash, then asymmetric sign, then public verify.
 
@@ -114,7 +126,7 @@ flowchart LR
 ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. A hash is not on that replacement list as a thing to retire. The hash gets longer. The signature algorithm changes.
 
 :::tip[TAKEAWAY]
-**Sign the hash, not a private copy of the file.** Verification is public. Believing the signer is the bank is a separate decision about the public key.
+**Sign the hash, not a private copy of the file.** Verification proves the private key was used. Believing the bank authorised it is a separate decision about identity binding, authorisation, key custody, and audit evidence.
 :::
 
 ## How banks verify transaction integrity
@@ -143,7 +155,7 @@ The useful controls are operational:
 - A signature can be checked offline, years later, which is why the algorithm has to remain trustworthy for the life of the device.
 - Rotation means a new key, a new certificate or pin, and a plan for devices that only trust the old key. A device that cannot update its trust anchor is stuck on the algorithm it shipped with.
 
-ECDSA and RSA are the signatures on most of those devices today. A quantum computer that forges them can bless a malicious update that still verifies. That is a different clock from stolen ciphertext. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) separates the two. The replacement signatures are ML-DSA and SLH-DSA. Hash-based SLH-DSA is the conservative choice some long-lived firmware roots will look at, because its assumption is the hash, at the cost of much larger signatures. [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) compares them.
+ECDSA and RSA are the signatures on most of those devices today. A quantum computer that forges them can bless a malicious update that still verifies. That is a different clock from stolen ciphertext. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) separates the two. The replacement signatures are ML-DSA and SLH-DSA. Hash-based SLH-DSA is the conservative choice some long-lived firmware roots will look at, because its assumption is the hash, at the cost of much larger signatures. It is a NIST standard but not an ASD-approved algorithm, so an Australian ISM-governed signing pipeline targets ML-DSA-87. [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) compares them.
 
 :::tip[TAKEAWAY]
 **Software signing is a hash of the artefact under a private key the build farm does not get to copy.** Devices that cannot rotate that trust anchor are stuck on today's signature algorithm.
@@ -153,7 +165,7 @@ ECDSA and RSA are the signatures on most of those devices today. A quantum compu
 
 The effects are different, and merging them into "quantum breaks SHA" is the mistake.
 
-**Hashes.** Grover's algorithm square-roots the work of finding a preimage. A 256-bit preimage search becomes an abstract 128-bit quantum search, which is still a large number, and the same caution about the cost of Grover's algorithm applies as in [AES - Under the hood](/insights/aes-encryption-under-the-hood). Collisions are already a square-root problem classically, about 2 to the 128 tries for SHA-256. Quantum collision methods improve that further, to roughly a cube root of the digest space, which is why a 256-bit digest is a thinner long-term collision margin than SHA-384 or SHA-512. The guidance to support SHA-384 and SHA-512 is this margin, plus interoperability. It is not a claim that SHA-256 has fallen.
+**Hashes.** Grover's algorithm square-roots the work of finding a preimage. A 256-bit preimage search becomes an abstract 128-bit quantum search, which is still a large number, and the same caution about the cost of Grover's algorithm applies as in [AES - Under the hood](/insights/aes-encryption-under-the-hood). Collisions are already a square-root problem classically, about 2 to the 128 tries for SHA-256. A known quantum collision method improves that on paper, to roughly a cube root of the digest space, but it needs an enormous quantum memory, and in realistic cost models it does not beat a well-parallelised classical search. The margin argument still favours longer digests: SHA-384 and SHA-512 leave more room than SHA-256 whichever cost model turns out to be right. The guidance to support SHA-384 and SHA-512 is this margin, plus interoperability. It is not a claim that SHA-256 has fallen.
 
 **Signatures.** ECDSA and RSA signatures fall to Shor's algorithm because the private key can be recovered from the public key, not because the hash is inverted. A longer hash under ECDSA does not save the signature. The verifier will accept a forged signature once the attacker has the private key, and the hash of the attacker's message will match because the attacker signs that hash with the real key. The repair is ML-DSA or SLH-DSA. The hash those schemes use still has to be collision-resistant, which is why the hash length and the signature algorithm are both in the 2030 support list.
 
@@ -165,4 +177,4 @@ The effects are different, and merging them into "quantum breaks SHA" is the mis
 
 ## Final takeaway
 
-SHA-256, SHA-384, and SHA-512 fingerprint bytes. They do not hide them, and they do not prove who approved them. A digital signature signs that fingerprint with a private key and lets anyone with the public key check it. Banks use the check on payment instructions, on logs, and on software. Grover's algorithm is why new long-term work should support SHA-384 and SHA-512. Shor's algorithm is why ECDSA and RSA signatures have to be replaced with ML-DSA or SLH-DSA. AES-256 still encrypts the data the signature left visible.
+SHA-256, SHA-384, and SHA-512 fingerprint bytes. They do not hide them, and they do not prove who approved them. A digital signature signs that fingerprint with a private key and lets anyone with the public key check it. It proves the key was used. Identity binding, authorisation, key custody, and audit evidence prove who stood behind it. Banks use the check on payment instructions, on logs, and on software. Grover's algorithm is why new long-term work should support SHA-384 and SHA-512. Shor's algorithm is why ECDSA and RSA signatures have to be replaced with ML-DSA or SLH-DSA. AES-256 still encrypts the data the signature left visible.

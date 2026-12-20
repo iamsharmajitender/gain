@@ -44,7 +44,7 @@ Four articles tell the whole story. Shorter Under the Hood lessons sit under eac
 The attacker does not need to break AES. They only need a copy of encrypted data whose key was protected by RSA or ECC.
 
 - **Recording network traffic.** A compromised router or a tapped cable can record a customer's banking session. The recording includes the handshake at the start of the connection, where the two sides performed key establishment, and all the encrypted data that followed. [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) shows how that connection works.
-- **Stealing backups.** A backup may travel with a copy of its wrapped data-encryption keys so another party can restore it. If that key wrapping uses RSA, the encrypted data and the key material that protects it can fit on one disk.
+- **Stealing backups.** Backup architectures differ, but an important risk arises when encrypted backup data is accompanied by data-encryption keys protected using vulnerable public-key cryptography, such as RSA. If an attacker obtains both the encrypted backup and the protected key material, a future quantum attack could potentially expose the underlying data. Banks should examine the complete backup and recovery process, including key wrapping, key escrow, HSM and KMS dependencies, and independently managed disaster-recovery environments.
 - **Partner copies.** A card processor, correspondent bank, or vendor may keep messages the bank has already deleted. The copy does not have to come from inside the bank.
 
 The attacker needs storage and patience. They do not need a quantum computer on the day they record.
@@ -116,7 +116,7 @@ Follow one application:
 
 1. **Upload.** A broker uploads passport scans, payslips, and the signed application over a normal encrypted connection. Anyone recording that link has a harvest target.
 2. **Storage.** The document store encrypts each file using an AES-256 data-encryption key (DEK). The DEK is wrapped by a key-encryption key (KEK) managed through the bank's HSM or KMS. If that wrapping uses a strong symmetric mechanism such as AES-256, the key hierarchy is not exposed to the same Shor's algorithm attack.
-3. **Offsite backup.** The disaster-recovery provider needs to restore backups independently. In this example, the bank therefore protects an additional copy of the relevant DEKs with an RSA-based mechanism for transfer to the provider. That key-protection mechanism becomes a future point of exposure. An attacker who obtains both the encrypted backup and its RSA-protected DEK, from an insider or a misconfigured storage bucket, could potentially recover the DEK once RSA becomes vulnerable, and decrypt the archived document.
+3. **Offsite backup.** The disaster-recovery provider needs to restore backups independently. In this example, the bank therefore protects an additional copy of the relevant DEKs with an RSA-based mechanism for transfer to the provider. That key-protection mechanism becomes a future point of exposure. An attacker who obtains both the encrypted backup and its RSA-protected DEK, from an insider or a misconfigured storage bucket, could potentially recover the DEK once RSA becomes vulnerable, and decrypt the archived document. This is an illustrative key-management arrangement, not a universal banking design. Actual implementations vary in how keys are exported, wrapped, escrowed, backed up, and recovered.
 4. **Credit check.** An extract goes to an outside credit partner over a classical encrypted file transfer. Same risk as the upload, plus a partner who keeps its own copies.
 
 The risk is therefore not a weakness in AES-256 itself. It is the asymmetric mechanism used to protect or transfer the symmetric key.
@@ -158,6 +158,8 @@ In practical terms:
 - **Develop and maintain a transition plan.** Organisations need to identify cryptographic dependencies and plan their migration rather than wait for a cryptographically relevant quantum computer.
 
 The 2030 direction should not be read as a prediction that a cryptographically relevant quantum computer will exist by that date. The ISM states that one does not currently exist. 2030 is a technology and migration milestone for cryptographic capabilities and systems intended to remain in use beyond 2030. Banks should distinguish requirements for new equipment, applications and libraries from the managed transition of existing systems.
+
+The ISM is an Australian government security benchmark. Its direct applicability to a private bank depends on the bank's regulatory, contractual, and operating context, so banks should read it alongside their APRA obligations and internal policies.
 
 For a bank, the practical message is clear: data recorded in 2026 could remain exposed beyond 2030 if its protection still depends on vulnerable classical key establishment or key protection.
 

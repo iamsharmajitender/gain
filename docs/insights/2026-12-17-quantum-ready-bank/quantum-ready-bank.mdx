@@ -14,7 +14,7 @@ date: 2026-12-17
 ---
 
 <br/>
-![A bank reference architecture with hybrid TLS at the edge, ML-DSA on certificates, AES-256 on data stores, and an HSM holding post-quantum keys](./quantum-ready-bank.png)
+![A quantum-ready banking architecture showing post-quantum key establishment at supported TLS boundaries, ML-DSA for supported digital-signature and private-PKI workflows, AES-256 for data stores, and centralised HSM and KMS key management](./quantum-ready-bank.png)
 
 # Designing a Quantum-Ready Bank: A Future-State Reference Architecture
 
@@ -138,7 +138,9 @@ Hybrid is not the universal end state. Australia's ASD does not recommend post-q
 
 ## Every hop is its own connection
 
-A customer request does not travel inside one encrypted connection. It crosses several. Each step opens a new connection with its own keys, and each step briefly sees the data unencrypted.
+A customer request does not travel inside one encrypted connection. In a typical banking architecture, connections are terminated and re-established at gateways, load balancers, proxies, and service boundaries. Each TLS termination point decrypts the traffic for processing before it is forwarded over another connection.
+
+Not every network intermediary terminates TLS. Some components pass encrypted traffic through without accessing the application payload. The architecture inventory must therefore identify the actual termination and re-origination points rather than assume that every network hop exposes plaintext.
 
 ```mermaid
 flowchart LR
@@ -216,6 +218,8 @@ All these data-encryption operations can continue using AES-256. The migration c
 
 - **Shared key-management environment.** Use an appropriately governed symmetric key hierarchy and approved key-wrapping mechanisms.
 - **Separate environments.** Use an approved key-establishment mechanism such as ML-KEM to establish a shared secret, derive appropriate symmetric keys through an approved key-derivation function (KDF), and use those keys to wrap the transferred key material.
+
+Key establishment must also be bound to an authenticated protocol or trusted identity mechanism. ML-KEM establishes a shared secret, but it does not independently prove who is participating in the exchange. The bank must ensure that the exchange is authenticated, that the derived keys are bound to the correct protocol context, and that the transferred key material is protected against substitution or interception.
 
 ML-KEM does not directly encrypt or wrap the DEK. It establishes the shared secret from which symmetric protection keys are derived. That is why replacing RSA key transport is not a like-for-like swap, and each key journey is its own piece of work.
 
