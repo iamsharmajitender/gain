@@ -8,7 +8,6 @@ tags:
   - exp
   - under-the-hood
   - compliance
-  - quantum-cryptography
 authors: [iamsharmajitender]
 homepage: false
 date: 2026-11-04
@@ -23,7 +22,7 @@ date: 2026-11-04
 
 A banking connection does three jobs before a customer sees a balance. A signature check proves the server. Key agreement creates a secret the two sides share. Data encryption hides every record with that secret.
 
-The executive briefing, [Post-Quantum Cryptography: The Emerging Encryption Threat](/insights/post-quantum-cryptography-threat), names which of those jobs a quantum computer breaks. This explainer is how each job is done today, and what replaces it.
+The executive briefing, [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat), names which of those jobs a quantum computer breaks. This explainer is how each job is done today, and what replaces it.
 
 This is an **explainer**: three jobs, the algorithms that do them now, and the post-quantum replacement for each.
 
@@ -71,7 +70,7 @@ Shor's algorithm is built for both hard problems: factoring for RSA, and the ell
 
 **ML-KEM** (FIPS 203) is the standardised replacement. It is a key encapsulation mechanism. The recipient publishes an encapsulation key. The sender uses that key and produces two results: a short ciphertext, and a shared secret. The recipient uses its private key on the ciphertext and obtains the same shared secret. The secret is not the ciphertext. The hard problem underneath is not factoring, and it is not an elliptic curve. Known quantum techniques do not collapse it.
 
-How elliptic curves run ECDHE is [ECC Explained](/insights/ecc-encryption-under-the-hood). How ML-KEM works in detail is [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms).
+How elliptic curves run ECDHE is [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). How ML-KEM works in detail is [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms).
 
 :::tip[TAKEAWAY]
 Today the shared secret comes from ECDHE, or from an RSA wrap in older systems. ML-KEM is the replacement. During the transition the two run together.
@@ -89,7 +88,7 @@ Shor's algorithm breaks the sealing step when that step is RSA or ECDSA. The has
 
 **ML-DSA** (FIPS 204) is the general-purpose replacement. **SLH-DSA** (FIPS 205) is the hash-based option where a more conservative signature is required. Both still seal a fingerprint. The keys change algorithm. The job stays the same.
 
-[RSA Explained](/insights/rsa-explained) owns the RSA half. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) owns the hash and the classical signature.
+[RSA - Under the hood](/insights/rsa-explained) owns the RSA half. [Hashing and Signatures - Under the hood](/insights/hashing-and-digital-signatures) owns the hash and the classical signature.
 
 :::tip[TAKEAWAY]
 A signature is a sealed fingerprint. RSA and ECDSA do that sealing today. ML-DSA replaces them for general use. SLH-DSA is the conservative alternative.
@@ -103,7 +102,7 @@ At rest, the job is the same and the lifetime is longer. A data encryption key, 
 
 Grover's algorithm is the quantum result that touches AES. It cuts the cost of searching for the key to about the square root of the classical effort. That is why AES-128 deserves a harder look, and why AES-256 remains the comfortable choice. AES does not inherit Shor's break. Bulk encryption stays in the AES family.
 
-[AES Explained](/insights/aes-encryption-under-the-hood) owns the mode, the key lengths, and the tag.
+[AES - Under the hood](/insights/aes-encryption-under-the-hood) owns the mode, the key lengths, and the tag.
 
 :::tip[TAKEAWAY]
 AES-256 continues to encrypt the data. The change that cannot wait is the key agreement, or the wrap, that delivered the AES key.
@@ -156,7 +155,7 @@ Australia's Information Security Manual, in the December 2026 Guidelines for cry
 
 [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the session this sits on: a short asymmetric agreement, then symmetric encryption of every record. The record step stays in the AES family. The agreement step changes.
 
-[How Does Encryption Work?](/insights/how-encryption-works) is the vocabulary of plaintext, ciphertext, and keys. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) is the migration: certificates, HSMs, and the order of the cutover.
+[Encryption - Under the hood](/insights/how-encryption-works) is the vocabulary of plaintext, ciphertext, and keys. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) is the migration: certificates, HSMs, and the order of the cutover.
 
 :::tip[TAKEAWAY]
 Replace key agreement with ML-KEM, signatures with ML-DSA or SLH-DSA, and keep AES-256 on the records. Hybrid agreement is the bridge, with an end date.

@@ -1,6 +1,6 @@
 ---
 slug: aes-encryption-under-the-hood
-title: "AES Explained: How One Secret Key Protects Billions of Transactions"
+title: "AES - Under the hood"
 description: "AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach."
 image: ./aes-encryption-under-the-hood.png
 tags:
@@ -17,7 +17,7 @@ date: 2026-11-19
 <br/>
 ![One shared AES key turns a payment record into ciphertext and an integrity tag, with a 256-bit key marked as the long-lived choice](./aes-encryption-under-the-hood.png)
 
-# AES Explained: How One Secret Key Protects Billions of Transactions
+# AES - Under the hood
 
 AES is the cipher on the bytes. When a core-banking row is encrypted, when a backup tape leaves the building, when a TLS record carries a balance to a phone, the transformation on those bytes is almost always AES, or a peer such as ChaCha20. RSA and elliptic curves got the two parties a shared secret, or proved who sent a file. AES is what they do with that secret.
 
@@ -29,8 +29,8 @@ AES is symmetric. One key encrypts and decrypts. There is no public key to publi
 
 <!-- truncate -->
 
-:::info[In this series]
-Part 4 of 12. How the key arrives is [RSA Explained](/insights/rsa-explained) or [ECC Explained](/insights/ecc-encryption-under-the-hood). The quantum search, as distinct from Shor's algorithm, is also set in context in [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption).
+:::info[Under the Hood lesson]
+Supports [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat). How the key arrives is [RSA - Under the hood](/insights/rsa-explained) or [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). The quantum search, as distinct from Shor's algorithm, is also set in context in [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption).
 :::
 
 ## What AES is

@@ -1,0 +1,172 @@
+---
+slug: harvest-now-decrypt-later
+title: "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?"
+description: "Attackers can copy a bank's encrypted traffic and backups today, then unlock them years later with a quantum computer. The risk starts on the day of the copy, not the day the machine arrives."
+image: ./harvest-now-decrypt-later.png
+tags:
+  - platforms-engineering
+  - exp
+  - compliance
+  - quantum-cryptography
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-19
+---
+
+<br/>
+![Encrypted banking sessions are copied into long-term storage now, and a later quantum computer unlocks the key agreement that protected them](./harvest-now-decrypt-later.png)
+
+# Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?
+
+Someone who can see a bank's encrypted traffic, or steal a backup, can keep a copy. They cannot read it today. They keep it anyway, because they expect to read it later.
+
+The reason is how the data was locked. Most bank encryption uses two kinds of cryptography. A fast cipher, usually AES, scrambles the data itself. A public-key method, usually RSA or elliptic curves (ECC), is used to agree or protect the key for that cipher. A sufficiently powerful quantum computer running Shor's algorithm could break widely used RSA and elliptic-curve cryptography. For recorded TLS sessions using vulnerable key establishment, an attacker could use the recorded public handshake values to derive the shared secret. For stored data, an attacker could recover a data-encryption key if it had been protected using vulnerable RSA or elliptic-curve cryptography. In either case, the AES-encrypted data could become readable without breaking AES itself.
+
+No quantum computer can do this today. But nothing shows up in the bank's logs on the day the copy is taken, so "we have had no crypto incident" does not answer the question. [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption) explains the machine. This article is about the copy and the clock.
+
+:::tip[THE CLAIM]
+**Encrypted data copied today can become readable later, if the public-key step that protected it is broken.** The risk is biggest for data that must stay secret longer than the bank's migration will take. Nobody knows the date the machine arrives. But long-lived copies are already on a timer, and copies already stolen cannot be fixed by anything the bank does later.
+:::
+
+<!-- truncate -->
+
+:::info[The quantum series]
+Four articles tell the whole story. Shorter Under the Hood lessons sit under each one.
+
+1. [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat): what breaks, shown with a bank payment.
+2. **Harvest Now, Decrypt Later** (this article): why a bank acts before the machine exists.
+3. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness): how a bank gets ready.
+4. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank): what the finished bank looks like.
+:::
+
+## How attackers collect encrypted data today
+
+The attacker does not need to break AES. They only need a copy of encrypted data whose key was protected by RSA or ECC.
+
+- **Recording network traffic.** A compromised router or a tapped cable can record a customer's banking session. The recording includes the start of the connection, where the two sides agreed a key, and all the encrypted data that followed. [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) shows how that connection works.
+- **Stealing backups.** A backup is often stored as the encrypted data plus its key, locked with RSA so another party can restore it. Both fit on one disk.
+- **Partner copies.** A card processor, correspondent bank, or vendor may keep messages the bank has already deleted. The copy does not have to come from inside the bank.
+
+The attacker needs storage and patience. They do not need a quantum computer on the day they record.
+
+```mermaid
+flowchart LR
+    Now["Today<br/>copy traffic or backup"] --> Store["Archive<br/>kept for years"]
+    Store --> Later["Later<br/>quantum computer breaks<br/>the RSA or ECC step"]
+    Later --> Plain["Readable data"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Now actor
+    class Store process
+    class Later gate
+    class Plain action
+```
+<br/>
+
+## Which parts of "encrypted" are at risk
+
+"The data is encrypted" usually means several different things. Only some of them depend on RSA or ECC.
+
+| Layer | What it does | Quantum risk |
+| --- | --- | --- |
+| **Connection encryption (TLS)** | Protects data moving between app, gateway, and service | **High** for recordings. The key agreement at the start uses ECC. |
+| **Data encryption (AES-256)** | Scrambles stored data | **Low.** Quantum computers do not make AES-256 practical to break. |
+| **Key wrapping** | Locks the data key that sits beside the data | **High** if locked with RSA. **Low** if locked with AES. |
+| **Hardware key vaults (HSMs)** | Protect and manage cryptographic keys and operations | **Depends on the algorithms used.** Non-exportable keys are not automatically quantum-resistant. RSA and ECC operations remain vulnerable to Shor's algorithm. |
+
+So the same backup can be safe or exposed depending on one choice: whether its key is locked with AES or with RSA. The mortgage example below shows how that plays out. [AES - Under the hood](/insights/aes-encryption-under-the-hood) covers why the AES part holds.
+
+:::tip[TAKEAWAY]
+**Ask which layer uses RSA or ECC, not whether the data is "encrypted".** Key agreement in connections and RSA-locked keys are on the quantum clock. AES-256 is not.
+:::
+
+## Why attackers store it for years
+
+Storage is cheap. The attacker is betting that RSA or ECC will fall while the secret still matters, and that the bank cannot re-protect a copy it does not hold. That is a poor bet for a one-time code that expires in a minute, and a good one for a contract or a loan file.
+
+**Forward secrecy does not protect against this attack.** Modern TLS connections using ephemeral ECDHE keys discard their temporary private keys after the session. This protects recorded sessions if a server's long-term private key is stolen later. However, the recorded handshake still contains the public values exchanged by the two parties. A cryptographically relevant quantum computer running Shor's algorithm could solve the underlying elliptic-curve problem, derive the ephemeral private key and reconstruct the shared secret. The attacker could then derive the session traffic keys and decrypt the recorded traffic. Forward secrecy protects against later theft of long-term keys. It does not protect classical ECDHE against a future quantum attack.
+
+## Which banking data matters most
+
+Rank data by how long it must stay secret.
+
+- **Most at risk:** identity documents and tax numbers held for customer checks, private-banking history, loan files, deal files, and legal holds. These must stay secret for a decade or more.
+- **A different risk:** long-lived signing keys for firmware and software updates. Here the danger is forgery, not reading data (see below).
+- **Context-dependent:** session passwords and one-time codes may have short validity periods. Card numbers can remain sensitive for years, particularly where stored in transaction records, logs, backups or partner systems.
+- **Not worth the effort:** published rates and prices.
+
+## A worked example: the mortgage archive
+
+A home loan file is close to the worst case. It holds everything an identity thief needs, and a home loan file can remain in the bank's records for the life of the loan and the subsequent retention period.
+
+Follow one application:
+
+1. **Upload.** A broker uploads passport scans, payslips, and the signed application over a normal encrypted connection. Anyone recording that link has a harvest target.
+2. **Storage.** The document store encrypts each file using AES-256. Each file has a data-encryption key (DEK), which is protected by a key-encryption key (KEK) managed through the bank's HSM or KMS. If the KEK is protected using a strong symmetric mechanism such as AES-256, the key hierarchy is not exposed to the same Shor's algorithm attack.
+3. **Offsite backup.** The disaster-recovery provider needs to restore backups independently. In this example, the bank therefore creates an additional RSA-protected copy of the relevant data-encryption keys for recovery. An attacker who obtains both the encrypted backup and its RSA-protected key material, from an insider or a misconfigured storage bucket, could potentially recover the DEK once RSA becomes vulnerable.
+4. **Credit check.** An extract goes to an outside credit partner over a classical encrypted file transfer. Same risk as the upload, plus a partner who keeps its own copies.
+
+Now the bank acts in 2027. The bank migrates its retained backup key material to the new protection scheme, validates restoration and disaster-recovery procedures, and retires the old RSA-protected material once it is no longer required. Backups the bank still holds are then protected, as long as no forgotten backup generation keeps the old key material. But a backup an attacker copied in 2026 is not protected, and nor are 2026 upload recordings or partner extracts. The bank changed its own copies, not the attacker's.
+
+For copies already stolen, the bank can only limit the damage: treat that identity data as eventually exposed, keep less data for less time where the law allows, and use fraud controls that do not depend on those documents staying secret.
+
+:::tip[TAKEAWAY]
+**Re-protecting data helps the copies the bank still holds. It does nothing for copies already taken.** So start with the paths that create new long-lived copies, not just the archive.
+:::
+
+## Today's attacks and future quantum attacks
+
+Today, data is lost through stolen keys, phishing, weak settings, and malware, while RSA and ECC still hold. A future quantum attack is different: it works out a secret key from a public one, and nobody needs to be phished. A clean penetration test says nothing about harvesting, and harvesting is no excuse to delay basic key hygiene.
+
+**Signing keys are a special case.** ATMs, card terminals, and banking apps accept an update only if it is signed with the bank's or vendor's private signing key. The device contains or trusts the bank's or vendor's public verification key. If that key uses RSA or ECC, a sufficiently powerful quantum computer could potentially derive the corresponding private signing key. An attacker could then create forged update signatures that affected devices might accept as genuine. Devices whose trusted keys cannot be updated remotely need an early migration plan.
+
+**AI is not a shortcut.** AI can accelerate cryptographic research and help identify weaknesses in algorithms, implementations and configurations. However, identifying a weakness is not the same as practically breaking RSA or ECC. The established quantum threat comes from Shor's algorithm running on a sufficiently capable quantum computer. ASD's December 2026 guidance discusses AI-assisted cryptographic research and notes that recent theoretical findings do not have practical real-world consequences for current systems.
+
+## What Q-day is, and when it comes
+
+Q-day is the informal name for the day a quantum computer can break the RSA and ECC in real use, at a cost an attacker will pay. No one can honestly give the date, and estimates move with each research paper. It will also arrive unevenly: a state able to break a few high-value keys comes well before a service that breaks anything for anyone.
+
+So plan with two numbers the bank controls: how long each kind of data must stay secret, and how long the migration takes. Changing connections, certificates, hardware vaults, partner links, and device keys is a multi-year program. If the bank waits for a public demonstration, the recordings already in someone else's archive are lost. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) shows the sequence.
+
+## What Australia's 2030 guidance says
+
+Australia's December 2026 Information Security Manual (ISM), published by the Australian Signals Directorate (ASD), sets out a clear direction for the transition to post-quantum cryptography in its [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography).
+
+In practical terms:
+
+- **Prepare for post-quantum support by 2030.** New cryptographic equipment, applications and libraries intended for use beyond 2030 must support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512 and AES-256 by no later than 2030.
+- **Move away from traditional asymmetric cryptography.** ASD's guidance sets the direction to phase out traditional asymmetric algorithms such as RSA and ECDH/ECDSA by the end of 2030.
+- **Use the preferred post-quantum parameters.** ML-KEM-1024 is preferred for key encapsulation, and ML-DSA-87 is preferred for digital signatures.
+- **Treat hybrid schemes carefully.** Combining traditional and post-quantum algorithms is not prohibited, but ASD does not recommend post-quantum/traditional hybrid schemes because of their added complexity, implementation risks and performance overhead.
+- **Develop and maintain a transition plan.** Organisations need to identify cryptographic dependencies and plan their migration rather than wait for a cryptographically relevant quantum computer.
+
+2030 is a transition and capability milestone, not a prediction of when a quantum computer will arrive. The ISM states that a cryptographically relevant quantum computer does not currently exist.
+
+For a bank, the practical message is clear: data recorded in 2026 could remain exposed beyond 2030 if its protection still depends on vulnerable classical key establishment or key protection.
+
+## Why organisations should act before Q-day
+
+Acting early is the only way to protect data that is still being created and copied.
+
+- **Protect new connections.** Migrate vulnerable classical key-establishment mechanisms to approved post-quantum alternatives such as ML-KEM. Where transitional hybrid approaches are considered, assess them against applicable ASD guidance, protocol standards, interoperability requirements and the bank's security architecture. Hybrid approaches should not automatically be treated as the preferred end state.
+- **Protect newly stored data.** Continue using AES-256 for bulk data encryption, but review how data-encryption keys are protected. Replace vulnerable RSA-based key protection with an appropriately designed post-quantum or symmetric key-management approach.
+- **Re-protect existing archives.** Migrate the bank's retained copies to an appropriately protected key hierarchy. Verify backups, disaster-recovery copies and restoration procedures before retiring old key material. This protects copies the bank still controls, not copies already harvested by an attacker.
+- **Migrate signing infrastructure.** Plan the transition of certificates, software-signing keys, firmware roots of trust and document-signing infrastructure to approved post-quantum signature mechanisms such as ML-DSA.
+- **Establish ownership and visibility.** Build a cryptographic inventory with named system owners, identify external dependencies and track migration progress. The bank cannot manage what it cannot discover.
+
+[The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) turns these activities into a structured enterprise programme.
+
+## Final takeaway
+
+Attackers can copy a bank's encrypted connections and backups today and wait for a quantum computer to break the RSA or ECC that protected their keys. AES-256 is not the target. Post-quantum key establishment protects new connections, and re-protecting the key hierarchy protects the copies the bank still holds, but neither reaches a copy already taken. Australia's 2030 dates say when equipment must be ready, not when the machine arrives. The reason to move now is that a bank's migration is slower than a recording.
+
+:::info[Go deeper]
+The Under the Hood lessons behind this article:
+
+- [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption): qubits, Shor's algorithm, and Grover's algorithm.
+- [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms): ML-KEM, ML-DSA, and SLH-DSA.
+:::

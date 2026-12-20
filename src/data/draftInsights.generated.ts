@@ -12,4 +12,4 @@ export interface DraftInsightPage {
 
 export const draftInsightPages: readonly DraftInsightPage[] = [];
 
-export const draftInsightsLinkable = true;
+export const draftInsightsLinkable = false;

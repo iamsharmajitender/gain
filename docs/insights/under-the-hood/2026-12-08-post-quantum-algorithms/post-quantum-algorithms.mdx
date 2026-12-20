@@ -1,6 +1,6 @@
 ---
 slug: post-quantum-algorithms
-title: "Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms"
+title: "Post-Quantum Algorithms - Under the hood"
 description: "Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87."
 image: ./post-quantum-algorithms.png
 tags:
@@ -17,13 +17,13 @@ date: 2026-12-08
 <br/>
 ![ML-KEM agrees a shared secret and ML-DSA signs, beside AES-256 which continues to encrypt banking data](./post-quantum-algorithms.png)
 
-# Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms
+# Post-Quantum Algorithms - Under the hood
 
 Post-quantum cryptography is ordinary cryptography designed so that Shor's algorithm is not a shortcut. It runs on the computers banks already have. It does not require a quantum computer to use, and it is not a quantum network. NIST has standardised a small set. Australia's Information Security Manual then says which parameter sets new equipment must be able to support by 2030.
 
 The set is not one algorithm called "PQC" that replaces RSA, elliptic curves, and AES together. ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. RSA and elliptic curves are not substitutes for each other, and these new algorithms are not substitutes for each other either. A signature scheme does not agree a session key. A key-encapsulation mechanism does not sign a payment.
 
-This article names the algorithms and the job each one owns. [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption) is why the old jobs fail. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) is how a bank turns the names into a migration.
+This article names the algorithms and the job each one owns. [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption) is why the old jobs fail. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) is how a bank turns the names into a migration.
 
 :::tip[THE CLAIM]
 **ML-KEM establishes a shared secret. ML-DSA and SLH-DSA sign. AES-256 encrypts the payload.** For equipment that will be used beyond 2030, the Australian target is ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256.
@@ -31,8 +31,8 @@ This article names the algorithms and the job each one owns. [Why Quantum Comput
 
 <!-- truncate -->
 
-:::info[In this series]
-Part 9 of 12. The threat model is [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption). The migration is [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum).
+:::info[Under the Hood lesson]
+Supports [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later). The threat model is [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption). The migration is [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum).
 :::
 
 ## What post-quantum cryptography is
@@ -71,7 +71,7 @@ ML-KEM and ML-DSA are module-lattice schemes. The picture a banker needs is a gr
 
 You publish a large set of noisy equations. The noise is small and deliberate. Someone who knows the secret can cancel the noise and recover a value. Someone who has only the public equations faces a lattice problem: find a short vector, or solve a noisy linear system, in a dimension chosen so that the known attacks, classical and quantum, stay out of reach. The parameter set, 512 or 768 or 1024 for ML-KEM, 44 or 65 or 87 for ML-DSA, is how that dimension and the noise are chosen. A larger set is a larger margin and a larger message.
 
-This is a different one-way gap from "multiply two primes" and from "multiply a curve point by a secret integer." Quantum speedups that are known for unstructured search still apply at the Grover scale. They do not collapse the lattice problem the way Shor's algorithm collapses factoring. That is the design claim. It is a claim about known algorithms, reviewed in public, not a proof that no future mathematics will ever dent a parameter set. Crypto-agility is how a bank lives with that residual risk. The executive briefing [Post-Quantum Cryptography: The Emerging Encryption Threat](/insights/post-quantum-cryptography-threat) puts the same point next to AI-assisted cryptanalysis.
+This is a different one-way gap from "multiply two primes" and from "multiply a curve point by a secret integer." Quantum speedups that are known for unstructured search still apply at the Grover scale. They do not collapse the lattice problem the way Shor's algorithm collapses factoring. That is the design claim. It is a claim about known algorithms, reviewed in public, not a proof that no future mathematics will ever dent a parameter set. Crypto-agility is how a bank lives with that residual risk. The executive briefing [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat) puts the same point next to AI-assisted cryptanalysis.
 
 :::tip[TAKEAWAY]
 **Lattice schemes hide a short secret inside noisy public equations.** The parameter set is the security level and the size. It is not a brand.
@@ -101,7 +101,7 @@ The signature can be hedged or deterministic. Hedging adds fresh randomness so a
 
 ML-DSA signs. It does not encapsulate a session key. Replacing an ECDSA certificate with an ML-DSA certificate changes the signature algorithm and the certificate size. The handshake still needs an agreement algorithm, which is ML-KEM if the agreement is also moving.
 
-Where the message is large and the signer has no fast hardware for the internal hash, a pre-hash variant can sign a SHA-2 digest instead. The guidelines want that pre-hash to be long enough for the strength being claimed: SHA-384 with the smaller approved set, and SHA-512 where the strength calls for it. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) is the hash half of that sentence.
+Where the message is large and the signer has no fast hardware for the internal hash, a pre-hash variant can sign a SHA-2 digest instead. The guidelines want that pre-hash to be long enough for the strength being claimed: SHA-384 with the smaller approved set, and SHA-512 where the strength calls for it. [Hashing and Signatures - Under the hood](/insights/hashing-and-digital-signatures) is the hash half of that sentence.
 
 :::tip[TAKEAWAY]
 **ML-DSA is the general-purpose post-quantum signature. Prefer the hedged ML-DSA-87.** It replaces RSA and ECDSA signatures. It does not agree the TLS session key.
@@ -143,7 +143,7 @@ Replace the job. The brand name "RSA" or "ECC" on a slide is not a single row in
 | Sign a certificate, a payment, a release | RSA-PSS, ECDSA | ML-DSA, preferably hedged ML-DSA-87. SLH-DSA for a conservative root | ML-KEM |
 | Encrypt the payment, the row, the backup | AES-GCM, ChaCha20-Poly1305 | Keep AES. Prefer AES-256 | Any of the public-key schemes |
 
-A system that used RSA for both a signature and key transport has two rows, and they can move on different dates. A system that used a curve for ECDHE and ECDSA has two rows as well. [ECC Explained](/insights/ecc-encryption-under-the-hood) and [RSA Explained](/insights/rsa-explained) are those rows in full.
+A system that used RSA for both a signature and key transport has two rows, and they can move on different dates. A system that used a curve for ECDHE and ECDSA has two rows as well. [ECC - Under the hood](/insights/ecc-encryption-under-the-hood) and [RSA - Under the hood](/insights/rsa-explained) are those rows in full.
 
 :::tip[TAKEAWAY]
 **ML-KEM replaces agreement. ML-DSA replaces signatures. AES stays.** An architecture that swaps "RSA" for "PQC" in one cell has not named the job.
@@ -151,7 +151,7 @@ A system that used RSA for both a signature and key transport has two rows, and 
 
 ## What happens to AES
 
-AES is affected by Grover's algorithm, a square-root search, and AES-256 is the width that absorbs it. Nothing in FIPS 203, 204, or 205 is a bulk cipher. After ML-KEM produces a shared secret, a key-derivation function produces an AES key, and AES-GCM encrypts the records or the rows. [AES Explained](/insights/aes-encryption-under-the-hood) is the mode, the nonce, and the reason 128 bits is the thin width.
+AES is affected by Grover's algorithm, a square-root search, and AES-256 is the width that absorbs it. Nothing in FIPS 203, 204, or 205 is a bulk cipher. After ML-KEM produces a shared secret, a key-derivation function produces an AES key, and AES-GCM encrypts the records or the rows. [AES - Under the hood](/insights/aes-encryption-under-the-hood) is the mode, the nonce, and the reason 128 bits is the thin width.
 
 The mistake to retire is wrapping that AES key with RSA or a curve and assuming the wrap lasts as long as AES-256 does. The wrap is the public-key lifetime. The block cipher is the symmetric lifetime. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) is what happens when those lifetimes are treated as one.
 

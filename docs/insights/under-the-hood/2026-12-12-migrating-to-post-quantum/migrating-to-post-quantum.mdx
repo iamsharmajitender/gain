@@ -1,6 +1,6 @@
 ---
 slug: migrating-to-post-quantum
-title: "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?"
+title: "Post-Quantum Migration - Under the hood"
 description: "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible."
 image: ./migrating-to-post-quantum.png
 tags:
@@ -17,11 +17,11 @@ date: 2026-12-12
 <br/>
 ![A hybrid handshake combines elliptic-curve agreement with ML-KEM, while certificates and HSMs move in later waves](./migrating-to-post-quantum.png)
 
-# From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?
+# Post-Quantum Migration - Under the hood
 
 A bank cannot turn RSA and elliptic curves off on a Friday. Partners, ATMs, vendor appliances, mobile apps, and certificate authorities move at different speeds. The migration that survives contact with that estate is hybrid where a hybrid exists, inventory everywhere a hybrid does not, and a date on which the classical half is no longer accepted. Big-bang replacement is how payment files stop verifying.
 
-ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. This article is the sequence. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) is what the algorithms are. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) is the program around the sequence.
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. This article is the sequence. [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) is what the algorithms are. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) is the program around the sequence.
 
 :::tip[THE CLAIM]
 **Migrate the agreement with a hybrid of elliptic curve and ML-KEM, migrate signatures onto ML-DSA, and keep AES-256.** Each classical algorithm has a retirement date. Crypto-agility is the ability to change the date without rewriting the payment system.
@@ -29,8 +29,8 @@ ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-25
 
 <!-- truncate -->
 
-:::info[In this series]
-Part 10 of 12. The algorithms are [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms). The handshake they land in is [Behind HTTPS](/insights/tls-pki-and-certificates).
+:::info[Under the Hood lesson]
+Supports [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness). The algorithms are [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms). The handshake they land in is [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates).
 :::
 
 ## Traditional and post-quantum algorithms, side by side
@@ -81,7 +81,7 @@ Hybrid does not make a signature trustworthy by itself. A document signed only w
 
 ## PQC-enabled TLS
 
-TLS is the first place most banks will see ML-KEM, because browsers and content networks are already negotiating hybrid groups. The pattern in a modern handshake is a named group that means "this curve plus this ML-KEM parameter set." The certificate can still be RSA or ECDSA while the agreement is already hybrid. [Behind HTTPS](/insights/tls-pki-and-certificates) separated those jobs. The migration has to keep them separate or the status report will say "TLS is post-quantum" when only the agreement moved.
+TLS is the first place most banks will see ML-KEM, because browsers and content networks are already negotiating hybrid groups. The pattern in a modern handshake is a named group that means "this curve plus this ML-KEM parameter set." The certificate can still be RSA or ECDSA while the agreement is already hybrid. [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) separated those jobs. The migration has to keep them separate or the status report will say "TLS is post-quantum" when only the agreement moved.
 
 A practical order:
 

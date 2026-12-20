@@ -149,23 +149,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
   ],
   "under-the-hood": [
     {
-      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
-      "date": "2026-12-20",
-      "readTime": 13,
-      "description": "A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.",
-      "typeTag": "arch",
-      "to": "/insights/quantum-ready-bank"
-    },
-    {
-      "title": "The Enterprise Architect's Guide to Post-Quantum Readiness",
-      "date": "2026-12-16",
-      "readTime": 11,
-      "description": "Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.",
-      "typeTag": "arch",
-      "to": "/insights/post-quantum-readiness"
-    },
-    {
-      "title": "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?",
+      "title": "Post-Quantum Migration - Under the hood",
       "date": "2026-12-12",
       "readTime": 13,
       "description": "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.",
@@ -173,7 +157,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/migrating-to-post-quantum"
     },
     {
-      "title": "Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms",
+      "title": "Post-Quantum Algorithms - Under the hood",
       "date": "2026-12-08",
       "readTime": 12,
       "description": "Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.",
@@ -181,15 +165,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/post-quantum-algorithms"
     },
     {
-      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
-      "date": "2026-12-04",
-      "readTime": 12,
-      "description": "An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.",
-      "typeTag": "exp",
-      "to": "/insights/harvest-now-decrypt-later"
-    },
-    {
-      "title": "Why Quantum Computing Threatens Today's Encryption",
+      "title": "Quantum Computing - Under the hood",
       "date": "2026-12-01",
       "readTime": 10,
       "description": "A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.",
@@ -197,7 +173,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/why-quantum-threatens-encryption"
     },
     {
-      "title": "Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions",
+      "title": "TLS and Certificates - Under the hood",
       "date": "2026-11-27",
       "readTime": 12,
       "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
@@ -205,12 +181,36 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/tls-pki-and-certificates"
     },
     {
-      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
+      "title": "Hashing and Signatures - Under the hood",
       "date": "2026-11-23",
       "readTime": 12,
       "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
       "typeTag": "exp",
       "to": "/insights/hashing-and-digital-signatures"
+    },
+    {
+      "title": "AES - Under the hood",
+      "date": "2026-11-19",
+      "readTime": 16,
+      "description": "AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.",
+      "typeTag": "exp",
+      "to": "/insights/aes-encryption-under-the-hood"
+    },
+    {
+      "title": "ECC - Under the hood",
+      "date": "2026-11-16",
+      "readTime": 16,
+      "description": "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.",
+      "typeTag": "exp",
+      "to": "/insights/ecc-encryption-under-the-hood"
+    },
+    {
+      "title": "RSA - Under the hood",
+      "date": "2026-11-12",
+      "readTime": 16,
+      "description": "RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.",
+      "typeTag": "exp",
+      "to": "/insights/rsa-explained"
     }
   ],
   "deep-dive": [
@@ -241,23 +241,39 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
   ],
   "quantum-cryptography": [
     {
-      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
+      "title": "Post-Quantum Cryptography: The Emerging Threat to Public-Key Security",
       "date": "2026-12-20",
-      "readTime": 13,
-      "description": "A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.",
-      "typeTag": "arch",
-      "to": "/insights/quantum-ready-bank"
+      "readTime": 11,
+      "description": "Data stolen today can be read once quantum computers are strong enough. Post-quantum cryptography replaces the part of encryption that is at risk, before that day arrives.",
+      "typeTag": "pov",
+      "to": "/insights/post-quantum-cryptography-threat"
+    },
+    {
+      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
+      "date": "2026-12-19",
+      "readTime": 12,
+      "description": "Attackers can copy a bank's encrypted traffic and backups today, then unlock them years later with a quantum computer. The risk starts on the day of the copy, not the day the machine arrives.",
+      "typeTag": "exp",
+      "to": "/insights/harvest-now-decrypt-later"
     },
     {
       "title": "The Enterprise Architect's Guide to Post-Quantum Readiness",
-      "date": "2026-12-16",
-      "readTime": 11,
-      "description": "Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.",
+      "date": "2026-12-18",
+      "readTime": 16,
+      "description": "Getting a bank ready for quantum computers is not about picking algorithms. It is about knowing where encryption is used, deciding what must stay secret longest, and running a dated plan with owners.",
       "typeTag": "arch",
       "to": "/insights/post-quantum-readiness"
     },
     {
-      "title": "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?",
+      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
+      "date": "2026-12-17",
+      "readTime": 18,
+      "description": "What a bank looks like once quantum computers can no longer read its secrets: the same channels and systems, ML-KEM for key establishment, ML-DSA for digital signatures, AES-256 for bulk encryption, and a key hierarchy the bank can migrate.",
+      "typeTag": "arch",
+      "to": "/insights/quantum-ready-bank"
+    },
+    {
+      "title": "Post-Quantum Migration - Under the hood",
       "date": "2026-12-12",
       "readTime": 13,
       "description": "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.",
@@ -265,7 +281,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/migrating-to-post-quantum"
     },
     {
-      "title": "Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms",
+      "title": "Post-Quantum Algorithms - Under the hood",
       "date": "2026-12-08",
       "readTime": 12,
       "description": "Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.",
@@ -273,15 +289,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/post-quantum-algorithms"
     },
     {
-      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
-      "date": "2026-12-04",
-      "readTime": 12,
-      "description": "An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.",
-      "typeTag": "exp",
-      "to": "/insights/harvest-now-decrypt-later"
-    },
-    {
-      "title": "Why Quantum Computing Threatens Today's Encryption",
+      "title": "Quantum Computing - Under the hood",
       "date": "2026-12-01",
       "readTime": 10,
       "description": "A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.",
@@ -289,20 +297,12 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
       "to": "/insights/why-quantum-threatens-encryption"
     },
     {
-      "title": "Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions",
+      "title": "TLS and Certificates - Under the hood",
       "date": "2026-11-27",
       "readTime": 12,
       "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
       "typeTag": "exp",
       "to": "/insights/tls-pki-and-certificates"
-    },
-    {
-      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
-      "date": "2026-11-23",
-      "readTime": 12,
-      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
-      "typeTag": "exp",
-      "to": "/insights/hashing-and-digital-signatures"
     }
   ]
 };

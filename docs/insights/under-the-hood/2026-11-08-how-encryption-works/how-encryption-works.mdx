@@ -1,6 +1,6 @@
 ---
 slug: how-encryption-works
-title: "How Does Encryption Work?"
+title: "Encryption - Under the hood"
 description: "Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools."
 image: ./how-encryption-works.png
 tags:
@@ -17,7 +17,7 @@ date: 2026-11-08
 <br/>
 ![Plaintext becomes ciphertext under a key, while a hash and a signature sit beside the lock as separate tools](./how-encryption-works.png)
 
-# How Does Encryption Work?
+# Encryption - Under the hood
 
 A bank customer sees a balance. On the wire, and often on disk, that balance is a string of bytes that is useless without a key. Encryption is the step that makes the readable form unreadable, and the step that turns it back when the right key is present.
 
@@ -31,21 +31,8 @@ The rest of digital security is easy to mix up with that step. A hash does not h
 
 <!-- truncate -->
 
-:::info[In this series]
-Part 1 of 12. The front door is the executive briefing [Post-Quantum Cryptography: The Emerging Encryption Threat](/insights/post-quantum-cryptography-threat). The other parts are:
-
-1. How Does Encryption Work? (this article)
-2. [RSA Explained](/insights/rsa-explained)
-3. [ECC Explained](/insights/ecc-encryption-under-the-hood)
-4. [AES Explained](/insights/aes-encryption-under-the-hood)
-5. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures)
-6. [Behind HTTPS](/insights/tls-pki-and-certificates)
-7. [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption)
-8. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later)
-9. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms)
-10. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum)
-11. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness)
-12. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank)
+:::info[Under the Hood lesson]
+Supports [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat). The next lessons are [RSA - Under the hood](/insights/rsa-explained), [ECC - Under the hood](/insights/ecc-encryption-under-the-hood), and [AES - Under the hood](/insights/aes-encryption-under-the-hood).
 :::
 
 ## What encryption is
@@ -57,7 +44,7 @@ The algorithm can be public. AES, RSA, and the elliptic-curve schemes in this se
 Two properties matter in production, and they are separate:
 
 - **Confidentiality.** Someone who sees the output, and who lacks the key, cannot recover the input.
-- **Integrity.** Someone who alters the output is detected before the bank trusts the result. Modern encryption usually attaches a tamper check for this. A cipher on its own only scrambles. The check is a second job, covered with AES-GCM in [AES Explained](/insights/aes-encryption-under-the-hood).
+- **Integrity.** Someone who alters the output is detected before the bank trusts the result. Modern encryption usually attaches a tamper check for this. A cipher on its own only scrambles. The check is a second job, covered with AES-GCM in [AES - Under the hood](/insights/aes-encryption-under-the-hood).
 
 Encryption has a key and an inverse. That is the whole definition a banker needs before the names of algorithms arrive.
 
@@ -107,7 +94,7 @@ There are two ways to hold the key.
 
 **Asymmetric encryption** uses a key pair. One key is published. The other stays private. An operation done with one key is undone, or checked, only with the other. RSA and elliptic-curve cryptography are the asymmetric families in production banking today. They are slower, and they move small values: a key, a hash, a certificate. They do not encrypt the transaction history byte by byte.
 
-Production systems use both. The asymmetric half bootstraps trust between strangers, or between a phone and a bank that have never shared a secret. The symmetric half then protects the bytes. [Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) walks that split as an engineering choice. [RSA Explained](/insights/rsa-explained), [ECC Explained](/insights/ecc-encryption-under-the-hood), and [AES Explained](/insights/aes-encryption-under-the-hood) each take one family and stay there.
+Production systems use both. The asymmetric half bootstraps trust between strangers, or between a phone and a bank that have never shared a secret. The symmetric half then protects the bytes. [Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) walks that split as an engineering choice. [RSA - Under the hood](/insights/rsa-explained), [ECC - Under the hood](/insights/ecc-encryption-under-the-hood), and [AES - Under the hood](/insights/aes-encryption-under-the-hood) each take one family and stay there.
 
 | | Symmetric | Asymmetric |
 | --- | --- | --- |
@@ -148,7 +135,7 @@ These three show up side by side in a payment, and they answer different questio
 | **Hash** | Is this the same data we saw before? | No | No |
 | **Signature** | Did the holder of this private key approve this exact data? | A private key signs. A public key checks | The check is public. The data stays visible |
 
-A **hash** such as SHA-256 takes an input of any length and produces a short fixed fingerprint. Change one bit of a payment file and the fingerprint changes. You cannot run the fingerprint backwards to recover the file. There is no key in the basic hash. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) covers SHA-256, SHA-384, and SHA-512.
+A **hash** such as SHA-256 takes an input of any length and produces a short fixed fingerprint. Change one bit of a payment file and the fingerprint changes. You cannot run the fingerprint backwards to recover the file. There is no key in the basic hash. [Hashing and Signatures - Under the hood](/insights/hashing-and-digital-signatures) covers SHA-256, SHA-384, and SHA-512.
 
 A **digital signature** is what you get when the holder of a private key signs a hash. The payment file can stay readable. The signature is the proof. Anyone with the public key checks that the hash still matches and that the private key was present when the signature was made. A signature that encrypts the file is a category error. Banks sign payment files so partners can verify them, and they encrypt the channel so the path is private. Both happen. They are not the same control.
 
@@ -181,8 +168,8 @@ A bank is a set of promises about other people's data: that a balance is accurat
 
 Encryption is how those promises survive contact with networks, vendors, and disks.
 
-- **The session.** Internet banking, a mobile app, and an open-banking API cross networks the bank does not control. TLS encrypts that session. [Behind HTTPS](/insights/tls-pki-and-certificates) is the walk through certificates and the handshake. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet-level companion.
-- **The record.** Account data, card data, and stored statements sit in databases, warehouses, and backups. The rows are encrypted with a data key. The data key is wrapped by a key service. [AES Explained](/insights/aes-encryption-under-the-hood) is that layer.
+- **The session.** Internet banking, a mobile app, and an open-banking API cross networks the bank does not control. TLS encrypts that session. [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) is the walk through certificates and the handshake. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet-level companion.
+- **The record.** Account data, card data, and stored statements sit in databases, warehouses, and backups. The rows are encrypted with a data key. The data key is wrapped by a key service. [AES - Under the hood](/insights/aes-encryption-under-the-hood) is that layer.
 - **The instruction.** A high-value payment, a software release, and a certificate are signed so a receiver can reject a forgery. RSA and elliptic curves do that job today. The quantum articles explain why those signatures are on a clock, and what replaces the job.
 
 Regulation follows the same split. Confidentiality controls point at encryption and at key management. Integrity controls point at hashes, signatures, and tamper-evident logs. An architecture diagram that labels every box "encrypted" has not yet said which question each box answers.

@@ -1,0 +1,196 @@
+---
+slug: post-quantum-cryptography-threat
+title: "Post-Quantum Cryptography: The Emerging Threat to Public-Key Security"
+description: "Data stolen today can be read once quantum computers are strong enough. Post-quantum cryptography replaces the part of encryption that is at risk, before that day arrives."
+image: ./post-quantum-cryptography-threat.png
+tags:
+  - governance-trust
+  - pov
+  - compliance
+  - quantum-cryptography
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-20
+---
+import Details from '@theme/Details';
+
+<br/>
+![Bank payment pipeline where Shor's algorithm exposes RSA and ECDSA signatures and ECDHE key exchange, replaced by ML-DSA and ML-KEM, while HKDF and AES-256 hold](./post-quantum-cryptography-threat.png)
+
+# Post-Quantum Cryptography: The Emerging Threat to Public-Key Security
+
+Banks, cloud platforms, and everyday apps all depend on a type of encryption called **public-key cryptography**. The two most common kinds are RSA and elliptic curve cryptography (ECC). With appropriately sized keys and correct implementations, classical computers cannot feasibly break them. A large enough quantum computer could.
+
+A cryptographically relevant quantum computer is not known to exist today. The problem starts earlier anyway. An attacker can copy encrypted data today, store it, and read it later once the machine arrives. Microsoft, Google, Amazon, Cloudflare, and others are already moving to replacements, called **post-quantum cryptography**.
+
+This is an executive briefing: what is at risk, why the clock starts now, and what to ask before a migration plan exists.
+
+:::tip[THE EXECUTIVE TAKE]
+**Information encrypted and stolen today can be decrypted in the future.**
+
+No known quantum computer can break today's public-key encryption yet. But data with a long shelf life, such as customer records and financial history, needs protecting now, because a copy taken today does not expire.
+:::
+
+<!-- truncate -->
+
+:::info[The quantum series]
+Four articles tell the whole story. Shorter Under the Hood lessons sit under each one.
+
+1. **Post-Quantum Cryptography: The Emerging Threat to Public-Key Security** (this article): what breaks, shown with a bank payment.
+2. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later): why a bank acts before the machine exists.
+3. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness): how a bank gets ready.
+4. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank): what the finished bank looks like.
+:::
+
+## The bottom line first
+
+- **The immediate quantum threat is concentrated in widely used public-key cryptography, not symmetric encryption such as AES-256.** RSA and ECC, which check identity and set up secret keys, can be broken by a large enough quantum computer. AES-256, which protects the data itself, keeps a strong security margin.
+- **The risk starts today, not on Q-day.** Encrypted data copied now can be unlocked later. This is called "harvest now, decrypt later."
+- **The replacements already exist.** New standards called ML-KEM and ML-DSA take over the two jobs RSA and ECC do today.
+- **The hard part is finding every place RSA and ECC are used.** That list comes before buying any product.
+- **AI is not the threat to the maths.** AI makes attacks on badly built systems faster. Quantum computing is what threatens RSA and ECC.
+
+## 1. How a bank protects a transfer today
+
+You open your bank's app and send $5,000 to another account. Before that payment is safe, four things must be true:
+
+1. The app is talking to the real bank, not an impostor.
+2. Nobody else can read the payment on the way.
+3. Nobody can change the amount or the account number.
+4. Only your app and the bank can unlock it.
+
+Three steps make that happen, each with its own job:
+
+1. **The bank proves who it is.** It shows a digital certificate with a signature (RSA or ECDSA, a type of ECC). Your phone checks the signature, like checking a passport.
+2. **The app and bank agree a secret key.** They use a method called ECDHE that lets both sides end up with the same secret without ever sending it across the internet.
+3. **That key protects the payment.** The TLS connection protects the payment using authenticated encryption, typically AES-256-GCM. This keeps the data confidential and detects unauthorised changes while it travels between your app and the bank.
+
+```mermaid
+flowchart LR
+    App["Your app"] --> Identity["1. Bank proves identity<br/>RSA or ECDSA signature"]
+    Identity --> Agree["2. Agree a secret key<br/>ECDHE"]
+    Agree --> Lock["3. Protect the payment<br/>AES-256-GCM"]
+    Lock --> Bank["Bank"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App,Bank actor
+    class Identity,Agree gate
+    class Lock runtime
+```
+<br/>
+
+Why not just use AES from the start? Because AES needs both sides to already share a key, and your phone and the bank have never met. Public-key cryptography solves that first-meeting problem. It never encrypts the $5,000 itself. It only sets things up so AES-256-GCM can.
+
+<Details summary="What the payment looks like before it is locked (JSON)">
+
+An illustration of the fields, not a real bank's message format. Sent like this, anyone on the path could read it. After step 3, they see only scrambled bytes.
+
+```json
+{
+  "transaction_id": "TXN123456",
+  "from_account": "1234",
+  "to_account": "9876",
+  "amount": 5000.00,
+  "currency": "AUD",
+  "reference": "Rent December"
+}
+```
+
+</Details>
+
+If you want the step-by-step version, [Encryption - Under the hood](/insights/how-encryption-works) and [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) walk through it.
+
+## 2. What a quantum computer breaks, and what it does not
+
+**Steps 1 and 2 are at risk.** RSA and ECC are safe because certain maths problems take classical computers an infeasibly long time. A quantum computer running **Shor's algorithm** (published in 1994) could solve them quickly. That would let an attacker fake the bank's identity and recover the secret key from a recorded conversation.
+
+**Step 3 keeps a strong margin.** AES is not completely unaffected by quantum computing. A different quantum method, **Grover's algorithm**, offers a known theoretical speed-up against it. AES-256 retains a strong security margin against that speed-up. Banks should prefer AES-256 over the older AES-128 for long-lived data, but they do not need to replace AES.
+
+| Step | Today | Quantum risk |
+| --- | --- | --- |
+| Prove identity | RSA or ECDSA | **Broken** by Shor's algorithm |
+| Agree a secret key | ECDHE | **Broken** by Shor's algorithm |
+| Protect the data | AES-256-GCM | **Strong margin** against Grover's theoretical speed-up |
+
+## 3. Why the clock starts today
+
+An attacker does not need the quantum computer today. They only need to record the encrypted traffic and keep it. When the machine arrives, they replay the recording, recover the key from step 2, and unlock everything.
+
+Nothing shows up in the bank's logs on the day of the copy. Any data that must stay secret for ten years is already on that timer. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) covers this in full.
+
+## 4. The fix: replace steps 1 and 2, keep AES-256
+
+The bank keeps AES-256. It swaps out the two at-risk steps with new standards published by the US standards body NIST in 2024:
+
+- **ML-KEM replaces vulnerable public-key key-establishment mechanisms (step 2).** It allows one party to encapsulate a shared secret using the other party's public key, so both sides can establish a secret that classical and known quantum attacks cannot practically recover.
+- **ML-DSA replaces signatures (step 1).** It lets the bank prove its identity with a signature designed to resist known quantum attacks.
+
+They are two different tools for two different jobs. One cannot do the other's work.
+
+| Job | Today | Replacement |
+| --- | --- | --- |
+| Establish a secret key | ECDHE | **ML-KEM** |
+| Prove identity | RSA, ECDSA | **ML-DSA** |
+| Protect the data | AES-256-GCM | Keep |
+
+**Both migrations matter, for different reasons.** Key establishment deserves early attention because encrypted traffic captured today could be decrypted in the future. Signature migration has a different risk profile: it protects identity, software integrity and the authenticity of signed records. Think of firmware and software updates, long-term financial documents, audit records, and certificates. Those signatures may need to stay trustworthy for years. Banks must prioritise both, taking account of how long signed artefacts need to remain trustworthy and how quickly signing infrastructure can be migrated.
+
+During the transition, banks may use **hybrid** key-establishment mechanisms that combine a traditional algorithm with a post-quantum algorithm. When correctly designed and implemented, these mechanisms can preserve security if one of the component algorithms is later compromised. Hybrid key establishment protects the secret key. It does not solve the signature migration problem, which needs its own plan.
+
+[Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) explains how the new algorithms work.
+
+## 5. AI has not broken the encryption
+
+People often mix up AI and quantum computing because they appear in the same headlines. They are different threats.
+
+| | AI | Quantum computing |
+| --- | --- | --- |
+| **Break RSA or ECC** | No | Yes, once a large enough machine exists |
+| **Break AES-256** | No | No, only a small theoretical speed-up |
+| **Find bugs and weak setups** | Yes, increasingly well | Not its purpose |
+| **Trick people (phishing)** | Yes, very effectively | Not involved |
+
+AI can accelerate attacks against implementation weaknesses, exposed credentials and insecure configurations. Think of a key left in a config file, a password that follows a pattern, or software that uses encryption incorrectly. In those cases AES-256 is never broken. It is simply bypassed.
+
+:::tip[THE DISTINCTION]
+AI speeds up attacks on how encryption is built and used. Quantum computing threatens the maths behind public-key encryption itself.
+:::
+
+## 6. What limits the damage
+
+A copy an attacker already holds cannot be taken back. Everything else is a choice a bank can make now:
+
+- **Use well-designed hybrid key establishment.** Correctly implemented, it can keep the session secret safe if one of the two algorithms is later broken.
+- **Add independently protected encryption layers where justified.** For long-lived archives, assess the entire key hierarchy, including the protection of data-encryption keys by HSMs, KMS platforms or key-encryption keys. Additional encryption does not protect copies an attacker has already harvested.
+- **Build crypto agility into certificate and key management.** Shorter certificate lifetimes can support more frequent rotation, but they do not replace migration to post-quantum algorithms.
+- **Name an owner for each system.** Someone must know who switches on the new algorithm in the app, the gateway, and the VPN.
+
+## 7. How a bank gets ready
+
+For a large bank this is a multi-year programme, not a software update. In short: find every place RSA and ECC are used, decide which data must stay secret longest, move to ML-KEM and ML-DSA as vendors support them, run old and new together for a while, and design systems so the next change is a setting, not a rebuild. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) is that programme in full.
+
+## Questions to ask before you wait
+
+1. **Which data must stay secret for five years or more?** Backups, archives, customer identity, and health records come first.
+2. **Where do we still use RSA or ECC?** Websites, apps, VPNs, email, document signing, and device software updates are the usual places.
+3. **Who owns the list of where we use encryption?** Without a named owner, the same discovery work repeats every quarter.
+4. **What can we change in a week, and what will take a year?** Systems we run ourselves move fast. Vendor appliances, partner links, and devices in the field move slowly, and need a plan now.
+5. **How will we know it is working?** A falling count of RSA and ECC certificates, and systems that can already use ML-KEM.
+
+:::important[The decision]
+RSA and ECC are the locks to replace. AES-256 is the lock that stays. ML-KEM takes over establishing keys, and ML-DSA takes over signatures and proving identity. The hard part is finding every place the old locks are used and swapping them without breaking apps, certificates, and partner links. Data copied today is already exposed to tomorrow's machine, so the work starts now.
+:::
+
+:::info[Go deeper]
+The Under the Hood lessons behind this article:
+
+- [Encryption - Under the hood](/insights/how-encryption-works): keys, ciphertext, hashes, and signatures.
+- [RSA - Under the hood](/insights/rsa-explained): the prime-number lock.
+- [ECC - Under the hood](/insights/ecc-encryption-under-the-hood): the curve behind the key agreement.
+- [AES - Under the hood](/insights/aes-encryption-under-the-hood): the cipher that protects the payment.
+- [Hashing and Signatures - Under the hood](/insights/hashing-and-digital-signatures): how the bank signs.
+- [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates): the handshake and the certificate chain.
+:::

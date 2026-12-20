@@ -1,6 +1,6 @@
 ---
 slug: rsa-explained
-title: "RSA Explained: How Public and Private Keys Protect Our Digital World"
+title: "RSA - Under the hood"
 description: "RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it."
 image: ./rsa-explained.png
 tags:
@@ -17,13 +17,13 @@ date: 2026-11-12
 <br/>
 ![Two secret primes multiply into a public RSA modulus that wraps a key and signs a certificate](./rsa-explained.png)
 
-# RSA Explained: How Public and Private Keys Protect Our Digital World
+# RSA - Under the hood
 
 RSA is a lock with two keys. You publish one. You keep the other. The published key is built by multiplying two secret prime numbers. Multiplying them is easy. Splitting the product back into those two primes is the hard part, and that hard part is what keeps the private key private.
 
 Anyone with the public key can lock a short value, or check a signature. Only the private key opens the value, or creates the signature. RSA does not encrypt a customer's transaction history. AES does that, after some bootstrap has delivered an AES key. RSA's banking jobs are the signature, the certificate, and, on older connections, wrapping that AES key so only the bank can unwrap it.
 
-This article stays on RSA. Curves are [ECC Explained](/insights/ecc-encryption-under-the-hood). The quantum procedure, qubits, and error correction are [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption). What follows is the lock itself: the four numbers, a toy key you can check by hand, the two directions, the key sizes banks still argue about, and why a longer modulus is time, not a repair.
+This article stays on RSA. Curves are [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). The quantum procedure, qubits, and error correction are [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption). What follows is the lock itself: the four numbers, a toy key you can check by hand, the two directions, the key sizes banks still argue about, and why a longer modulus is time, not a repair.
 
 :::tip[THE CLAIM]
 **RSA stays hard for ordinary computers because splitting a huge product into its two secret primes is too slow.** A cryptographically relevant quantum computer running Shor's algorithm makes that split practical. From the primes, the private key is ordinary arithmetic.
@@ -31,8 +31,8 @@ This article stays on RSA. Curves are [ECC Explained](/insights/ecc-encryption-u
 
 <!-- truncate -->
 
-:::info[In this series]
-Part 2 of 12. Foundations: [How Does Encryption Work?](/insights/how-encryption-works). The other asymmetric family is [ECC Explained](/insights/ecc-encryption-under-the-hood).
+:::info[Under the Hood lesson]
+Supports [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat). Foundations: [Encryption - Under the hood](/insights/how-encryption-works). The other asymmetric family is [ECC - Under the hood](/insights/ecc-encryption-under-the-hood).
 :::
 
 ## What RSA is
@@ -127,7 +127,7 @@ One key pair runs in two directions. Both use the same trick: raise a number to 
 
 **Encryption, or key transport.** The sender raises a short block to the power e modulo N. The holder of d raises the result to d and recovers the block. In banking this block is almost never a statement. It is a symmetric key, or a piece of key material. The statement is then encrypted with AES. This direction is "encrypt with the public key, open with the private key."
 
-**Signature.** The signer hashes the message, then raises that hash (after padding) to the power d. A verifier raises the signature to e and checks that it matches the hash. The message stays readable. This direction is "sign with the private key, check with the public key." Calling that "encrypt with the private key" is how the two jobs get swapped in a design review. [How Does Encryption Work?](/insights/how-encryption-works) keeps the jobs apart. [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) owns the hash the signature is applied to.
+**Signature.** The signer hashes the message, then raises that hash (after padding) to the power d. A verifier raises the signature to e and checks that it matches the hash. The message stays readable. This direction is "sign with the private key, check with the public key." Calling that "encrypt with the private key" is how the two jobs get swapped in a design review. [Encryption - Under the hood](/insights/how-encryption-works) keeps the jobs apart. [Hashing and Signatures - Under the hood](/insights/hashing-and-digital-signatures) owns the hash the signature is applied to.
 
 Production RSA wraps the block before the power step. Encryption uses a padding scheme called OAEP. A signature hashes the message, then uses a padding scheme called PSS. The padding blocks a family of classical mistakes: guessing a small message, forging a signature from a mathematical property of raw RSA, and mixing up two messages that happen to land on the same power. OAEP and PSS do not hide the primes. An attacker who factors N does not care which padding was used.
 
@@ -161,9 +161,9 @@ A longer modulus raises the size of the quantum computer required to run Shor's 
 
 Three RSA jobs still show up in a bank. They are easy to bundle under "we use RSA," and they fail differently.
 
-**Certificates.** A public website, an API gateway, and an internal service present a certificate that binds a name to a public key. That key is often RSA, with the certificate signature also RSA, or the leaf is RSA while some other link in the chain is an elliptic curve. The certificate does not encrypt the session. It tells the client which public key speaks for the name, and the signature chain tells the client why it should believe that. [Behind HTTPS](/insights/tls-pki-and-certificates) walks the chain. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet companion.
+**Certificates.** A public website, an API gateway, and an internal service present a certificate that binds a name to a public key. That key is often RSA, with the certificate signature also RSA, or the leaf is RSA while some other link in the chain is an elliptic curve. The certificate does not encrypt the session. It tells the client which public key speaks for the name, and the signature chain tells the client why it should believe that. [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates) walks the chain. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) is the packet companion.
 
-**Legacy key transport.** Older TLS, especially TLS 1.2 configured with RSA key exchange, encrypts a premaster secret under the server's RSA public key. The server's private key unwraps it. There is no fresh agreement. A recording of that handshake, plus a later copy of the server's private key, opens the session. TLS 1.3 removed this mode. It is still in the estate wherever a partner, an appliance, or a mainframe path has not moved. ECDHE, covered in [ECC Explained](/insights/ecc-encryption-under-the-hood), is the agreement that replaced it. RSA on that newer path, when it remains, is the certificate signature, not the wrap of the session key.
+**Legacy key transport.** Older TLS, especially TLS 1.2 configured with RSA key exchange, encrypts a premaster secret under the server's RSA public key. The server's private key unwraps it. There is no fresh agreement. A recording of that handshake, plus a later copy of the server's private key, opens the session. TLS 1.3 removed this mode. It is still in the estate wherever a partner, an appliance, or a mainframe path has not moved. ECDHE, covered in [ECC - Under the hood](/insights/ecc-encryption-under-the-hood), is the agreement that replaced it. RSA on that newer path, when it remains, is the certificate signature, not the wrap of the session key.
 
 **Signatures.** Payment files, software releases, document packages, and certificate authorities are signed so a receiver can reject a forgery. The signer hashes the bytes and applies d. The receiver checks with e and N. A forged signature under a bank's code-signing key is a supply-chain incident. A forged signature under a certificate authority key is an identity incident. Both are the same private exponent, stored in different places.
 
@@ -177,11 +177,11 @@ If an inventory says "RSA" without saying which of these three, it cannot say wh
 
 A classical attacker hunts for a factor of N. The general number field sieve is the method that dominates that hunt at cryptographic sizes. The work grows fast enough that RSA-2048 remains out of reach as a public, completed factorisation. The attack is still the right one to name: anything that leaks a prime, a weak random generator, a side channel that reveals d, or an implementation that accepts raw unpadded RSA, is a classical failure of this same lock. Padding and an HSM are aimed at those failures. They do not change the cost of the sieve.
 
-A quantum attacker uses Shor's algorithm. It builds a repeating calculation from the public N. The length of the repeat is fixed by the hidden primes. A large enough quantum computer measures that length. Ordinary arithmetic then turns a good measurement into p and q, and step 5 of key generation produces d. The four-stage account of that measurement, and why today's machines cannot run it against a 2048-bit product, is [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption).
+A quantum attacker uses Shor's algorithm. It builds a repeating calculation from the public N. The length of the repeat is fixed by the hidden primes. A large enough quantum computer measures that length. Ordinary arithmetic then turns a good measurement into p and q, and step 5 of key generation produces d. The four-stage account of that measurement, and why today's machines cannot run it against a 2048-bit product, is [Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption).
 
 Once d is known, two things fall. Ciphertext wrapped under this RSA key becomes readable, including ciphertext recorded years earlier. New signatures under this key can be forged, so every certificate and every code signature that depends on it is untrustworthy. OAEP and PSS still block the older classical mistakes. The padding still depends on the primes staying secret.
 
-AES is a different attack. Grover's algorithm is a faster search of a symmetric key, a square-root speedup, not a factoring break. [AES Explained](/insights/aes-encryption-under-the-hood) owns that result. A recorded TLS session opens when the RSA wrap or the elliptic-curve agreement that produced the AES key is broken, not because AES itself was factored.
+AES is a different attack. Grover's algorithm is a faster search of a symmetric key, a square-root speedup, not a factoring break. [AES - Under the hood](/insights/aes-encryption-under-the-hood) owns that result. A recorded TLS session opens when the RSA wrap or the elliptic-curve agreement that produced the AES key is broken, not because AES itself was factored.
 
 There is no trustworthy public date for "RSA-2048 falls on this day." Published estimates of the machine that could run Shor's algorithm against a 2048-bit modulus still describe a fault-tolerant computer far beyond the devices in laboratories, and the estimates move as the research moves. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) is why the missing date does not mean the bank waits.
 
@@ -199,7 +199,7 @@ Replace the job, not the brand name:
 - Where RSA **signs** a certificate, a payment file, or a release, the replacement is a signature algorithm. ML-DSA is the general-purpose one. SLH-DSA is the hash-based alternative. The Australian target in that same guidance is ML-DSA-87.
 - Where AES encrypts the payload under a key RSA only wrapped, **keep AES**, and prefer AES-256 for data that must last.
 
-Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) put that set on a procurement clock: new cryptographic equipment, applications, and libraries intended for use beyond 2030 support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by 2030. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) is what those names mean. [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) is how a bank changes the certificate and the handshake without a single cutover weekend.
+Australia's December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography) put that set on a procurement clock: new cryptographic equipment, applications, and libraries intended for use beyond 2030 support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by 2030. [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) is what those names mean. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) is how a bank changes the certificate and the handshake without a single cutover weekend.
 
 Until that machine exists, a well-implemented RSA-2048 or RSA-3072 key, with OAEP or PSS, in an HSM, still holds against the computers we have. The products published now, and the ciphertext already wrapped under them, are the artefacts that will not get a second chance to have been protected.
 

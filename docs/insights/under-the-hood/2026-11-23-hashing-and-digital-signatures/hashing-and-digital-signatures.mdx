@@ -1,6 +1,6 @@
 ---
 slug: hashing-and-digital-signatures
-title: "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA"
+title: "Hashing and Signatures - Under the hood"
 description: "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm."
 image: ./hashing-and-digital-signatures.png
 tags:
@@ -17,11 +17,11 @@ date: 2026-11-23
 <br/>
 ![A payment file is hashed to a short fingerprint, then a private key signs that fingerprint and a public key checks it](./hashing-and-digital-signatures.png)
 
-# Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA
+# Hashing and Signatures - Under the hood
 
 A bank can show a customer the payment, and still need a way to prove the payment was not edited after it was approved. Encryption hides the payment from everyone who lacks a key. A hash does something narrower and more permanent: it turns the payment into a short fingerprint. A signature binds a private key to that fingerprint so anyone with the public key can check both facts at once. The file still matches. The key that signed it was present.
 
-This article owns the fingerprint and the act of signing it. ECDSA's curve arithmetic lives in [ECC Explained](/insights/ecc-encryption-under-the-hood). RSA signatures live in [RSA Explained](/insights/rsa-explained). The post-quantum signature algorithms live in [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms). What follows is why a hash cannot be decrypted, how the SHA-2 lengths differ, and how a bank uses that check on a transaction and on a software release.
+This article owns the fingerprint and the act of signing it. ECDSA's curve arithmetic lives in [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). RSA signatures live in [RSA - Under the hood](/insights/rsa-explained). The post-quantum signature algorithms live in [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms). What follows is why a hash cannot be decrypted, how the SHA-2 lengths differ, and how a bank uses that check on a transaction and on a software release.
 
 :::tip[THE CLAIM]
 **A hash is a one-way fingerprint. A digital signature is a private key applied to that fingerprint.** Change one bit of the payment and the check fails. Quantum computers force longer hashes, and they force a different signature algorithm than ECDSA.
@@ -29,8 +29,8 @@ This article owns the fingerprint and the act of signing it. ECDSA's curve arith
 
 <!-- truncate -->
 
-:::info[In this series]
-Part 5 of 12. The jobs beside the hash are in [How Does Encryption Work?](/insights/how-encryption-works). ECDSA's curve is in [ECC Explained](/insights/ecc-encryption-under-the-hood).
+:::info[Under the Hood lesson]
+Supports [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat). The jobs beside the hash are in [Encryption - Under the hood](/insights/how-encryption-works). ECDSA's curve is in [ECC - Under the hood](/insights/ecc-encryption-under-the-hood).
 :::
 
 ## What hashing is
@@ -55,7 +55,7 @@ Encryption is reversible with the key. A hash is built so that reversal is not a
 
 That shows up in designs that go wrong in a familiar way. Storing a password as SHA-256 with no salt and no slow function lets an attacker test guesses at the speed of the hash. The repair is a password hashing function built to be slow and salted, not a longer SHA-2 digest alone. Storing a card number as a hash so it can be matched later is a fingerprint, and it is only safe when the set of possible card numbers is not small enough to try. Hiding the card number from a reader is encryption, under AES, with a key.
 
-[How Does Encryption Work?](/insights/how-encryption-works) puts the three tools in one table. The practical test is the question the control answers. "Who can read this?" is encryption. "Is this the same file?" is a hash. "Did this private key approve this file?" is a signature.
+[Encryption - Under the hood](/insights/how-encryption-works) puts the three tools in one table. The practical test is the question the control answers. "Who can read this?" is encryption. "Is this the same file?" is a hash. "Did this private key approve this file?" is a signature.
 
 :::tip[TAKEAWAY]
 **A hash has no inverse and no confidentiality.** If a customer must not see the data, the control is encryption. The hash can sit beside it. It cannot replace it.
@@ -90,7 +90,7 @@ The message can be large, so the signer hashes first and signs the digest. The v
 
 What verify does not do is decide whether that public key is the bank's. That decision is the certificate, the pin in the mobile app, or the key the receiver already installed. A valid signature under an attacker's key is a valid signature. Trust is the binding of the key to a name.
 
-ECDSA is the elliptic-curve signature banks meet in TLS certificates and in many API tokens. The curve, the nonce, and the failure mode when the nonce is reused are in [ECC Explained](/insights/ecc-encryption-under-the-hood). RSA-PSS is the RSA signature, in [RSA Explained](/insights/rsa-explained). This article's job is the pattern they share: hash, then asymmetric sign, then public verify.
+ECDSA is the elliptic-curve signature banks meet in TLS certificates and in many API tokens. The curve, the nonce, and the failure mode when the nonce is reused are in [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). RSA-PSS is the RSA signature, in [RSA - Under the hood](/insights/rsa-explained). This article's job is the pattern they share: hash, then asymmetric sign, then public verify.
 
 ```mermaid
 flowchart LR
@@ -143,7 +143,7 @@ The useful controls are operational:
 - A signature can be checked offline, years later, which is why the algorithm has to remain trustworthy for the life of the device.
 - Rotation means a new key, a new certificate or pin, and a plan for devices that only trust the old key. A device that cannot update its trust anchor is stuck on the algorithm it shipped with.
 
-ECDSA and RSA are the signatures on most of those devices today. A quantum computer that forges them can bless a malicious update that still verifies. That is a different clock from stolen ciphertext. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) separates the two. The replacement signatures are ML-DSA and SLH-DSA. Hash-based SLH-DSA is the conservative choice some long-lived firmware roots will look at, because its assumption is the hash, at the cost of much larger signatures. [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) compares them.
+ECDSA and RSA are the signatures on most of those devices today. A quantum computer that forges them can bless a malicious update that still verifies. That is a different clock from stolen ciphertext. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) separates the two. The replacement signatures are ML-DSA and SLH-DSA. Hash-based SLH-DSA is the conservative choice some long-lived firmware roots will look at, because its assumption is the hash, at the cost of much larger signatures. [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms) compares them.
 
 :::tip[TAKEAWAY]
 **Software signing is a hash of the artefact under a private key the build farm does not get to copy.** Devices that cannot rotate that trust anchor are stuck on today's signature algorithm.
@@ -153,11 +153,11 @@ ECDSA and RSA are the signatures on most of those devices today. A quantum compu
 
 The effects are different, and merging them into "quantum breaks SHA" is the mistake.
 
-**Hashes.** Grover's algorithm square-roots the work of finding a preimage. A 256-bit preimage search becomes an abstract 128-bit quantum search, which is still a large number, and the same caution about the cost of Grover's algorithm applies as in [AES Explained](/insights/aes-encryption-under-the-hood). Collisions are already a square-root problem classically, about 2 to the 128 tries for SHA-256. Quantum collision methods improve that further, to roughly a cube root of the digest space, which is why a 256-bit digest is a thinner long-term collision margin than SHA-384 or SHA-512. The guidance to support SHA-384 and SHA-512 is this margin, plus interoperability. It is not a claim that SHA-256 has fallen.
+**Hashes.** Grover's algorithm square-roots the work of finding a preimage. A 256-bit preimage search becomes an abstract 128-bit quantum search, which is still a large number, and the same caution about the cost of Grover's algorithm applies as in [AES - Under the hood](/insights/aes-encryption-under-the-hood). Collisions are already a square-root problem classically, about 2 to the 128 tries for SHA-256. Quantum collision methods improve that further, to roughly a cube root of the digest space, which is why a 256-bit digest is a thinner long-term collision margin than SHA-384 or SHA-512. The guidance to support SHA-384 and SHA-512 is this margin, plus interoperability. It is not a claim that SHA-256 has fallen.
 
 **Signatures.** ECDSA and RSA signatures fall to Shor's algorithm because the private key can be recovered from the public key, not because the hash is inverted. A longer hash under ECDSA does not save the signature. The verifier will accept a forged signature once the attacker has the private key, and the hash of the attacker's message will match because the attacker signs that hash with the real key. The repair is ML-DSA or SLH-DSA. The hash those schemes use still has to be collision-resistant, which is why the hash length and the signature algorithm are both in the 2030 support list.
 
-[Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption) is the machine and the two algorithms, Shor and Grover. This article's rule is the split: lengthen the hash, replace the signature.
+[Quantum Computing - Under the hood](/insights/why-quantum-threatens-encryption) is the machine and the two algorithms, Shor and Grover. This article's rule is the split: lengthen the hash, replace the signature.
 
 :::tip[TAKEAWAY]
 **Quantum search nibbles at hash length. Shor's algorithm forges ECDSA and RSA signatures outright.** SHA-384 or SHA-512, and a post-quantum signature, are the pair. A longer hash under ECDSA is only half of it.

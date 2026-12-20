@@ -1,0 +1,292 @@
+---
+slug: quantum-ready-bank
+title: "Designing a Quantum-Ready Bank: A Future-State Reference Architecture"
+description: "What a bank looks like once quantum computers can no longer read its secrets: the same channels and systems, ML-KEM for key establishment, ML-DSA for digital signatures, AES-256 for bulk encryption, and a key hierarchy the bank can migrate."
+image: ./quantum-ready-bank.png
+tags:
+  - platforms-engineering
+  - arch
+  - compliance
+  - quantum-cryptography
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-12-17
+---
+
+<br/>
+![A bank reference architecture with hybrid TLS at the edge, ML-DSA on certificates, AES-256 on data stores, and an HSM holding post-quantum keys](./quantum-ready-bank.png)
+
+# Designing a Quantum-Ready Bank: A Future-State Reference Architecture
+
+A quantum-ready bank is not a bank that owns a quantum computer. It is a bank whose secrets stay secret even after someone builds one. Customers still see the same internet banking, payments, and APIs. What changes is behind the scenes: how two systems establish a shared secret, how they prove who they are, and how the bank manages the keys that protect its stored data.
+
+This article is the finished picture. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) is the program that gets a real bank there. The algorithms themselves are explained in [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms).
+
+:::tip[THE CLAIM]
+**A quantum-ready bank uses approved post-quantum mechanisms such as ML-KEM for key establishment and ML-DSA for digital signatures, while retaining AES-256 for bulk data encryption.** Its cryptographic keys are managed through controlled HSM and KMS services, with defined processes for rotation, migration, recovery, and algorithm replacement. New traffic and newly protected archives become resistant to the relevant quantum threats. Existing copies already stolen remain outside the bank's control and must be treated as residual exposure.
+:::
+
+<!-- truncate -->
+
+:::info[The quantum series]
+Four articles tell the whole story. Shorter Under the Hood lessons sit under each one.
+
+1. [Post-Quantum Cryptography: The Emerging Threat to Public-Key Security](/insights/post-quantum-cryptography-threat): what breaks, shown with a bank payment.
+2. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later): why a bank acts before the machine exists.
+3. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness): how a bank gets ready.
+4. **Designing a Quantum-Ready Bank** (this article): what the finished bank looks like.
+:::
+
+## Current-state banking architecture
+
+Strip a bank down to the places where encryption actually matters, and there are five.
+
+- **Channels.** Browsers, mobile apps, open-banking APIs, partners, and payment networks. Each connection is protected by TLS, the padlock in the browser.
+- **Integration.** CDNs, firewalls, gateways, message brokers such as Kafka, and internal services pass each request inward. Several of them terminate TLS and open a new connection to the next hop.
+- **Systems of record.** Core banking, cards, lending, and payments hold the long-lived data.
+- **Data.** Databases and backups are encrypted with AES, the cipher that scrambles the data itself.
+- **Trust.** Digital certificates prove who each system is. An HSM, the locked hardware box that holds the bank's most important keys, protects the master keys, often alongside a cloud or on-premises KMS.
+
+```mermaid
+flowchart TB
+    Ch["Channels<br/>web, mobile, partners"] -->|"TLS: ECDHE key establishment"| Edge["CDN and firewall<br/>TLS terminates, re-originates"]
+    Edge -->|"new TLS connection"| Gw["API gateway<br/>TLS terminates, re-originates"]
+    Gw -->|"internal TLS or mTLS"| Br["Integration and Kafka"]
+    Br --> Core["Core banking and payments"]
+    Core --> Data["Databases and backups<br/>AES encrypted"]
+    Pki["Certificates<br/>RSA and ECDSA signatures"] --> Edge
+    Pki --> Gw
+    Hsm["HSM and KMS<br/>classical key wrapping"] --> Data
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+
+    class Ch actor
+    class Edge,Gw gate
+    class Br,Core process
+    class Data runtime
+    class Pki,Hsm gate
+```
+<br/>
+
+**Where the quantum risk sits today.** The quantum exposure sits primarily in two areas. First, systems use RSA or elliptic-curve mechanisms such as ECDHE to establish shared secrets for encrypted connections. That is a **confidentiality risk**. Second, they use RSA or ECDSA signatures to authenticate identities and verify the integrity of software, certificates, and messages. That is an **integrity and trust risk**. A sufficiently powerful quantum computer running Shor's algorithm could compromise both functions. AES-256, which protects the actual data, remains suitable against the known theoretical quantum speed-up.
+
+No such machine exists yet, but an attacker can record encrypted traffic now and read it later: the problem in [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later). So the bank does not redraw its channels. It replaces the vulnerable key-establishment and signature mechanisms, and changes how it manages keys.
+
+## The quantum-ready reference architecture
+
+The target keeps the same business paths and changes the rules on them. It has six layers. The first five carry traffic and data. The sixth is a set of shared security services that every other layer uses, rather than something each team builds for itself.
+
+```mermaid
+flowchart TB
+    L1["1. Channels<br/>web, mobile, APIs, partners"]
+    L2["2. Edge and gateways"]
+    L3["3. Integration, Kafka, service mesh"]
+    L4["4. Core banking and payments"]
+    L5["5. Data, backups, archives"]
+    L6["6. Shared security services<br/>certificates, HSM, key management"]
+
+    L1 --> L2 --> L3 --> L4 --> L5
+    L6 -.->|"keys and certificates"| L2
+    L6 -.-> L3
+    L6 -.-> L4
+    L6 -.-> L5
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class L1 actor
+    class L2 gate
+    class L3,L4 process
+    class L5 source
+    class L6 runtime
+```
+<br/>
+
+Two post-quantum standards provide the main building blocks. **ML-KEM** is a key-encapsulation mechanism that allows two parties to establish a shared secret, replacing vulnerable classical public-key key-establishment mechanisms where supported by the relevant protocol. **ML-DSA** is a digital signature algorithm that provides post-quantum authentication and integrity protection. It can replace vulnerable RSA and ECDSA signatures in supported certificate, software-signing, and message-signing workflows. **AES-256** remains the bulk encryption standard.
+
+ML-KEM does not encrypt the payment or replace AES. It establishes the secret from which symmetric encryption keys are derived. AES-256 then does the bulk encryption.
+
+| Layer | Rule in the target bank |
+| --- | --- |
+| 1. Channels | Support post-quantum key establishment as browser, mobile OS, and partner protocols allow. Plan migration of application signing and trusted keys. |
+| 2. Edge and gateways | Support approved post-quantum key establishment, manage TLS termination and re-origination, and maintain controlled compatibility with legacy clients. |
+| 3. Integration | Migrate internal service connections and certificate trust. Apply separate payload encryption where message confidentiality must survive beyond transport protection. |
+| 4. Core and payments | Use crypto-agile services for key establishment and signing. Migrate payment-message signatures where standards and counterparties support them. |
+| 5. Data | Retain AES-256 for bulk encryption. Ensure data-encryption keys and their wrapping hierarchy can be migrated without unnecessary full data re-encryption. |
+| 6. Shared security services | Provide central certificate lifecycle, cryptographic policy, HSM and KMS integration, key inventory, audit, and algorithm lifecycle management. |
+
+Payment-message signing is a target capability, not an assumed universal implementation. Whether a given payment instruction can carry an ML-DSA signature depends on the payment scheme, the message standard, the counterparties, and the trust framework they share.
+
+**Hybrid during transition.** Some TLS deployments may combine a traditional key-establishment mechanism, such as X25519, with ML-KEM. This is intended to preserve security if either component remains secure, provided the protocol and key-combination implementation meet the required security properties. Support depends on the TLS library, operating system, browser, gateway, and partner environment. Hybrid key establishment protects the confidentiality of new sessions against the relevant quantum attack, but it does not automatically make certificate authentication post-quantum: the certificate chain may still rely on RSA or ECDSA signatures. Treat key establishment and authentication as separate migration workstreams.
+
+Hybrid is not the universal end state. Australia's ASD does not recommend post-quantum/traditional hybrid schemes, so in an Australian bank the target is the approved post-quantum mechanism. Hybrid may be considered for transitional interoperability where applicable guidance permits it, recorded per connection with an owner and an exit date.
+
+**The 2030 milestone.** Australia's cryptography guidelines expect anything built or bought for use beyond 2030 to support the strongest settings of the new standards (ML-KEM-1024 and ML-DSA-87) alongside AES-256. That is a buying deadline, not a prediction of when a quantum computer arrives. Nobody can date that, so the bank plans around how long its data must stay secret.
+
+## Every hop is its own connection
+
+A customer request does not travel inside one encrypted connection. It crosses several. Each step opens a new connection with its own keys, and each step briefly sees the data unencrypted.
+
+```mermaid
+flowchart LR
+    Dev["Customer device"] -->|"hop 1"| Edge["CDN and firewall"]
+    Edge -->|"hop 2"| Gw["API gateway"]
+    Gw -->|"hop 3"| Svc["Payments service"]
+    Svc -->|"hop 4"| Kafka["Kafka"]
+    Svc -->|"hop 5"| Db["Database"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Dev actor
+    class Edge,Gw gate
+    class Svc process
+    class Kafka,Db source
+```
+<br/>
+
+Upgrading only the first hop, the one customers see, just moves the recording risk one step inside. Each hop is a separate line on the plan. The first depends partly on browsers and phone makers; the rest are the bank's to change. The edge-to-gateway hop is the one most often forgotten because it is "inside".
+
+**Transport encryption is not data encryption.** TLS protects each network connection independently. When a gateway terminates TLS, the data is decrypted at that boundary before being processed or forwarded over the next connection. Re-establishing TLS on the next hop protects the next network segment, but does not protect the payload while it is being processed at the gateway. For selected high-sensitivity data, application-level or field-level encryption can provide protection beyond individual TLS connections, provided the encryption keys are independently protected and the receiving systems can process the encrypted payload. A message signature that travels with the payload does the same job for integrity.
+
+This is why TLS alone is not the answer for every sensitive banking data flow.
+
+## APIs, Kafka, cloud, and databases
+
+- **APIs.** Gateways support approved post-quantum key-establishment protocols where client and server implementations are compatible. For signed API requests, migrate the signing and verification mechanism in coordination with API consumers, trust frameworks, and partner standards. Maintain explicit compatibility and retirement policies for legacy signatures.
+- **Kafka.** TLS protects Kafka traffic between clients, brokers, and replicas. Broker storage and infrastructure backups also need appropriate encryption-at-rest controls. For selected long-lived or highly sensitive message payloads, application-level encryption may be appropriate so that confidentiality does not depend solely on transport or broker-level protection. Replicas, mirrors, retention stores, and backups must be included in the same key-management design.
+- **Cloud.** Storage and snapshots use AES-256. The bank validates the provider's post-quantum capabilities against the actual region, service, key type, cryptographic operation, and deployment configuration. A general claim of post-quantum readiness is not evidence that the specific KMS, HSM, or managed service used by the bank supports the required capabilities.
+- **Databases.** Bulk encryption stays AES-256. The real change is how the keys behind it are created, wrapped, moved, and replaced.
+
+## The keys behind the data
+
+Stored data is protected through a hierarchy of keys, much like a safe-deposit box inside a vault.
+
+```mermaid
+flowchart TB
+    Root["Master key<br/>managed by the HSM or KMS"] --> Kek["Key-encryption keys (KEKs)<br/>wrap the data-encryption keys"]
+    Kek --> Dek["Data-encryption keys (DEKs)<br/>AES-256 on the actual data"]
+    Dek --> Ct["Encrypted data<br/>tagged with algorithm, key version, key reference"]
+
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef source fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+
+    class Root gate
+    class Kek runtime
+    class Dek process
+    class Ct source
+```
+<br/>
+
+- **Master key.** Protects the higher-level key hierarchy and is managed by the HSM or KMS.
+- **Key-encryption key (KEK).** Protects individual data-encryption keys. It is managed through the bank's key-management platform.
+- **Data-encryption key (DEK).** Encrypts the actual records, files, or database content using AES-256.
+- **Encrypted data.** Stored alongside the metadata needed to identify the encryption algorithm, key version, and key reference.
+
+The bank keeps long-lived key material under controlled HSM or KMS protection. Applications normally use key references and controlled cryptographic services rather than embedding long-lived keys in configuration files. Where an application needs a plaintext DEK to perform encryption or decryption, its exposure is minimised and governed by the security architecture.
+
+All these data-encryption operations can continue using AES-256. The migration concern is the protection and exchange of the keys themselves. When a DEK must be transferred between independently managed environments, such as into a cloud provider, to a disaster-recovery site, or to a partner, the bank needs a secure way to establish or protect the key:
+
+- **Shared key-management environment.** Use an appropriately governed symmetric key hierarchy and approved key-wrapping mechanisms.
+- **Separate environments.** Use an approved key-establishment mechanism such as ML-KEM to establish a shared secret, derive appropriate symmetric keys through an approved key-derivation function (KDF), and use those keys to wrap the transferred key material.
+
+ML-KEM does not directly encrypt or wrap the DEK. It establishes the shared secret from which symmetric protection keys are derived. That is why replacing RSA key transport is not a like-for-like swap, and each key journey is its own piece of work.
+
+**Changing the lock without moving the data.** Because DEKs are protected by higher-level keys, the bank can often rotate a KEK and re-wrap the DEKs without decrypting and re-encrypting terabytes of underlying data. This makes key migration a manageable operational process, provided the bank maintains key-version metadata, recovery procedures, and a complete record of the key dependencies. Re-wrapping protects the copies the bank still controls. It cannot protect copies already harvested by an attacker.
+
+## Certificates, HSM, and key management
+
+Certificates are the digital ID cards systems show each other. The bank runs two kinds, and they move at different speeds.
+
+**Public certificates** protect internet banking and public APIs. Their migration depends on browsers, operating systems, public certificate authorities, trust stores, and TLS implementations supporting post-quantum signatures and certificate formats. The bank can independently improve the key-establishment protection of its TLS connections where compatible implementations are available, but this does not automatically protect classical certificate signatures. Public PKI migration therefore requires coordination with the wider ecosystem.
+
+Review certificate pinning in the mobile app carefully. Where pinning is used, maintain a controlled rotation and backup-pin strategy so that certificate migration does not break customer connectivity.
+
+**Private certificates** protect internal services, staff devices, and selected partner links. The bank has greater control over this environment and can plan its private PKI migration, including ML-DSA support, certificate issuance, trust-anchor distribution, verification, and legacy certificate retirement. Run compatibility testing before migrating services and dependent devices.
+
+**HSM and key management.** Post-quantum support must be validated for each vendor, product, firmware version, and cryptographic operation. Assess ML-KEM key generation, encapsulation, and decapsulation, and ML-DSA key generation, signing, and verification. Validate whether operations execute inside the HSM, through an associated cryptographic provider, or in another approved component. Assess security assurance, key lifecycle, auditability, throughput, interoperability, backup, and disaster-recovery behaviour. Never assume a product is post-quantum ready because its vendor lists the algorithms on a roadmap. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) lists further vendor questions.
+
+## Operational and performance considerations
+
+Post-quantum algorithms change both the size and performance characteristics of cryptographic operations. ML-DSA signatures and public keys are considerably larger than many traditional ECC equivalents: an ML-DSA-65 signature is about 3.3 KB, against roughly 64 bytes for ECDSA P-256. ML-KEM also introduces larger key and ciphertext artefacts than conventional elliptic-curve key exchange: an ML-KEM-768 public key is about 1.2 KB, against 32 bytes for X25519. These differences need to be tested against the bank's real infrastructure, before each change and not on the night of cutover:
+
+- **TLS and network equipment.** Larger handshakes can increase packet fragmentation, affect MTU assumptions, and expose firewall or load-balancer limitations.
+- **Certificates and trust chains.** Larger public keys and signatures can increase certificate-chain sizes and affect client compatibility.
+- **API and message limits.** Check database columns, JWT or token assumptions, Kafka message limits, and partner interfaces sized for small signatures.
+- **HSM and KMS capacity.** Benchmark key generation, encapsulation, decapsulation, signing, and verification at realistic peak payment volumes.
+- **Mobile and partner compatibility.** Test older mobile operating systems, certificate stores, pinned certificates, and partner cryptographic libraries, and track each partner's own timetable.
+- **Recovery and operations.** Test key migration, backup restoration, disaster recovery, rollback, and key-version compatibility.
+
+## Migration waves
+
+The bank moves in waves, so no system changes everything in one weekend. The readiness guide governs them.
+
+| Wave | What changes | Exit criteria |
+| --- | --- | --- |
+| 1. Reduce exposure | Remove obsolete algorithms and weak configurations | Critical weak configurations removed or formally excepted |
+| 2. Migrate connections | Introduce approved post-quantum key establishment | Eligible connections migrated, interoperability and performance tested |
+| 3. Migrate stored data | Update key hierarchies, re-wrap DEKs, and re-encrypt where necessary | Critical archives migrated and restoration validated |
+| 4. Migrate signatures | Migrate private PKI, software signing, and supported message-signing use cases | Signing and verification validated across supported consumers |
+| 5. Retire classical dependencies | Disable legacy-only connections and retire old signing dependencies | Remaining classical dependencies covered by approved, dated exceptions |
+
+These waves are not completely sequential. Inventory, vendor engagement, certificate migration, signature testing, and archive planning should begin early and run alongside connection migration. The programme should only retire a classical mechanism after its replacement has been validated across all dependent systems.
+
+A wave is done when its exit criteria are evidenced, not when a diagram is updated.
+
+## Target-state architecture principles
+
+Principles are the sentences a design review can use to say no.
+
+1. **Name each job separately.** Key establishment, digital signatures, bulk encryption, and key wrapping are separate lines in every design. One box labelled "encryption" is sent back.
+2. **Separate authentication from key establishment.** A quantum-resistant TLS key exchange does not automatically make certificate authentication quantum-resistant. Both capabilities must be assessed independently.
+3. **Meet the approved standard.** New systems must meet the bank's approved post-quantum cryptographic standards, interoperability requirements, and applicable regulatory guidance.
+4. **Protect long-lived keys.** Long-lived cryptographic keys are protected by approved HSM and KMS controls. Applications use controlled key references and minimise exposure of plaintext key material.
+5. **Label encrypted data** with its algorithm, key version, and key reference.
+6. **Every hop counts.** Each connection is upgraded and measured on its own, and TLS termination points are treated as places where the payload is exposed.
+7. **Design for crypto agility** so algorithm replacement requires minimal application change. Some migrations will still require software, firmware, protocol, or certificate updates.
+
+**Exceptions** are allowed, but each has an owner, a specific compensating control (such as isolating the system), and an expiry date. "When the vendor is ready" is not a date. Expired exceptions go to the executive who owns the risk and never renew quietly.
+
+## KPIs and transformation governance
+
+The existing architecture authority, joined by the executive who owns the risk, reviews a small set of measurable indicators each month:
+
+- Percentage of critical services with a complete cryptographic inventory.
+- Percentage of critical TLS connections using approved post-quantum key establishment, measured hop by hop.
+- TLS handshake latency and failure-rate changes after migration.
+- Percentage of critical signing use cases migrated and verified.
+- Percentage of high-priority archive DEKs protected under the target key hierarchy.
+- HSM and KMS post-quantum capability coverage across critical services.
+- Successful backup restoration and disaster-recovery tests using migrated key versions.
+- Partners with an agreed migration date.
+- Number and age of outstanding classical cryptography exceptions.
+
+## What a quantum-ready bank looks like
+
+On an ordinary Tuesday, the quantum-ready bank looks like a bank. Customers log in. Payments move. The difference is in the evidence.
+
+A new internet-banking session uses post-quantum key establishment wherever the customer's browser supports it, and so do the connections behind the gateway. A new loan file is stored under AES-256, with a DEK the bank can re-wrap in a batch job. Last month's disaster-recovery test restored last year's backups with re-wrapped keys. Internal software releases are signed and verified with ML-DSA through the bank's private PKI. Public certificates still carry classical signatures, recorded as a dependency on the wider ecosystem rather than hidden. An appliance that cannot do any of this sits on a one-page exception with a name and a date. When an assessor asks for the transition plan, the bank hands over the inventory, the roadmap, and the monthly numbers.
+
+The bank does not claim every recording made in 2024 is safe forever. It claims that new traffic and newly protected archives no longer add to that pile, and that the old pile has been re-wrapped or accepted as residual exposure by someone whose name is on the risk. That is the honest end state, and it is enough.
+
+## Final takeaway
+
+Build the quantum-ready bank on the estate you already have. Change the rules, not the business diagram: ML-KEM for key establishment, ML-DSA for digital signatures, AES-256 for bulk encryption, and a key hierarchy that can be re-wrapped without moving the data. Treat confidentiality risk and integrity and trust risk as separate workstreams, because upgrading one does not fix the other. Classical algorithms survive only as a governed transitional measure or as an exception with an expiry date. Testing keeps bigger keys and signatures from causing outages, and monthly numbers show whether the work is moving. It cannot wait for a date nobody can predict, because some of the bank's encrypted traffic has already been copied.
+
+:::info[Go deeper]
+The Under the Hood lessons behind this article:
+
+- [TLS and Certificates - Under the hood](/insights/tls-pki-and-certificates): the handshake each channel upgrades.
+- [AES - Under the hood](/insights/aes-encryption-under-the-hood): the cipher that stays.
+- [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum): how the estate moves in waves.
+:::
