@@ -1,0 +1,322 @@
+---
+slug: post-quantum-cryptography-threat
+title: "Post-Quantum Cryptography: The Emerging Encryption Threat"
+description: "Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it."
+image: ./post-quantum-cryptography-threat.png
+tags:
+  - governance-trust
+  - pov
+  - compliance
+  - quantum-cryptography
+authors: [iamsharmajitender]
+homepage: false
+date: 2026-11-01
+---
+<br/>
+![Timeline from data encrypted today, stored as ciphertext, to a later quantum decryption, with post-quantum key exchange as the migration path](./post-quantum-cryptography-threat.png)
+
+# Post-Quantum Cryptography: The Emerging Encryption Threat
+
+Banking, cloud platforms, and ordinary digital communication still rely on public-key algorithms that a sufficiently powerful quantum computer can break. Breaking RSA means factoring a huge number. Breaking elliptic curve cryptography means solving a different maths problem. Ordinary computers cannot do either. Shor's algorithm can.
+
+Microsoft, Google, Amazon, Anthropic, Cloudflare, and OpenAI have supported calls to accelerate post-quantum cryptography. Current quantum computers have not shown they can break widely deployed RSA or elliptic curve cryptography at scale. The operational problem arrives earlier than that demonstration. Ciphertext copied today can sit in an archive until the mathematics catches up. AI has not broken those algorithms. It speeds attacks on the systems around them, and it can speed research. The mathematical threat is still a sufficiently powerful quantum computer.
+
+This is an executive briefing: what is exposed, why the secrecy clock starts now, and which questions to ask before a migration plan exists.
+
+:::tip[THE EXECUTIVE TAKE]
+**Information encrypted and stolen today can be decrypted in the future.**
+
+Current quantum computers have not broken deployed RSA or elliptic curve cryptography at scale. Organisations still modernise the public-key layer while that break remains impractical. Long-lived secrets do not get a second chance to have been protected.
+:::
+
+<!-- truncate -->
+
+## The series around this briefing
+
+This briefing is the front door. The mechanism, the migration, and the architecture live in a twelve-part series.
+
+| Part | Article | What it owns |
+| --- | --- | --- |
+| 01 | [How Does Encryption Work?](/insights/how-encryption-works) | Plaintext, ciphertext, keys, and why a hash is a different tool |
+| 02 | [RSA Explained](/insights/rsa-explained) | Prime factorisation, certificates, legacy key transport, signatures |
+| 03 | [ECC Explained](/insights/ecc-encryption-under-the-hood) | Curves, ECDH, ECDHE, ECDSA, and where banks use them |
+| 04 | [AES Explained](/insights/aes-encryption-under-the-hood) | One shared key, AES-GCM, and why AES-256 stays |
+| 05 | [Hashing and Digital Signatures Explained](/insights/hashing-and-digital-signatures) | SHA-256, SHA-384, SHA-512, and how a signature uses a hash |
+| 06 | [Behind HTTPS](/insights/tls-pki-and-certificates) | TLS, certificates, and mutual TLS |
+| 07 | [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption) | Qubits, Shor, Grover, and why AES is a different problem |
+| 08 | [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) | Recorded ciphertext, Q-day, and the secrecy clock |
+| 09 | [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms) | ML-KEM, ML-DSA, SLH-DSA, and HQC |
+| 10 | [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum) | Hybrid TLS, PKI, HSMs, and crypto-agility |
+| 11 | [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) | Inventory, risk, roadmap, and governance |
+| 12 | [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank) | Target architecture, migration waves, and KPIs |
+
+ML-KEM replaces key establishment. ML-DSA and SLH-DSA replace signatures. AES-256 continues to encrypt the data. RSA and ECC are not substitutes for each other.
+
+
+## The bottom line first
+
+- **RSA and elliptic curve cryptography are the exposed half.** A cryptographically relevant quantum computer running Shor's algorithm collapses the hard problems behind key agreement and digital signatures.
+- **AES faces a smaller quantum penalty.** Grover's algorithm reduces symmetric key search to a square root of the classical effort. AES-256 keeps a wide margin. The urgent change is the public-key step. Bulk encryption stays in the AES family.
+- **Harvest now, decrypt later is why the calendar starts today.** An adversary who records ciphertext needs storage and patience.
+- **Post-quantum cryptography is a standards migration.** Algorithms such as ML-KEM and ML-DSA replace vulnerable key agreement and signatures. An inventory of where those algorithms sit comes before a shopping list of products.
+- **The failure mode is waiting for a public, working break.** The data that matters most is the data with the longest secrecy lifetime.
+- **A practical break hurts on three different clocks.** Stolen ciphertext falls as soon as the attacker can afford to run the attack. Systems you control can stop new exposure in days to weeks. Devices you cannot patch stay exposed for the rest of their life.
+
+## 1. How a bank encrypts a transfer today
+
+Take a customer who opens the mobile app and transfers $5,000. Three mechanisms do three different jobs. [How Does Encryption Work?](/insights/how-encryption-works) is the longer account of plaintext, ciphertext, and keys. The split that matters here is short.
+
+| Technology | Job on this transfer | Where it shows up |
+| --- | --- | --- |
+| **RSA** | Encryption of small secrets, and digital signatures | Older key transport, certificates, some signatures |
+| **ECC** | Key agreement and digital signatures | TLS (ECDH, ECDHE), ECDSA, Ed25519 |
+| **AES** | Encrypting the actual data | The transaction, account details, database rows |
+
+RSA and elliptic curves establish trust and agree the encryption key. AES encrypts the transfer itself. Production systems use both. [Symmetric vs Asymmetric Encryption Under the Hood](/insights/symmetric-vs-asymmetric-encryption-under-the-hood) is the same split without the payment in front of it.
+
+```mermaid
+flowchart LR
+    App["Customer app<br/>a 5,000 dollar transfer"] --> Trust["RSA or ECC<br/>prove identity<br/>and agree a key"]
+    Trust --> Bulk["AES-256<br/>encrypt the transaction"]
+    Bulk --> API["Banking API<br/>decrypt and process"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class Trust gate
+    class Bulk process
+    class API runtime
+```
+
+<br/>
+
+A cryptographically relevant quantum computer changes the cost of the mathematics under the middle box, not the cost of reading an AES-256 payload by brute force. Once that machine exists, key agreement and signatures that depended on RSA or elliptic curves lose the protection their designers counted on. Standards bodies have already published replacements. The migration is a multi-year program, which is why major technology companies are pushing adoption while the machines in today's labs are still short of the attack.
+
+"No break at scale yet" is a statement about current hardware. It leaves the recorded past untouched. Anything encrypted under a classical public-key exchange, then copied, remains a future plaintext if the exchange can be unwound later.
+
+## 2. Why RSA and ECC fall to Shor's algorithm
+
+RSA is secure today because factoring a huge number is hard for a conventional computer. Multiplying is the easy direction. 17 times 23 is 391. Given only 391, recovering 17 and 23 is factoring. RSA uses moduli hundreds of digits long, so that search does not finish when the key is sized properly. [RSA Explained](/insights/rsa-explained) is the construction. Elliptic curves hide a different secret, a discrete logarithm, and ordinary computers do not finish that hunt either. [ECC Explained](/insights/ecc-encryption-under-the-hood) is the curve.
+
+A large enough quantum computer runs Shor's algorithm and solves both hunts. Integer factorisation breaks RSA. The discrete logarithm breaks elliptic-curve key agreement and signatures. The machine that can do this at deployed sizes does not exist yet. The algorithm has been public since 1994. [Why Quantum Computing Threatens Today's Encryption](/insights/why-quantum-threatens-encryption) is the algorithm and the machine.
+
+| Mechanism | Quantum impact |
+| --- | --- |
+| **RSA-2048** | Shor's algorithm factors the modulus on a large enough machine |
+| **ECDSA** | Same class of break, via the elliptic-curve discrete logarithm |
+| **ECDH and ECDHE** | Same class of break. The agreed session key falls with the private scalar |
+| **Ed25519** | Same class of break. It is still an elliptic-curve signature |
+
+That is why a bank's TLS certificate is the exposed object, not the AES that rides on top of it.
+
+1. The mobile app connects to the bank.
+2. The bank proves its identity with a certificate and a signature.
+3. Both sides agree encryption keys.
+4. The transfer is encrypted.
+
+With a sufficiently powerful quantum computer, an attacker can derive the private key from the public key and undo steps 2 and 3. Steps 2 and 3 are the exposed half. The quantum exposure is lopsided: asymmetric cryptography distributes trust and agrees secrets, and that is the half Shor's algorithm removes.
+
+| Layer | What an attacker must solve | Quantum effect | Migration stance |
+| --- | --- | --- | --- |
+| **RSA, ECDH, ECDSA** | Factoring or a discrete logarithm | Shor's algorithm collapses the problem on a large enough quantum computer | Replace key agreement and signatures |
+| **AES-256, ChaCha20** | Search a secret key | Grover's algorithm yields a square-root speedup | Keep bulk encryption. Prefer 256-bit keys |
+| **Recorded ciphertext** | Recover the key that protected the archive or the session | Becomes feasible when the public-key step falls | Treat long-lived copies as being on a timer |
+
+AES does not inherit Shor's break. The systems that fail first are the ones that still establish trust, exchange keys, or sign artefacts with RSA or elliptic curves.
+
+## 3. Why AES-256 keeps a wide margin
+
+AES is symmetric. The same secret key encrypts and decrypts. Security is the difficulty of guessing that key. AES-256 has 2<sup>256</sup> possible keys. [AES Explained](/insights/aes-encryption-under-the-hood) is the cipher and the mode.
+
+Grover's algorithm speeds up an unstructured search. The idealised quantum cost is about the square root of the classical cost. A search of 2<sup>256</sup> keys becomes a search of 2<sup>128</sup> keys. That is a large reduction, and 2<sup>128</sup> is still an enormous space. Each of those steps is a run of AES on quantum hardware, not a cheap classical guess.
+
+| Cipher | Classical key search | Idealised quantum search |
+| --- | --- | --- |
+| **AES-128** | 2<sup>128</sup> | 2<sup>64</sup> |
+| **AES-256** | 2<sup>256</sup> | 2<sup>128</sup> |
+
+AES-128 is the one that deserves a harder look, because 2<sup>64</sup> idealised quantum steps is a thin margin. AES-256 is the comfortable symmetric choice. Grover's algorithm does not mean a quantum computer reads AES-256 the week a large machine arrives. The urgent change is still the public-key step. Bulk encryption stays in the AES family, at 256 bits.
+
+The two algorithms land on different boxes.
+
+```mermaid
+flowchart LR
+    RSA["RSA<br/>factoring"] --> Shor["Shor's algorithm<br/>polynomial break"]
+    ECC["Elliptic curves<br/>discrete log"] --> Shor
+    AES["AES-256<br/>symmetric key"] --> Grover["Grover's algorithm<br/>square-root search"]
+    Shor --> Exposed["Key agreement<br/>and signatures"]
+    Grover --> Holds["Bulk encryption<br/>keeps its margin"]
+
+    classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef action fill:#fef3c7,stroke:#fcd34d,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class RSA,ECC process
+    class Shor,Grover gate
+    class Exposed action
+    class Holds,AES runtime
+```
+
+<br/>
+
+## 4. Harvest now, decrypt later
+
+The attack has two dates. On the first date, someone records what they cannot yet read: a TLS session, a backup, a signed firmware image, a database encrypted under a key that was wrapped with RSA, a certificate chain that must still be trusted in a decade. On the second date, a quantum computer, or a new classical break, recovers the private key or the session secret. The gap between those dates is the risk.
+
+That gap is widest for health records, identity documents, financial history, government communications, and signing keys whose trust is supposed to outlast the hardware that created them. A TLS session looks ephemeral. The handshake is the part that matters. [HTTPS Encryption Lifecycle Under the Hood](/insights/https-encryption-lifecycle-under-the-hood) shows the shape: a short asymmetric agreement, then symmetric encryption of every record. An archive of the handshake plus the records is an archive of future plaintext, once the agreement can be unwound.
+
+Stolen databases follow the same pattern when the data encryption key was wrapped with a public-key algorithm an attacker can later break. The symmetric lock on the rows is only as durable as the wrap around its key.
+
+The full account of what is worth recording, what Q-day means, and why a bank acts before a cryptographically relevant machine exists is [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later).
+
+## 5. Replace the public-key step, and keep AES-256
+
+The tables above are the architectural takeaway. The bank does not have to retire AES. It has to replace the public-key algorithms Shor's algorithm removes. That replacement is post-quantum cryptography.
+
+| Today | What replaces it |
+| --- | --- |
+| **RSA** (key transport and signatures) | **ML-KEM** for the key, **ML-DSA** for the signature |
+| **ECDH and ECDHE** | **ML-KEM** |
+| **ECDSA and Ed25519** | **ML-DSA** |
+| **AES-128** | Move bulk encryption to **AES-256** |
+| **AES-256** | Keep **AES-256** |
+
+Post-quantum cryptography uses problems that known quantum techniques do not collapse. The standardised set from NIST is the practical starting vocabulary:
+
+- **ML-KEM** (FIPS 203) for key encapsulation: agreeing a shared secret.
+- **ML-DSA** (FIPS 204) for general-purpose digital signatures.
+- **SLH-DSA** (FIPS 205) for hash-based signatures where a conservative signature option is required.
+
+Bulk confidentiality stays with authenticated symmetric encryption. The new work is everywhere a handshake, a certificate, a code signature, or a key wrap still depends on RSA or an elliptic curve.
+
+During the transition, hybrid key agreement combines a classical elliptic-curve exchange with a post-quantum encapsulation. The session secret depends on both. A flaw discovered in the newer algorithm leaves the classical half standing, and a future quantum break of the classical half leaves the post-quantum half standing. Hybrid is a bridge with an end date. It is how TLS and similar protocols move while install bases catch up.
+
+Crypto agility is the property that makes the bridge real: protocols, certificates, and libraries can swap algorithms without a rewrite of every application. Agility without an inventory is a slogan. The inventory names each place a public key is generated, stored, certified, or trusted, and how long that trust is supposed to last.
+
+Australia's Information Security Manual, in the December 2026 [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography), tells designers of equipment, applications, and libraries that will be used beyond 2030 to support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by 2030. How those algorithms work is [Post-Quantum Cryptography Explained](/insights/post-quantum-algorithms). How a bank changes over without a big-bang cut is [From RSA and ECC to Post-Quantum Cryptography](/insights/migrating-to-post-quantum).
+
+## 6. What changes in the bank's architecture
+
+TLS 1.3 does not have to be thrown away. The key-establishment and authentication mechanisms inside it are what change. Channels, brokers, and databases stay. The trust step in front of them is the migration. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank) is the full target picture. The shape is this.
+
+**Today.** The app speaks TLS 1.3. The handshake is ECDHE, and the certificate is ECDSA or RSA. Behind the API gateway, services, Kafka, and databases already protect bulk data with AES.
+
+```mermaid
+flowchart LR
+    App["Mobile app"] --> TLS["TLS 1.3<br/>ECDHE, plus ECDSA or RSA"]
+    TLS --> GW["API gateway"]
+    GW --> Estate["Services, Kafka, databases<br/>AES on data in transit and at rest"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class TLS gate
+    class GW,Estate runtime
+```
+
+<br/>
+
+**Next.** The same path uses ML-KEM to agree the session key and a post-quantum signature to authenticate the bank. AES-256 continues to protect the bulk data.
+
+```mermaid
+flowchart LR
+    App["Mobile app"] --> TLS["TLS 1.3<br/>ML-KEM, plus a post-quantum signature"]
+    TLS --> GW["API gateway"]
+    GW --> Estate["Services, Kafka, databases<br/>AES-256 on the bulk data"]
+
+    classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
+    classDef gate fill:#ffedd5,stroke:#fdba74,color:#1e293b,stroke-width:2px
+    classDef runtime fill:#dcfce7,stroke:#86efac,color:#1e293b,stroke-width:2px
+
+    class App actor
+    class TLS gate
+    class GW,Estate runtime
+```
+
+<br/>
+
+## 7. AI has not broken the encryption
+
+AI has not broken modern encryption. There is no known practical AI attack that factors RSA-2048, solves an elliptic-curve discrete logarithm, or brute-forces AES-256. Quantum computing is the technology that threatens the mathematics under today's public-key algorithms, and only once a machine can run Shor's algorithm at deployed sizes. People mix the two up because AI, quantum computing, and cryptographic research get discussed in the same briefings.
+
+| Capability | AI | Quantum computing |
+| --- | --- | --- |
+| **Crack RSA-2048** | No known practical capability | Shor's algorithm could break it on a large enough machine |
+| **Crack ECC** | No known practical capability | Shor's algorithm could break it on a large enough machine |
+| **Crack AES-256** | No practical brute force | Grover's algorithm is a theoretical search advantage. AES-256 keeps its margin |
+| **Find software vulnerabilities** | Increasingly effective | Not its purpose |
+| **Guess passwords** | Can improve guessing from leaked password patterns | Can theoretically speed some searches |
+| **Social engineering** | Very effective | Not involved |
+
+What AI has changed is the attack on everything around the cipher.
+
+- **Finding vulnerabilities.** Models can read source code and configuration and surface weak authentication, hardcoded credentials, a cipher used incorrectly, poor key management, and exposed APIs.
+- **Password attacks.** Models can study leaked password databases and guess the next password from the patterns in the last one.
+- **Stealing the key instead of breaking the cipher.** A bank can use AES-256 correctly and still leave the key in a configuration file. An attacker who takes that file has the plaintext. AES-256 is intact. The protection was bypassed.
+
+That is a different object from Shor's algorithm. AI attacks the implementation and the surrounding security: weaknesses, stolen credentials, automated exploitation. A sufficiently capable quantum computer would attack the mathematical assumptions under RSA and elliptic curves. Research that combines the two is real, and it does not mean AI has already broken encryption, or that a quantum computer can break RSA-2048 today.
+
+The practical split for a bank is three sentences. AI makes attacks on implementations faster, cheaper, and more automated. Quantum computing is a future threat to public-key cryptography. Post-quantum cryptography is how the bank prepares for that future.
+
+:::tip[THE DISTINCTION]
+AI is accelerating the discovery and exploitation of weaknesses in cryptographic implementations, whereas quantum computing threatens the mathematical assumptions underpinning widely deployed public-key cryptography.
+:::
+
+Models can still help researchers try attack ideas, implementations, and parameter choices faster than a purely manual effort. A paper that weakens a parameter set would be a classical cryptanalytic result. It is not a claim that AI has factored a production RSA key. No such factorisation is known. The same caution applies to the new post-quantum algorithms: standardisation reduces the chance of a surprise weakness, and it does not retire the need to rotate when a real result lands. Organisations that know where each algorithm lives can absorb that paper. Organisations with hard-coded RSA in devices they cannot patch absorb it as an incident.
+
+Those are different milestones from a cryptographically relevant quantum computer. A paper is one event. A machine that breaks deployed elliptic-curve key agreement at internet scale is another. Planning for the first is algorithm agility and monitoring. Planning for the second is harvest now, decrypt later, and it is already open.
+
+### If a break is real, how fast is the harm?
+
+There is no single number of days. Public cryptanalysis usually arrives as a paper that reduces the cost of an attack. A model may have helped write or search for that paper. The paper is still not a broken cipher until someone can run the attack against a real key. Harm starts only when that cost is low enough. Three clocks then run at once.
+
+| What was found | When the harm starts | How long it lasts |
+| --- | --- | --- |
+| **A cheaper attack that is still too expensive to run** | No operational harm yet. The paper is a planning input. | Until the cost falls, or until you have rotated off the algorithm |
+| **A practical break, and someone already stored your ciphertext** | As soon as they spend the compute on that archive. For an affordable attack, a high-value target is measured in hours to weeks. | The secrecy of that copy is over. You cannot re-encrypt a recording you do not hold. |
+| **A practical break of systems you operate** | New sessions are exposed once exploit code exists. After a public result that is often days. A method kept private can already be in use before you hear about it. | Days to weeks to stop new exposure where you control the TLS stack, certificates, and key service. Months where a vendor, an appliance, or a partner has to ship the change. |
+| **A practical break of firmware, devices, and partners you cannot patch** | On disclosure, or earlier if the method stayed private. | The remaining life of the device or the contract. |
+
+A disclosure embargo, when there is one, is often measured in weeks. That window helps only if a replacement algorithm already has somewhere to land. An organisation that starts its inventory on the morning of the paper spends the embargo reading its own estate.
+
+### What limits the damage
+
+The past copy of a classical handshake is the part you cannot claw back. Everything else is a choice you can make before the paper.
+
+- **Hybrid key agreement.** The session secret depends on a classical exchange and a post-quantum encapsulation such as ML-KEM together. One broken algorithm leaves the other half standing. This is the structural answer to a single new attack, whether a researcher or a model found it.
+- **A second lock on long-lived data.** Encrypt archives and records above TLS, under a key that never travelled in the handshake. Breaking the recorded key agreement then yields more ciphertext. Re-wrap that outer key on a schedule you already run.
+- **AES-256 for the bulk, with a wrap you can rotate.** The symmetric lock holds. It opens only when its key was agreed or wrapped with the algorithm that fell. A data key that stays inside a key-management service, or is wrapped with a post-quantum mechanism, stays closed.
+- **Short certificate and signing lifetimes, already practised.** A key that expires in weeks is a routine change. A key that expires in five years is a five-year incident.
+- **A named owner and a vendor path.** Who turns on the new algorithm in the load balancer, the language runtime, the mobile app, and the VPN? Agility is real when those names exist before disclosure.
+- **Ephemeral keys for the failure they actually cover.** A fresh key per session limits the blast of a stolen server certificate. A break of the key-agreement mathematics still reaches each recorded session. Ephemeral exchange is worth having. The second lock above TLS is what covers the recorded handshake.
+
+Avoidance that starts after a practical break is damage control. Avoidance that is in place before the copy is made is the version that works.
+
+## 8. Five stages, then the questions
+
+For a large bank this is an architecture program, not a library upgrade. I treat it as five stages. [The Enterprise Architect's Guide to Post-Quantum Readiness](/insights/post-quantum-readiness) is the full method, including dependencies, vendors, and governance.
+
+1. **Cryptographic discovery.** Name where RSA, ECDH, ECDSA, Ed25519, and the other public-key algorithms sit: applications, APIs, certificates, databases, HSMs, and infrastructure.
+2. **Data-risk assessment.** Name the information that must stay confidential for 10-20 years. An attacker can record traffic now and decrypt it later. That is harvest now, decrypt later, and it is why this stage is not optional.
+3. **Post-quantum migration.** Introduce ML-KEM for key establishment and ML-DSA for signatures, where the platform and the vendor can actually negotiate them.
+4. **Hybrid cryptography.** For a time, combine a classical key agreement with a post-quantum one, so a flaw in either half does not open the session by itself, and so older clients still connect.
+5. **Crypto agility.** Design the estate so the next algorithm change is a configuration and a certificate change, not a redesign of the application.
+
+## Questions to ask before you wait
+
+1. **Where does ciphertext have to stay secret for five years or more?** Backups, archives, health and identity stores, and recorded sessions over classical key exchange belong on that list first.
+2. **Which protocols still negotiate RSA or elliptic curves?** TLS, VPNs, device identity, email, document signing, and firmware update paths are the usual hiding places.
+3. **Who owns the cryptographic inventory by name?** Algorithm, key length, certificate lifetime, and where the private key lives. A program with no owner will rediscover the same estate every quarter.
+4. **What does hybrid mean for TLS and for code signing in this environment?** Name the classical half, the post-quantum half, and the date the classical half is due to retire.
+5. **What evidence would show the migration is real?** A shrinking count of RSA and ECDSA certificates, libraries that can negotiate ML-KEM, and a tested path to rotate an algorithm when a new result lands.
+6. **If a practical break is published on a Tuesday, what can we rotate by Friday, and what cannot move for a year?** That split is the exposure. The Friday list should already include TLS, the key service, and the archives with a second lock. The year list is the device estate, and it needs a plan written before the paper.
+
+:::important[The decision]
+RSA and elliptic curves are the locks to replace. AES-256 is the lock that can stay. Shor's algorithm removes the mathematics under the first pair. Grover's algorithm shortens the search for an AES key, and AES-256 still has a wide margin. Post-quantum cryptography is the next public-key generation: ML-KEM to agree keys, ML-DSA to sign. The hard part for a bank is finding every dependency on the public-key step and migrating it without breaking channels, certificates, HSMs, and customer apps. The break that matters for data already copied is the one that arrives after the copy was made, so the inventory starts while the machines in the lab are still short of the attack.
+:::

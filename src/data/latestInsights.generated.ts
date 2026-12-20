@@ -149,68 +149,68 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
   ],
   "under-the-hood": [
     {
-      "title": "Key Agreement, Signatures, and Data Encryption Under the Hood",
+      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
+      "date": "2026-12-20",
+      "readTime": 13,
+      "description": "A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.",
+      "typeTag": "arch",
+      "to": "/insights/quantum-ready-bank"
+    },
+    {
+      "title": "The Enterprise Architect's Guide to Post-Quantum Readiness",
       "date": "2026-12-16",
-      "readTime": 8,
-      "description": "How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.",
-      "typeTag": "exp",
-      "to": "/insights/key-agreement-signatures-and-encryption"
-    },
-    {
-      "title": "How Does Encryption Work?",
-      "date": "2026-12-12",
       "readTime": 11,
-      "description": "Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools.",
-      "typeTag": "exp",
-      "to": "/insights/how-encryption-works"
+      "description": "Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.",
+      "typeTag": "arch",
+      "to": "/insights/post-quantum-readiness"
     },
     {
-      "title": "RSA Explained: How Public and Private Keys Protect Our Digital World",
+      "title": "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?",
+      "date": "2026-12-12",
+      "readTime": 13,
+      "description": "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.",
+      "typeTag": "exp",
+      "to": "/insights/migrating-to-post-quantum"
+    },
+    {
+      "title": "Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms",
       "date": "2026-12-08",
-      "readTime": 16,
-      "description": "RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.",
-      "typeTag": "exp",
-      "to": "/insights/rsa-explained"
-    },
-    {
-      "title": "ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking",
-      "date": "2026-12-04",
-      "readTime": 16,
-      "description": "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.",
-      "typeTag": "exp",
-      "to": "/insights/ecc-encryption-under-the-hood"
-    },
-    {
-      "title": "AES Explained: How One Secret Key Protects Billions of Transactions",
-      "date": "2026-12-01",
-      "readTime": 16,
-      "description": "AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.",
-      "typeTag": "exp",
-      "to": "/insights/aes-encryption-under-the-hood"
-    },
-    {
-      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
-      "date": "2026-11-27",
       "readTime": 12,
-      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
+      "description": "Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.",
       "typeTag": "exp",
-      "to": "/insights/hashing-and-digital-signatures"
+      "to": "/insights/post-quantum-algorithms"
+    },
+    {
+      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
+      "date": "2026-12-04",
+      "readTime": 12,
+      "description": "An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.",
+      "typeTag": "exp",
+      "to": "/insights/harvest-now-decrypt-later"
+    },
+    {
+      "title": "Why Quantum Computing Threatens Today's Encryption",
+      "date": "2026-12-01",
+      "readTime": 10,
+      "description": "A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.",
+      "typeTag": "exp",
+      "to": "/insights/why-quantum-threatens-encryption"
     },
     {
       "title": "Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions",
-      "date": "2026-11-23",
+      "date": "2026-11-27",
       "readTime": 12,
       "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
       "typeTag": "exp",
       "to": "/insights/tls-pki-and-certificates"
     },
     {
-      "title": "Why Quantum Computing Threatens Today's Encryption",
-      "date": "2026-11-19",
-      "readTime": 10,
-      "description": "A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.",
+      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
+      "date": "2026-11-23",
+      "readTime": 12,
+      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
       "typeTag": "exp",
-      "to": "/insights/why-quantum-threatens-encryption"
+      "to": "/insights/hashing-and-digital-signatures"
     }
   ],
   "deep-dive": [
@@ -241,68 +241,68 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
   ],
   "quantum-cryptography": [
     {
-      "title": "Post-Quantum Cryptography: The Emerging Encryption Threat",
+      "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
       "date": "2026-12-20",
-      "readTime": 14,
-      "description": "Ciphertext stolen today can outlive RSA and ECC. Post-quantum cryptography is the migration that protects that data before a quantum computer can read it.",
-      "typeTag": "pov",
-      "to": "/insights/post-quantum-cryptography-threat"
+      "readTime": 13,
+      "description": "A quantum-ready bank keeps AES-256 on the data, agrees keys with ML-KEM, and signs with ML-DSA. Channels, brokers, databases, and HSMs move in waves. The picture is a set of principles the estate can be tested against.",
+      "typeTag": "arch",
+      "to": "/insights/quantum-ready-bank"
     },
     {
-      "title": "Key Agreement, Signatures, and Data Encryption Under the Hood",
+      "title": "The Enterprise Architect's Guide to Post-Quantum Readiness",
       "date": "2026-12-16",
-      "readTime": 8,
-      "description": "How key agreement, digital signatures, and data encryption work today, and which of them post-quantum cryptography replaces.",
-      "typeTag": "exp",
-      "to": "/insights/key-agreement-signatures-and-encryption"
-    },
-    {
-      "title": "How Does Encryption Work?",
-      "date": "2026-12-12",
       "readTime": 11,
-      "description": "Encryption hides banking data with a key. Hashing fingerprints it. A signature proves who produced the fingerprint. They are three different tools.",
-      "typeTag": "exp",
-      "to": "/insights/how-encryption-works"
+      "description": "Post-quantum readiness is an inventory of keys and data lifetimes, a risk call on what must stay secret, and a roadmap with owners. The algorithms are the easy part to name.",
+      "typeTag": "arch",
+      "to": "/insights/post-quantum-readiness"
     },
     {
-      "title": "RSA Explained: How Public and Private Keys Protect Our Digital World",
+      "title": "From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?",
+      "date": "2026-12-12",
+      "readTime": 13,
+      "description": "Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.",
+      "typeTag": "exp",
+      "to": "/insights/migrating-to-post-quantum"
+    },
+    {
+      "title": "Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms",
       "date": "2026-12-08",
-      "readTime": 16,
-      "description": "RSA publishes the product of two secret primes. Banks use that pair to sign and, on older paths, to wrap a key. Factoring breaks it. Shor's algorithm factors it.",
-      "typeTag": "exp",
-      "to": "/insights/rsa-explained"
-    },
-    {
-      "title": "ECC Explained: How Elliptic Curve Cryptography Secures Modern Banking",
-      "date": "2026-12-04",
-      "readTime": 16,
-      "description": "Elliptic-curve keys hide a secret number inside a public point. Banks use that pair to agree session keys and to sign. Shor's algorithm recovers the number.",
-      "typeTag": "exp",
-      "to": "/insights/ecc-encryption-under-the-hood"
-    },
-    {
-      "title": "AES Explained: How One Secret Key Protects Billions of Transactions",
-      "date": "2026-12-01",
-      "readTime": 16,
-      "description": "AES encrypts banking data with one shared secret. AES-GCM also detects tampering. Grover's algorithm speeds up key search. AES-256 is how that speedup stays out of reach.",
-      "typeTag": "exp",
-      "to": "/insights/aes-encryption-under-the-hood"
-    },
-    {
-      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
-      "date": "2026-11-27",
       "readTime": 12,
-      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
+      "description": "Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.",
       "typeTag": "exp",
-      "to": "/insights/hashing-and-digital-signatures"
+      "to": "/insights/post-quantum-algorithms"
+    },
+    {
+      "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
+      "date": "2026-12-04",
+      "readTime": 12,
+      "description": "An attacker can store a banking handshake and the records today, and decrypt them when a quantum computer can break the key agreement. The secrecy clock starts at the copy, not at Q-day.",
+      "typeTag": "exp",
+      "to": "/insights/harvest-now-decrypt-later"
+    },
+    {
+      "title": "Why Quantum Computing Threatens Today's Encryption",
+      "date": "2026-12-01",
+      "readTime": 10,
+      "description": "A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.",
+      "typeTag": "exp",
+      "to": "/insights/why-quantum-threatens-encryption"
     },
     {
       "title": "Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions",
-      "date": "2026-11-23",
+      "date": "2026-11-27",
       "readTime": 12,
       "description": "Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.",
       "typeTag": "exp",
       "to": "/insights/tls-pki-and-certificates"
+    },
+    {
+      "title": "Hashing and Digital Signatures Explained: SHA-256, SHA-384 and ECDSA",
+      "date": "2026-11-23",
+      "readTime": 12,
+      "description": "A hash fingerprints a payment. A signature binds a private key to that fingerprint. SHA-384 and SHA-512 are the long-term hashes. ECDSA signatures fall to Shor's algorithm.",
+      "typeTag": "exp",
+      "to": "/insights/hashing-and-digital-signatures"
     }
   ]
 };
