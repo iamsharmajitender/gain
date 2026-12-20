@@ -243,7 +243,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "Post-Quantum Cryptography: The Emerging Threat to Public-Key Security",
       "date": "2026-12-20",
-      "readTime": 11,
+      "readTime": 13,
       "description": "Data stolen today can be read once quantum computers are strong enough. Post-quantum cryptography replaces the part of encryption that is at risk, before that day arrives.",
       "typeTag": "pov",
       "to": "/insights/post-quantum-cryptography-threat"
@@ -251,7 +251,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "Harvest Now, Decrypt Later: Is Your Encrypted Data Already at Risk?",
       "date": "2026-12-19",
-      "readTime": 12,
+      "readTime": 15,
       "description": "Attackers can copy a bank's encrypted traffic and backups today, then unlock them years later with a quantum computer. The risk starts on the day of the copy, not the day the machine arrives.",
       "typeTag": "exp",
       "to": "/insights/harvest-now-decrypt-later"
@@ -259,7 +259,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "The Enterprise Architect's Guide to Post-Quantum Readiness",
       "date": "2026-12-18",
-      "readTime": 16,
+      "readTime": 19,
       "description": "Getting a bank ready for quantum computers is not about picking algorithms. It is about knowing where encryption is used, deciding what must stay secret longest, and running a dated plan with owners.",
       "typeTag": "arch",
       "to": "/insights/post-quantum-readiness"
@@ -267,7 +267,7 @@ export const latestInsightsByTab: Record<InsightTabId, readonly LatestInsight[]>
     {
       "title": "Designing a Quantum-Ready Bank: A Future-State Reference Architecture",
       "date": "2026-12-17",
-      "readTime": 18,
+      "readTime": 20,
       "description": "What a bank looks like once quantum computers can no longer read its secrets: the same channels and systems, ML-KEM for key establishment, ML-DSA for digital signatures, AES-256 for bulk encryption, and a key hierarchy the bank can migrate.",
       "typeTag": "arch",
       "to": "/insights/quantum-ready-bank"

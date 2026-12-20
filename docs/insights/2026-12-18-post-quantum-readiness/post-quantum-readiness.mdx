@@ -18,9 +18,14 @@ date: 2026-12-18
 
 # The Enterprise Architect's Guide to Post-Quantum Readiness
 
-Quantum computers cannot break today's encryption yet. When a large enough one exists, it will break RSA and elliptic-curve cryptography (ECC), the maths banks use to agree keys and sign things. That threat comes from a method called Shor's algorithm. AES-256, which encrypts the data itself, stays safe.
+Quantum computers cannot break today's encryption yet. When a large enough one exists, it will break RSA and elliptic-curve cryptography (ECC), the maths banks use for key establishment and digital signatures. That threat comes from a method called Shor's algorithm. AES-256, used for bulk data encryption, keeps a strong security margin.
 
-The replacements already have names. **ML-KEM** is a post-quantum key-encapsulation mechanism that allows two parties to establish a shared secret. **ML-DSA** is a post-quantum digital signature algorithm used to authenticate identities and verify the integrity and authenticity of signed data. The hard part is not the algorithms. It is finding every place the bank uses RSA or ECC, deciding what to fix first, and getting it done. That is the architect's job.
+Post-quantum cryptography introduces algorithms designed to resist attacks from both classical and sufficiently capable quantum computers. Two standards matter most:
+
+- **ML-KEM** (FIPS 203): a post-quantum key-encapsulation mechanism that allows two parties to establish a shared secret.
+- **ML-DSA** (FIPS 204): a post-quantum digital signature algorithm used to authenticate identities and verify the integrity and authenticity of signed information.
+
+These algorithms address different cryptographic requirements and must be considered separately in an enterprise migration programme. The hard part is not the algorithms. It is finding every place the bank uses RSA or ECC, deciding what to fix first, and getting it done. That is the architect's job.
 
 :::tip[THE CLAIM]
 **Post-quantum readiness is a list of everywhere the bank uses encryption, with an owner and a date for each fix.** Turning on a new setting on the public website is one milestone. It is not the programme.
@@ -47,15 +52,18 @@ Keep it simple and keep it alive. A one-off spreadsheet goes stale within months
 
 | Field | Example | Why it matters |
 | --- | --- | --- |
-| System and business service | Payments gateway, retail payments | Links the entry to records the bank already keeps |
-| Cryptographic purpose | Key establishment, signing, key wrapping, bulk encryption | Determines the replacement approach |
-| Algorithm and parameters | RSA-2048, ECDSA P-256, ECDHE P-256 | Identifies the actual cryptographic dependency |
-| Crypto implementation | OpenSSL, Java JCA provider, .NET cryptographic provider | Shows where upgrades or code changes are needed |
-| TLS termination point | CDN, WAF, API gateway, ingress | Identifies where connection migration must happen |
-| Key management | HSM, cloud KMS, application-managed keys | Identifies key ownership and migration dependencies |
-| External dependency | Payment processor, SaaS provider, correspondent bank | Identifies migration outside the bank's direct control |
-| Confidentiality and integrity lifetime | Seven-year confidentiality, ten-year signature validity | Separates secrecy risk from trust risk |
-| Migration owner and target date | Payments platform, Q3 2028 | Makes the inventory actionable |
+| Business service | Payments gateway, retail payments | Links the entry to records the bank already keeps |
+| Cryptographic purpose | Key establishment, digital signatures, key wrapping, bulk encryption | Determines the replacement approach |
+| Algorithm and parameters | RSA-2048, ECDSA P-256, ECDHE P-256, AES-256 | Identifies the actual cryptographic dependency |
+| Library or provider | OpenSSL, Java JCA provider, .NET, cloud or vendor provider | Shows where upgrades or code changes are needed |
+| TLS termination | CDN, WAF, API gateway, service mesh, application | Identifies where connection migration must happen |
+| Key location | HSM, KMS, application, certificate authority | Identifies key ownership and migration dependencies |
+| Data lifetime | Seven-year confidentiality, ten-year signature validity | Separates confidentiality risk from integrity and trust risk |
+| External dependency | Vendor, processor, partner, cloud provider | Identifies migration outside the bank's direct control |
+| Business owner | Head of retail payments | Accountable for the service and its risk |
+| Technical owner | Payments platform team | Responsible for making the change |
+| Migration target | ML-KEM-1024 by Q3 2028 | Approved target algorithm and date |
+| Migration status | Not started, assessed, in progress, validated, complete | Makes progress measurable |
 
 The inventory is one of three related artefacts:
 
@@ -69,6 +77,8 @@ Link the three to each other and to the application list and data catalogue the 
 
 Configuration files show what systems are *allowed* to do. Network traffic shows what they *actually* do. A load balancer may support the new algorithm and still use the old one for most customers. Check both. Anything that shows up in traffic but not in any document is usually a vendor box or a partner link nobody listed.
 
+A source-code inventory alone is insufficient. Discovery should also examine live runtime configurations, TLS negotiation, operating-system cryptographic providers, HSM and KMS capabilities, certificate chains, and external service connections. The objective is to identify the cryptography actually used in production, not just the algorithms declared in application configuration or design documentation.
+
 One rule keeps the inventory honest: no new system goes live without an entry.
 
 :::tip[TAKEAWAY]
@@ -77,15 +87,17 @@ One rule keeps the inventory honest: no new system goes live without an entry.
 
 ## Decide what to fix first
 
-Not every system carries the same risk. Score each inventory entry on five dimensions.
+Not every system carries the same risk. Score each inventory entry on these dimensions.
 
 | Risk dimension | Lower risk | Higher risk |
 | --- | --- | --- |
-| Confidentiality lifetime | Data loses sensitivity within months | Customer identity, financial history, and long-lived records |
+| Data sensitivity | Public or low-sensitivity information | Customer identity, credentials, financial history |
+| Confidentiality lifetime | Data loses sensitivity within months | Long-lived records that must stay confidential for years |
 | Integrity and trust lifetime | Short-lived operational artefacts | Firmware, software signatures, certificates, and long-lived signed records |
-| Exposure | Isolated, tightly controlled system | Internet-facing, partner-connected, or externally accessible |
-| Migration complexity | Bank-controlled software configuration | Legacy hardware, embedded devices, or vendor-dependent platforms |
 | Business criticality | Non-critical internal service | Payments, identity, customer channels, and core banking |
+| External exposure | Isolated, tightly controlled system | Internet-facing, partner-connected, or externally accessible |
+| Migration complexity | Bank-controlled software configuration | Legacy hardware, embedded devices, or mainframe platforms |
+| Third-party dependency | Fully bank-controlled | Vendor, processor, or partner controls the upgrade |
 
 Assess confidentiality and integrity risks separately. A system may have low exposure to harvest-now-decrypt-later attacks but still present a significant future signature-forgery risk. Migration priority should reflect both risks, alongside business criticality and the practical time required to change the system.
 
@@ -93,16 +105,21 @@ Hard changes go **earlier**, not later. A risky system on a five-year hardware c
 
 ### Two different risks
 
-**Secrecy risk.** An attacker can record encrypted traffic today and potentially decrypt it once a cryptographically relevant quantum computer exists. This is called "harvest now, decrypt later." The priority depends on the sensitivity and required confidentiality lifetime of the information being transmitted, not how long the connection stays open. A five-minute banking session containing passport details can still represent a long-term exposure. The response is to migrate vulnerable key-establishment mechanisms and review the protection of stored encryption keys. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) explains why this matters now.
+| Risk dimension | What is threatened | Example |
+| --- | --- | --- |
+| Confidentiality risk | Future disclosure of information | Recorded TLS traffic, encrypted mortgage archives |
+| Integrity and trust risk | Future impersonation or forged signatures | Software signing, certificate authorities, payment signatures |
 
-**Trust risk.** The main concern is not decrypting a captured signature. It is that a quantum computer could potentially derive a private signing key from its public key, allowing an attacker to create forged signatures. This matters for software updates, firmware, certificates, and signed financial records. Systems that continue trusting the vulnerable public key could accept forged artefacts. The response is to migrate signing infrastructure and update trust anchors before a cryptographically relevant quantum computer exists.
+**Confidentiality risk.** An attacker can record encrypted traffic today and potentially decrypt it once a cryptographically relevant quantum computer exists. This is called "harvest now, decrypt later." A short-lived network session can still carry information requiring decades of confidentiality, so prioritisation should consider the sensitivity and required confidentiality lifetime of the data, rather than relying only on the duration of the connection. The response is to migrate vulnerable key-establishment mechanisms and review the protection of stored encryption keys. [Harvest Now, Decrypt Later](/insights/harvest-now-decrypt-later) explains why this matters now.
+
+**Integrity and trust risk.** The main concern is not decrypting a captured signature. It is that a quantum computer could potentially derive a private signing key from its public key, allowing an attacker to create forged signatures. This matters for software updates, firmware, certificates, and signed financial records. Systems that continue trusting the vulnerable public key could accept forged artefacts. The response is to migrate signing infrastructure and update trust anchors before a cryptographically relevant quantum computer exists.
 
 Keep these as two separate lists. They are often fixed by different teams.
 
 Business owners decide how long data must stay secret. Architects should not guess. If nobody can say, treat the data as long-lived until they can.
 
 :::tip[TAKEAWAY]
-**Rank each system on confidentiality lifetime, trust lifetime, exposure, migration complexity, and business criticality, and keep secrecy and trust risks on separate lists.**
+**Rank each system on sensitivity, confidentiality lifetime, trust lifetime, criticality, exposure, migration complexity, and third-party dependency, and keep confidentiality and integrity risks on separate lists.**
 :::
 
 ## Find who can actually change it
@@ -111,7 +128,9 @@ Encryption often lives in places the application team does not think of as "cryp
 
 So trace each business service down to the part that actually picks the algorithm. For payments, that might be: payments use the gateway, the gateway's settings belong to the platform team, the certificate comes from the bank's certificate authority, and the key lives in a specific HSM. The team that owns that part is the team on the plan. Telling "application teams" to fix it will stall.
 
-Trace the full cryptographic dependency chain, not just the application. A payment service may depend on a mobile TLS connection, CDN, WAF, API gateway, service mesh, certificate authority, HSM, payment switch, external processor, and disaster-recovery provider. Each component may use different algorithms and have a different upgrade path. Record where TLS terminates and is re-established, where private keys are generated and stored, and which team or vendor can change each dependency.
+Trace the full cryptographic dependency chain, not just the application. A payment service may depend on mobile application TLS, a CDN and WAF, an API gateway, an internal service mesh, certificate authorities, HSM and KMS platforms, payment switches, external processors, cloud providers, and disaster-recovery providers. Each component may use different algorithms and have a different upgrade path.
+
+Each connection must be mapped through its actual TLS termination and re-origination points. The bank should identify where private keys are generated, stored, and used, which provider performs the cryptographic operation, and which team or third party owns the dependency.
 
 If a part cannot support ML-KEM or ML-DSA, there are three choices: replace it, get a contracted upgrade date, or record an exception with an expiry.
 
@@ -123,7 +142,7 @@ If a part cannot support ML-KEM or ML-DSA, there are three choices: replace it, 
 
 Banks already label data as "confidential" or "secret." Readiness adds one more column: **how long** it must stay that way. A KYC file must stay secret for years. A signed software release must stay trustworthy for years. A marketing rate does not need secrecy at all.
 
-Retention matters here. If the bank must keep records for seven years, and they are protected by keys wrapped with RSA, that is seven years of harvest target the bank chose to store. The options are to migrate the archive key protection (re-wrapping the data keys, and re-encrypting the data only where necessary), delete what the policy does not require, or formally accept the risk.
+Retention matters here. If the bank must keep records for seven years, and they are protected by keys wrapped with RSA, that is seven years of harvest target the bank chose to store. The options are to migrate the archive key protection (re-wrapping the data-encryption keys (DEKs), and re-encrypting the data only where necessary), delete what the policy does not require, or formally accept the risk.
 
 Add this lifetime column to the data catalogue the bank already has. [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank) shows where re-encrypted archives sit in the finished design.
 
@@ -135,15 +154,30 @@ Add this lifetime column to the data catalogue the bank already has. [Designing 
 
 The target is a short set of architecture principles that every new design and migration can be assessed against. For an Australian bank, the reference is the Australian Signals Directorate's December 2026 Information Security Manual (ISM), specifically its [Guidelines for cryptography](https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography).
 
-- **Key establishment:** use approved post-quantum mechanisms, preferably ML-KEM-1024.
-- **Digital signatures:** use approved post-quantum signatures, preferably ML-DSA-87.
-- **Symmetric encryption:** support AES-256 for bulk data encryption.
-- **Hashing:** support SHA-384 and SHA-512 where required by the applicable cryptographic standards and use cases.
-- **Key management:** protect long-lived private keys using approved HSM or KMS services wherever supported. Validate each provider's post-quantum support for key generation, signing, encapsulation, decapsulation, auditability, and key lifecycle. Define appropriate protection for ephemeral keys and application-level cryptographic operations.
-- **Certificates and crypto agility:** design certificate and key management for automated issuance, rotation, revocation, and replacement, so algorithms and parameters can be upgraded without rebuilding the application. Shorter certificate lifetimes improve operational discipline, but they do not remove the need to migrate vulnerable RSA and ECC algorithms.
-- **Exceptions:** any system that cannot meet the target needs an approved, time-bound exception with a migration plan.
+| Purpose | Target capability |
+| --- | --- |
+| Key establishment | ML-KEM, preferably ML-KEM-1024 |
+| Digital signatures | ML-DSA, preferably ML-DSA-87 |
+| Bulk data encryption | AES-256 |
+| Hashing | SHA-384 / SHA-512, where applicable |
+| Key management | Approved HSM and KMS services and key-wrapping mechanisms |
 
-Distinguish public PKI from private PKI. The bank controls its private PKI and can plan that migration itself. It cannot independently change the certificate algorithms trusted by every browser, mobile device, and external partner, so public-facing certificates move on the industry's timeline.
+ASD currently approves ML-KEM-768 and ML-DSA-65 as well, but neither will be approved beyond 2030, so new designs should target the stronger parameter sets.
+
+HSM and KMS product support should be validated at the operation level: key generation, signing, verification, encapsulation, decapsulation, auditability, and key lifecycle. A vendor's statement that a product is post-quantum ready does not establish that every required operation is supported in the production configuration.
+
+**Private-key handling.** Long-lived private keys should remain protected within approved cryptographic boundaries wherever the architecture permits. Applications should use controlled key references and cryptographic services rather than directly handling long-lived private key material. Where transient plaintext keys or DEKs are required in application memory, their exposure should be minimised and governed through appropriate security controls.
+
+**Crypto agility.** Design certificate and key management for automated issuance, rotation, revocation, and replacement, so algorithms and parameters can be upgraded with minimal application change. Some migrations will still need software, firmware, protocol, or certificate updates. Shorter certificate lifetimes improve operational discipline, but they do not remove the need to migrate vulnerable RSA and ECC algorithms.
+
+**Exceptions.** Any system that cannot meet the target needs an approved, time-bound exception with a migration plan.
+
+### Public and private PKI
+
+- **Private PKI.** The bank has greater control over its certificate authorities, trust anchors, certificate distribution, verification systems, and migration timelines. It still needs coordinated migration of certificate authorities, trust anchors, applications, and dependent services.
+- **Public PKI.** Migration depends on browser, operating-system, public certificate authority, and TLS ecosystem support. A bank cannot independently replace the signature algorithms used by all public-facing TLS certificates. Public certificate migration requires compatibility across browsers, operating systems, certificate authorities, trust stores, and TLS implementations.
+
+Do not simply remove certificate pinning. Existing pinning implementations should be reviewed for post-quantum compatibility, controlled rotation, and recovery. Where pinning is retained, backup-pin and certificate-transition strategies should be validated.
 
 ### Hybrid is a transition consideration
 
@@ -153,7 +187,7 @@ ASD does not recommend post-quantum/traditional hybrid schemes, although their u
 
 ### What 2030 means
 
-2030 is two different milestones, and they should not be confused.
+The 2030 milestone is a technology-readiness and transition requirement, not a prediction of when quantum computers will become cryptographically relevant. It is two different milestones, and they should not be confused.
 
 1. **A capability milestone for new technology.** New cryptographic equipment, applications, and libraries intended for use beyond 2030 should support ML-KEM-1024, ML-DSA-87, SHA-384, SHA-512, and AES-256 by no later than 2030. This is a procurement and design test, and it applies now.
 2. **A transition milestone for the existing estate.** ASD states that RSA, DH, ECDH, and ECDSA will not be approved beyond 2030. Existing systems still relying on them after that date need a completed migration or an approved exception.
@@ -161,7 +195,7 @@ ASD does not recommend post-quantum/traditional hybrid schemes, although their u
 The ISM also expects a post-quantum cryptography transition plan to be developed, implemented, and maintained. For architecture and procurement, this means evaluating products against their post-quantum capability, upgrade path, and support commitments now, rather than buying technology that needs another major replacement shortly after deployment.
 
 :::tip[TAKEAWAY]
-**The target is ML-KEM-1024 for key establishment, ML-DSA-87 for signatures, AES-256 for data, long-lived keys in assessed HSM or KMS services, crypto agility, and exceptions that expire. Hybrid is a documented transition measure. 2030 is a capability test for new technology and the end of approval for RSA and ECC.**
+**The target is ML-KEM-1024 for key establishment, ML-DSA-87 for digital signatures, AES-256 for bulk data encryption, long-lived keys in assessed HSM or KMS services, crypto agility, and exceptions that expire. Hybrid is a documented transition measure. 2030 is a capability test for new technology and the end of approval for RSA and ECC.**
 :::
 
 ## Plan the migration in waves
@@ -170,14 +204,14 @@ Each wave has an owner and a finish line you can count. A wave is done when the 
 
 | Wave | What happens | Done when |
 | --- | --- | --- |
-| **0. Discover** | Inventory and dependency mapping | All critical services have an owner, algorithm inventory, and migration classification |
-| **1. Reduce exposure** | Remove weak configurations and unnecessary cryptographic dependencies | Critical weak configurations removed or covered by approved exceptions |
-| **2. Migrate connections** | Introduce approved post-quantum key establishment | Agreed proportion of eligible connections migrated and interoperability tested |
-| **3. Migrate stored data** | Update key hierarchies, migrate archive key protection, and re-encrypt where necessary | Critical archives migrated, backup restoration tested, and legacy key dependencies documented |
-| **4. Migrate signatures** | Transition signing infrastructure and trust anchors | Critical signing use cases migrated and verification tested across supported devices |
-| **5. Resolve long-tail dependencies** | Address vendors, devices, and partners | Every outstanding dependency has a committed delivery date or approved exception |
+| **0. Inventory and discovery** | Inventory and dependency mapping | Critical cryptographic dependencies identified and owned |
+| **1. Reduce immediate exposure** | Remove weak configurations and unnecessary cryptographic dependencies | Weak configurations removed or formally excepted |
+| **2. Migrate connections** | Introduce approved post-quantum key establishment | Eligible TLS connections migrated and interoperability tested |
+| **3. Migrate stored data** | Update key hierarchies and archive key protection | Key hierarchies migrated, DEKs re-wrapped, and data re-encrypted where necessary |
+| **4. Migrate signatures** | Transition signing infrastructure and trust anchors | Private PKI, software signing, and supported message-signing use cases migrated |
+| **5. Retire legacy dependencies** | Address vendors, devices, and partners, and switch off classical-only paths | Classical-only dependencies disabled or covered by approved exceptions |
 
-Migrating stored data does not always mean decrypting and re-encrypting everything. Often the bank can re-wrap the data encryption keys under a post-quantum-safe key hierarchy and leave the bulk data untouched.
+Migrating stored data does not always mean decrypting and re-encrypting everything. Often the bank can re-wrap the DEKs under a post-quantum-safe key hierarchy and leave the bulk data untouched.
 
 Signing one release with ML-DSA is not the finish line for wave 4. The bank also has to test signature verification, certificate and trust-chain support, deployment pipelines, rollback, and compatibility with devices already in the field.
 
@@ -187,7 +221,7 @@ flowchart LR
     Stop --> Kem["Wave 2<br/>PQ key establishment"]
     Kem --> Data["Wave 3<br/>archive key protection"]
     Data --> Sig["Wave 4<br/>ML-DSA signing"]
-    Sig --> Est["Wave 5<br/>vendor dates<br/>or exceptions"]
+    Sig --> Est["Wave 5<br/>retire legacy<br/>dependencies"]
 
     classDef actor fill:#dbeafe,stroke:#93c5fd,color:#1e293b,stroke-width:2px
     classDef process fill:#ede9fe,stroke:#c4b5fd,color:#1e293b,stroke-width:2px
@@ -199,7 +233,7 @@ flowchart LR
 ```
 <br/>
 
-The waves are planning priorities, not isolated projects. Vendor engagement, architecture standards, signature migration, and data-retention reviews should start during discovery and continue throughout the programme. Contracts are the slowest part of the plan.
+These waves provide a programme structure, not a strictly sequential implementation order. Vendor engagement, archive assessment, signature migration planning, and procurement changes should begin during the discovery phase and continue throughout the programme. Contracts are the slowest part of the plan.
 
 Do not label the whole plan "2030." That is the backstop, not the only date. [Post-Quantum Migration - Under the hood](/insights/migrating-to-post-quantum) covers the technical steps in each wave.
 
@@ -211,17 +245,19 @@ Do not label the whole plan "2030." That is the backstop, not the only date. [Po
 
 Some systems will miss their wave. A vendor has no upgrade. A partner cannot support ML-KEM. A device fleet is on a seven-year refresh. An exception lets the bank carry that risk knowingly instead of by accident.
 
-Every exception needs four things:
+As a proposed bank governance policy, cryptographic exceptions should normally have a maximum validity of 12 months. Each exception must identify:
 
-- **An approver.** The architecture authority approves, and the business owner accepts the risk. Critical services go to the CISO.
-- **A workaround.** For example, shorter data retention, routing traffic through a post-quantum gateway, or adding an ML-DSA signature at a layer the bank controls.
-- **An expiry.** No more than 12 months. Renewal is a fresh decision.
-- **A review.** Quarterly, and whenever a vendor ships a fix or the rules change.
+- **An accountable owner.** The architecture authority approves, and the business owner accepts the risk. Critical services go to the CISO.
+- **A business justification** and the **residual risk** being carried.
+- **Compensating controls.** For example, shorter data retention, routing traffic through a post-quantum gateway, or adding an ML-DSA signature at a layer the bank controls.
+- **A remediation plan** and a **target retirement date**.
+
+Review exceptions quarterly, and whenever a vendor ships a fix or the rules change. Renewal must require a fresh risk assessment and approval rather than automatic extension.
 
 A growing pile of renewed exceptions is the earliest sign that a wave is slipping.
 
 :::tip[TAKEAWAY]
-**Every exception has an approver, a workaround, an expiry, and a review date. An exception that renews itself is a policy nobody follows.**
+**Every exception has an owner, a justification, compensating controls, a remediation plan, and a retirement date. An exception that renews itself is a policy nobody follows.**
 :::
 
 ## Govern it and hold vendors to dates
@@ -232,14 +268,16 @@ The evidence regulators and auditors want is concrete: the inventory, the owners
 
 Vendors are where dates slip. "We have a quantum-safe roadmap" is not an answer. Ask every vendor the same questions:
 
-1. Which post-quantum algorithms and parameter sets are supported today?
-2. In which product versions, firmware releases, and deployment configurations?
-3. Does support cover ML-KEM key generation, encapsulation, and decapsulation, and ML-DSA signing and verification?
-4. Does the upgrade require new hardware, firmware, or application changes?
-5. What are the performance, latency, memory, and bandwidth implications?
-6. Is the implementation independently assessed or covered by relevant cryptographic module validation, such as FIPS 140-3?
-7. How will existing certificates, keys, trust anchors, and stored data be migrated?
-8. Can the vendor provide a dated roadmap, support lifecycle, and contractual commitment?
+1. Which exact ML-KEM and ML-DSA parameter sets are supported?
+2. Which operations are supported: key generation, encapsulation, decapsulation, signing, and verification?
+3. Are the operations performed within the HSM or through an associated cryptographic provider?
+4. Which product versions, firmware releases, and deployment configurations support them?
+5. Does the upgrade require new hardware, firmware, or application changes?
+6. What independent assurance or cryptographic module validation applies, such as FIPS 140-3?
+7. What are the throughput, latency, memory, and bandwidth characteristics?
+8. How are existing certificates, keys, trust anchors, and encrypted data migrated?
+9. Are backup, recovery, and disaster-recovery paths supported?
+10. What is the committed production availability date, and will it go in the contract?
 
 This matters most for HSMs, KMS platforms, payment terminals, mainframes, and partner-managed infrastructure. Put the algorithms and dates in the contract, not in a slide.
 
@@ -253,19 +291,24 @@ A programme should be measured through evidence, not just completed project mile
 
 | KPI | What it measures |
 | --- | --- |
-| Critical service inventory coverage | Percentage of critical services with verified cryptographic inventories |
-| Ownership coverage | Percentage of identified dependencies with accountable owners |
-| PQ migration coverage | Percentage of eligible connections and signing use cases migrated |
-| Archive migration coverage | Percentage of high-priority retained data with migrated key protection |
-| Vendor readiness | Percentage of critical vendors with committed post-quantum delivery dates |
-| Exception exposure | Number, age, and business criticality of outstanding exceptions |
+| Critical service inventory coverage | Percentage of critical services assessed with verified cryptographic inventories |
+| Cryptographic ownership coverage | Percentage of dependencies with accountable owners |
+| PQ connection coverage | Percentage of eligible critical connections migrated |
+| Signature migration coverage | Percentage of critical signing use cases migrated and verified |
+| Archive migration coverage | Percentage of high-priority key hierarchies migrated |
+| Vendor readiness | Percentage of critical vendors with validated migration plans |
+| Exception age | Number, age, and risk of outstanding classical dependencies |
 | Operational readiness | Successful interoperability, performance, backup restoration, and disaster-recovery tests |
 
 These give a Head of Architecture, CISO, technology risk committee, and programme director the same view of progress.
 
 ## Final takeaway
 
-Post-quantum readiness is not owned by one security team. It is an enterprise-wide architecture and engineering transformation involving application, infrastructure, data, security, procurement, and business owners. List everywhere the bank uses cryptography, what depends on it, and who can change it. Rank each item on confidentiality and trust lifetime, keeping secrecy and trust risks apart. Run waves with measurable exit criteria. Aim for ML-KEM-1024 for key establishment, ML-DSA-87 for signatures, and AES-256 for data, with 2030 as the backstop. Treat hybrid as a documented transition measure. Make exceptions expire. Hold vendors to written dates. The picture of the bank that has done this is the next article.
+Post-quantum readiness is not owned by one security team. It is an enterprise-wide architecture and engineering transformation involving application, infrastructure, data, security, procurement, and business owners. List everywhere the bank uses cryptography, what depends on it, and who can change it. Rank each item on confidentiality and trust lifetime, keeping confidentiality risk and integrity and trust risk apart. Run waves with measurable exit criteria. Aim for ML-KEM-1024 for key establishment, ML-DSA-87 for digital signatures, and AES-256 for bulk data encryption, with 2030 as the backstop. Treat hybrid as a documented transition measure. Make exceptions expire. Hold vendors to written dates.
+
+## Next in the series
+
+This article showed how to assess and prioritise the exposure. The next one, [Designing a Quantum-Ready Bank](/insights/quantum-ready-bank), shows how the target architecture can be implemented.
 
 :::info[Go deeper]
 The Under the Hood lessons behind this article:
