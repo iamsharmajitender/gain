@@ -21,8 +21,8 @@
 
 
 <script src="https://gc.zgo.at/count.js" async data-goatcounter="https://jitendersharma.goatcounter.com/count"></script><link rel="stylesheet" href="/assets/css/styles.8ac98fce.css">
-<script src="/assets/js/runtime~main.b369120d.js" defer="defer"></script>
-<script src="/assets/js/main.0b11a33f.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.0fdfe168.js" defer="defer"></script>
+<script src="/assets/js/main.d07c7a94.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -86,7 +86,8 @@
 <p>Add this lifetime column to the data catalogue the bank already has. <a class="" href="/insights/quantum-ready-bank">Designing a Quantum-Ready Bank</a> shows where re-encrypted archives sit in the finished design.</p>
 <div class="theme-admonition theme-admonition-tip admonition_xJq3 alert alert--success"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 12 16"><path fill-rule="evenodd" d="M6.5 0C3.48 0 1 2.19 1 5c0 .92.55 2.25 1 3 1.34 2.25 1.78 2.78 2 4v1h5v-1c.22-1.22.66-1.75 2-4 .45-.75 1-2.08 1-3 0-2.81-2.48-5-5.5-5zm3.64 7.48c-.25.44-.47.8-.67 1.11-.86 1.41-1.25 2.06-1.45 3.23-.02.05-.02.11-.02.17H5c0-.06 0-.13-.02-.17-.2-1.17-.59-1.83-1.45-3.23-.2-.31-.42-.67-.67-1.11C2.44 6.78 2 5.65 2 5c0-2.2 2.02-4 4.5-4 1.22 0 2.36.42 3.22 1.19C10.55 2.94 11 3.94 11 5c0 .66-.44 1.78-.86 2.48zM4 14h5c-.23 1.14-1.3 2-2.5 2s-2.27-.86-2.5-2z"></path></svg></span>TAKEAWAY</div><div class="admonitionContent_BuS1"><p><strong>Add &quot;how long must this stay safe&quot; to the data classes you already use. Old archives protected by RSA are a risk decision, whether anyone made it on purpose or not.</strong></p></div></div>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="set-the-target">Set the target<a href="#set-the-target" class="hash-link" aria-label="Direct link to Set the target" title="Direct link to Set the target" translate="no">​</a></h2>
-<p>The target is a short set of architecture principles that every new design and migration can be assessed against. For an Australian bank, the reference is the Australian Signals Directorate&#x27;s December 2026 Information Security Manual (ISM), specifically its <a href="https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography" target="_blank" rel="noopener noreferrer" class="">Guidelines for cryptography</a>.</p>
+<p>The target is a short set of architecture principles that every new design and migration can be assessed against. For an Australian bank, a useful reference is the Australian Signals Directorate&#x27;s December 2026 Information Security Manual (ISM), specifically its <a href="https://www.cyber.gov.au/ism/2026-12/guidelines-for-cryptography" target="_blank" rel="noopener noreferrer" class="">Guidelines for cryptography</a>.</p>
+<p>The ISM provides an important Australian government security benchmark and a useful reference for financial institutions developing their post-quantum transition plans. Its direct applicability depends on the organisation and its regulatory, contractual, and operating context. Australian banks should assess the guidance alongside their applicable APRA obligations, internal security policies, and contractual requirements.</p>
 <div class="gain-table-wrap gain-table-cols-2"><table><thead><tr><th>Purpose</th><th>Target capability</th></tr></thead><tbody><tr><td>Key establishment</td><td>ML-KEM, preferably ML-KEM-1024</td></tr><tr><td>Digital signatures</td><td>ML-DSA, preferably ML-DSA-87</td></tr><tr><td>Bulk data encryption</td><td>AES-256</td></tr><tr><td>Hashing</td><td>SHA-384 / SHA-512, where applicable</td></tr><tr><td>Key management</td><td>Approved HSM and KMS services and key-wrapping mechanisms</td></tr></tbody></table></div>
 <p>ASD currently approves ML-KEM-768 and ML-DSA-65 as well, but neither will be approved beyond 2030, so new designs should target the stronger parameter sets.</p>
 <p>HSM and KMS product support should be validated at the operation level: key generation, signing, verification, encapsulation, decapsulation, auditability, and key lifecycle. A vendor&#x27;s statement that a product is post-quantum ready does not establish that every required operation is supported in the production configuration.</p>
@@ -142,7 +143,7 @@
 <li class="">Are the operations performed within the HSM or through an associated cryptographic provider?</li>
 <li class="">Which product versions, firmware releases, and deployment configurations support them?</li>
 <li class="">Does the upgrade require new hardware, firmware, or application changes?</li>
-<li class="">What independent assurance or cryptographic module validation applies, such as FIPS 140-3?</li>
+<li class="">What independent assurance or cryptographic module validation applies, such as FIPS 140-3? Confirm the exact validation status and whether the required post-quantum algorithms and operations are included in the validated configuration. Module validation is not proof that every advertised algorithm or deployment mode is validated.</li>
 <li class="">What are the throughput, latency, memory, and bandwidth characteristics?</li>
 <li class="">How are existing certificates, keys, trust anchors, and encrypted data migrated?</li>
 <li class="">Are backup, recovery, and disaster-recovery paths supported?</li>

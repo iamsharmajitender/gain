@@ -21,8 +21,8 @@
 
 
 <script src="https://gc.zgo.at/count.js" async data-goatcounter="https://jitendersharma.goatcounter.com/count"></script><link rel="stylesheet" href="/assets/css/styles.8ac98fce.css">
-<script src="/assets/js/runtime~main.b369120d.js" defer="defer"></script>
-<script src="/assets/js/main.0b11a33f.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.0fdfe168.js" defer="defer"></script>
+<script src="/assets/js/main.d07c7a94.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -44,7 +44,7 @@
 <p>The attacker does not need to break AES. They only need a copy of encrypted data whose key was protected by RSA or ECC.</p>
 <ul>
 <li class=""><strong>Recording network traffic.</strong> A compromised router or a tapped cable can record a customer&#x27;s banking session. The recording includes the handshake at the start of the connection, where the two sides performed key establishment, and all the encrypted data that followed. <a class="" href="/insights/tls-pki-and-certificates">TLS and Certificates - Under the hood</a> shows how that connection works.</li>
-<li class=""><strong>Stealing backups.</strong> A backup may travel with a copy of its wrapped data-encryption keys so another party can restore it. If that key wrapping uses RSA, the encrypted data and the key material that protects it can fit on one disk.</li>
+<li class=""><strong>Stealing backups.</strong> Backup architectures differ, but an important risk arises when encrypted backup data is accompanied by data-encryption keys protected using vulnerable public-key cryptography, such as RSA. If an attacker obtains both the encrypted backup and the protected key material, a future quantum attack could potentially expose the underlying data. Banks should examine the complete backup and recovery process, including key wrapping, key escrow, HSM and KMS dependencies, and independently managed disaster-recovery environments.</li>
 <li class=""><strong>Partner copies.</strong> A card processor, correspondent bank, or vendor may keep messages the bank has already deleted. The copy does not have to come from inside the bank.</li>
 </ul>
 <p>The attacker needs storage and patience. They do not need a quantum computer on the day they record.</p>
@@ -79,7 +79,7 @@
 <ol>
 <li class=""><strong>Upload.</strong> A broker uploads passport scans, payslips, and the signed application over a normal encrypted connection. Anyone recording that link has a harvest target.</li>
 <li class=""><strong>Storage.</strong> The document store encrypts each file using an AES-256 data-encryption key (DEK). The DEK is wrapped by a key-encryption key (KEK) managed through the bank&#x27;s HSM or KMS. If that wrapping uses a strong symmetric mechanism such as AES-256, the key hierarchy is not exposed to the same Shor&#x27;s algorithm attack.</li>
-<li class=""><strong>Offsite backup.</strong> The disaster-recovery provider needs to restore backups independently. In this example, the bank therefore protects an additional copy of the relevant DEKs with an RSA-based mechanism for transfer to the provider. That key-protection mechanism becomes a future point of exposure. An attacker who obtains both the encrypted backup and its RSA-protected DEK, from an insider or a misconfigured storage bucket, could potentially recover the DEK once RSA becomes vulnerable, and decrypt the archived document.</li>
+<li class=""><strong>Offsite backup.</strong> The disaster-recovery provider needs to restore backups independently. In this example, the bank therefore protects an additional copy of the relevant DEKs with an RSA-based mechanism for transfer to the provider. That key-protection mechanism becomes a future point of exposure. An attacker who obtains both the encrypted backup and its RSA-protected DEK, from an insider or a misconfigured storage bucket, could potentially recover the DEK once RSA becomes vulnerable, and decrypt the archived document. This is an illustrative key-management arrangement, not a universal banking design. Actual implementations vary in how keys are exported, wrapped, escrowed, backed up, and recovered.</li>
 <li class=""><strong>Credit check.</strong> An extract goes to an outside credit partner over a classical encrypted file transfer. Same risk as the upload, plus a partner who keeps its own copies.</li>
 </ol>
 <p>The risk is therefore not a weakness in AES-256 itself. It is the asymmetric mechanism used to protect or transfer the symmetric key.</p>
@@ -105,6 +105,7 @@
 <li class=""><strong>Develop and maintain a transition plan.</strong> Organisations need to identify cryptographic dependencies and plan their migration rather than wait for a cryptographically relevant quantum computer.</li>
 </ul>
 <p>The 2030 direction should not be read as a prediction that a cryptographically relevant quantum computer will exist by that date. The ISM states that one does not currently exist. 2030 is a technology and migration milestone for cryptographic capabilities and systems intended to remain in use beyond 2030. Banks should distinguish requirements for new equipment, applications and libraries from the managed transition of existing systems.</p>
+<p>The ISM is an Australian government security benchmark. Its direct applicability to a private bank depends on the bank&#x27;s regulatory, contractual, and operating context, so banks should read it alongside their APRA obligations and internal policies.</p>
 <p>For a bank, the practical message is clear: data recorded in 2026 could remain exposed beyond 2030 if its protection still depends on vulnerable classical key establishment or key protection.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="why-organisations-should-act-before-q-day">Why organisations should act before Q-day<a href="#why-organisations-should-act-before-q-day" class="hash-link" aria-label="Direct link to Why organisations should act before Q-day" title="Direct link to Why organisations should act before Q-day" translate="no">​</a></h2>
 <p>Acting early is the only way to protect data that is still being created and copied.</p>
