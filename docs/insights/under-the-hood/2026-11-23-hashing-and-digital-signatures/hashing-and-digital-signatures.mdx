@@ -19,7 +19,7 @@ date: 2026-11-23
 
 # Hashing and Signatures - Under the hood
 
-A bank can show a customer the payment, and still need a way to prove the payment was not edited after it was approved. Encryption hides the payment from everyone who lacks a key. A hash does something narrower and more permanent: it turns the payment into a short fingerprint. A signature binds a private key to that fingerprint so anyone with the public key can check both facts at once. The file still matches. The key that signed it was present.
+A bank can show a customer the payment, and still need a way to prove the payment was not edited after it was approved. Encryption hides the payment from everyone who lacks a key. A hash does something narrower and more permanent: it turns the payment into a short fingerprint. A digital signature demonstrates that the corresponding private key was used to sign the fingerprint. Anyone with the trusted public key can verify the signature and check that the data has not changed.
 
 This article owns the fingerprint and the act of signing it. ECDSA's curve arithmetic lives in [ECC - Under the hood](/insights/ecc-encryption-under-the-hood). RSA signatures live in [RSA - Under the hood](/insights/rsa-explained). The post-quantum signature algorithms live in [Post-Quantum Algorithms - Under the hood](/insights/post-quantum-algorithms). What follows is why a hash cannot be decrypted, how the SHA-2 lengths differ, and how a bank uses that check on a transaction and on a software release.
 
