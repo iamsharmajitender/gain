@@ -52,12 +52,11 @@ Four articles tell the whole story. Shorter Under the Hood lessons sit under eac
 
 ## 1. How a bank protects a transfer today
 
-You open your bank's app and send $5,000 to another account. Before that payment is safe, four things must be true:
+You open your bank's app and send $5,000 to another account. Before that payment is safe, three things must be true:
 
 1. The app is talking to the real bank, not an impostor.
 2. Nobody else can read the payment on the way.
 3. Nobody can change the amount or the account number.
-4. Only authorised TLS endpoints can read the payment while it travels across the protected connection. In a typical banking architecture, that endpoint is the bank's CDN, firewall, or API gateway, not the core banking system itself.
 
 Three cryptographic steps make that happen, each with its own job:
 
