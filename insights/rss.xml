@@ -87,12 +87,12 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
-            <title><![CDATA[From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?]]></title>
-            <link>https://jitendersharma.dev/insights/migrating-to-post-quantum</link>
-            <guid>https://jitendersharma.dev/insights/migrating-to-post-quantum</guid>
+            <title><![CDATA[Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms]]></title>
+            <link>https://jitendersharma.dev/insights/post-quantum-algorithms</link>
+            <guid>https://jitendersharma.dev/insights/post-quantum-algorithms</guid>
             <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></description>
-            <content:encoded><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></content:encoded>
+            <description><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></description>
+            <content:encoded><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Explainer</category>
             <category>Under the Hood</category>
@@ -100,12 +100,12 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
-            <title><![CDATA[Post-Quantum Cryptography Explained: Meet the New Encryption Algorithms]]></title>
-            <link>https://jitendersharma.dev/insights/post-quantum-algorithms</link>
-            <guid>https://jitendersharma.dev/insights/post-quantum-algorithms</guid>
+            <title><![CDATA[From RSA and ECC to Post-Quantum Cryptography: How Do We Migrate Without Breaking Everything?]]></title>
+            <link>https://jitendersharma.dev/insights/migrating-to-post-quantum</link>
+            <guid>https://jitendersharma.dev/insights/migrating-to-post-quantum</guid>
             <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></description>
-            <content:encoded><![CDATA[Post-quantum cryptography replaces key establishment with ML-KEM and signatures with ML-DSA or SLH-DSA. AES-256 stays. Australia's 2030 target is ML-KEM-1024 and ML-DSA-87.]]></content:encoded>
+            <description><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></description>
+            <content:encoded><![CDATA[Banks migrate by running a classical algorithm and a post-quantum algorithm together, then retiring the classical half. Certificates, HSMs, and partners move on a schedule. Crypto-agility is what makes the second change possible.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Explainer</category>
             <category>Under the Hood</category>
@@ -152,12 +152,12 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
-            <title><![CDATA[Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions]]></title>
-            <link>https://jitendersharma.dev/insights/tls-pki-and-certificates</link>
-            <guid>https://jitendersharma.dev/insights/tls-pki-and-certificates</guid>
+            <title><![CDATA[Why Quantum Computing Threatens Today's Encryption]]></title>
+            <link>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</link>
+            <guid>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</guid>
             <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></description>
-            <content:encoded><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></content:encoded>
+            <description><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></description>
+            <content:encoded><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Explainer</category>
             <category>Under the Hood</category>
@@ -165,12 +165,12 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
-            <title><![CDATA[Why Quantum Computing Threatens Today's Encryption]]></title>
-            <link>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</link>
-            <guid>https://jitendersharma.dev/insights/why-quantum-threatens-encryption</guid>
+            <title><![CDATA[Behind HTTPS: How TLS, PKI and Certificates Protect Your Banking Transactions]]></title>
+            <link>https://jitendersharma.dev/insights/tls-pki-and-certificates</link>
+            <guid>https://jitendersharma.dev/insights/tls-pki-and-certificates</guid>
             <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></description>
-            <content:encoded><![CDATA[A cryptographically relevant quantum computer runs Shor's algorithm against RSA and elliptic curves, and Grover's algorithm against AES. Those are different kinds of damage. The machine does not exist yet.]]></content:encoded>
+            <description><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></description>
+            <content:encoded><![CDATA[Internet banking is a certificate check, an ephemeral key agreement, and then AES on the session. TLS 1.3 removed RSA key transport. A recorded handshake is still a future quantum problem.]]></content:encoded>
             <category>Platforms &amp; Engineering</category>
             <category>Explainer</category>
             <category>Under the Hood</category>
@@ -217,6 +217,17 @@
             <category>Compliance</category>
         </item>
         <item>
+            <title><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
+            <link>https://jitendersharma.dev/insights/what-is-an-open-model</link>
+            <guid>https://jitendersharma.dev/insights/what-is-an-open-model</guid>
+            <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></description>
+            <content:encoded><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content:encoded>
+            <category>AI &amp; Intelligence</category>
+            <category>Explainer</category>
+            <category>LLM</category>
+        </item>
+        <item>
             <title><![CDATA[Forward Deployed Engineering: Own the Outcome, Not the Control Plane]]></title>
             <link>https://jitendersharma.dev/insights/forward-deployed-owns-the-outcome</link>
             <guid>https://jitendersharma.dev/insights/forward-deployed-owns-the-outcome</guid>
@@ -228,17 +239,6 @@
             <category>G.A.I.N</category>
             <category>Agents</category>
             <category>Policy</category>
-        </item>
-        <item>
-            <title><![CDATA[What Is an Open Model: Weights, Source, and the Licence]]></title>
-            <link>https://jitendersharma.dev/insights/what-is-an-open-model</link>
-            <guid>https://jitendersharma.dev/insights/what-is-an-open-model</guid>
-            <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></description>
-            <content:encoded><![CDATA[Public weights let you download and run a model. Open-source AI also exposes how it was built. The licence decides which one you have.]]></content:encoded>
-            <category>AI &amp; Intelligence</category>
-            <category>Explainer</category>
-            <category>LLM</category>
         </item>
         <item>
             <title><![CDATA[The Same Three AI Jobs on AWS, Azure, and Google Cloud]]></title>
@@ -254,17 +254,17 @@
             <category>Policy</category>
         </item>
         <item>
-            <title><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
-            <link>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</link>
-            <guid>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</guid>
+            <title><![CDATA[Amazon Bedrock: The Model Call and What Sits on It]]></title>
+            <link>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</link>
+            <guid>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</guid>
             <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></description>
-            <content:encoded><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content:encoded>
+            <description><![CDATA[Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.]]></description>
+            <content:encoded><![CDATA[Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.]]></content:encoded>
             <category>AI &amp; Intelligence</category>
             <category>Architecture</category>
             <category>Deep Dive</category>
-            <category>Agents</category>
-            <category>Policy</category>
+            <category>LLM</category>
+            <category>RAG</category>
         </item>
     </channel>
 </rss>
