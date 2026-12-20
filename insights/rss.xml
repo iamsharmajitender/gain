@@ -160,17 +160,17 @@
             <category>Policy</category>
         </item>
         <item>
-            <title><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
-            <link>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</link>
-            <guid>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</guid>
+            <title><![CDATA[Amazon Bedrock: The Model Call and What Sits on It]]></title>
+            <link>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</link>
+            <guid>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</guid>
             <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></description>
-            <content:encoded><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content:encoded>
+            <description><![CDATA[Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.]]></description>
+            <content:encoded><![CDATA[Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.]]></content:encoded>
             <category>AI &amp; Intelligence</category>
             <category>Architecture</category>
             <category>Deep Dive</category>
-            <category>Agents</category>
-            <category>Policy</category>
+            <category>LLM</category>
+            <category>RAG</category>
         </item>
         <item>
             <title><![CDATA[Amazon SageMaker AI: From Features to a Served Model]]></title>
@@ -185,17 +185,17 @@
             <category>LLM</category>
         </item>
         <item>
-            <title><![CDATA[Amazon Bedrock: The Model Call and What Sits on It]]></title>
-            <link>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</link>
-            <guid>https://jitendersharma.dev/insights/amazon-bedrock-model-platform</guid>
+            <title><![CDATA[Amazon Bedrock AgentCore: Where the Agent Loop Runs]]></title>
+            <link>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</link>
+            <guid>https://jitendersharma.dev/insights/amazon-bedrock-agentcore</guid>
             <pubDate>Sat, 28 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.]]></description>
-            <content:encoded><![CDATA[Bedrock is the managed model call. Guardrails, knowledge bases, prompts, and flows sit on that call. New agent loops belong on AgentCore.]]></content:encoded>
+            <description><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></description>
+            <content:encoded><![CDATA[AgentCore is a set of modules. Harness owns a declared loop. Runtime hosts a loop you wrote. Gateway, policy, identity, and memory sit around that loop.]]></content:encoded>
             <category>AI &amp; Intelligence</category>
             <category>Architecture</category>
             <category>Deep Dive</category>
-            <category>LLM</category>
-            <category>RAG</category>
+            <category>Agents</category>
+            <category>Policy</category>
         </item>
         <item>
             <title><![CDATA[Amazon Bedrock and AgentCore: What Each Does and When to Use It]]></title>
@@ -225,23 +225,23 @@
             <category>Quantum Cryptography</category>
         </item>
         <item>
-            <title><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
-            <link>https://jitendersharma.dev/insights/inside-an-llm-inference-server</link>
-            <guid>https://jitendersharma.dev/insights/inside-an-llm-inference-server</guid>
-            <pubDate>Thu, 26 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></description>
-            <content:encoded><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content:encoded>
-            <category>Strategy &amp; Architecture</category>
-            <category>Explainer</category>
-            <category>LLM</category>
-        </item>
-        <item>
             <title><![CDATA[Inside an LLM Training Job: Files, Code, CPU, and GPU]]></title>
             <link>https://jitendersharma.dev/insights/inside-an-llm-training-job</link>
             <guid>https://jitendersharma.dev/insights/inside-an-llm-training-job</guid>
             <pubDate>Thu, 26 Nov 2026 00:00:00 GMT</pubDate>
             <description><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></description>
             <content:encoded><![CDATA[What a pre-training job actually is: a frozen vocabulary and tokenizer, corpus shards of token ids, the training repo, the CPU batch pipeline, and how the step is split across GPUs until a checkpoint is written.]]></content:encoded>
+            <category>Strategy &amp; Architecture</category>
+            <category>Explainer</category>
+            <category>LLM</category>
+        </item>
+        <item>
+            <title><![CDATA[Inside an LLM Inference Server: Files, Code, CPU, and GPU]]></title>
+            <link>https://jitendersharma.dev/insights/inside-an-llm-inference-server</link>
+            <guid>https://jitendersharma.dev/insights/inside-an-llm-inference-server</guid>
+            <pubDate>Thu, 26 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></description>
+            <content:encoded><![CDATA[What a serving process actually is: a frozen checkpoint and tokenizer, one prompt turned into ids, the CPU scheduler, and how prefill and decode run on GPUs until tokens stream back.]]></content:encoded>
             <category>Strategy &amp; Architecture</category>
             <category>Explainer</category>
             <category>LLM</category>
