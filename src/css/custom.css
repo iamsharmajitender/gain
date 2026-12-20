@@ -16,8 +16,18 @@
   --gain-green: #22c55e;
   --gain-purple: #a855f7;
   --gain-orange: #f97316;
-  /* Shared page column. Wider than a reading measure, short of the viewport. */
+  /* Docs article column beside the sidebar. */
   --gain-shell: 90rem;
+  /* Insights list, About, Advisory, and the Architecture index. */
+  --gain-insight-toc: 16.5rem;
+  --gain-page: 64.5rem;
+  /* Insight articles and architecture articles. Between the old narrow column and the full docs row. */
+  --gain-article: 55rem;
+  --gain-box-pad-x: 2.25rem;
+  --gain-box-pad-y: 2rem;
+  --gain-article-shell: calc(
+    var(--gain-article) + 2rem + var(--gain-insight-toc) + (2 * var(--gain-box-pad-x))
+  );
 
   --ifm-font-family-base: 'Inter', system-ui, -apple-system, sans-serif;
   --ifm-heading-font-weight: 700;
@@ -96,6 +106,21 @@
 .navbar__link--active {
   color: #ffffff !important;
   font-weight: 600;
+}
+
+.navbar__brand {
+  flex-shrink: 0;
+}
+
+/* The full wordmark plus every section link fits from 1280px. iPad landscape uses the menu. */
+@media (max-width: 1279px) {
+  .navbar__toggle {
+    display: inherit;
+  }
+
+  .navbar__item {
+    display: none;
+  }
 }
 
 .navbar-sidebar {
@@ -397,6 +422,38 @@ button.gain-sidebar__link {
     margin-right: auto;
     padding-left: 2rem;
     padding-right: 1.25rem;
+  }
+
+  /* Unlisted architecture articles have no sidebar. Drop the 30px slot Docusaurus still reserves. */
+  html.plugin-id-architecture {
+    --doc-sidebar-hidden-width: 0px;
+  }
+
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) [class*='docMainContainer'] {
+    max-width: 100%;
+  }
+
+  /* Architecture articles match insight articles: one centered column plus contents. */
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) [class*='docMainContainer'] > .container {
+    width: min(100% - 2rem, var(--gain-article-shell));
+    max-width: var(--gain-article-shell);
+    margin: 2rem auto 2.5rem;
+    padding: var(--gain-box-pad-y) var(--gain-box-pad-x) 2.5rem;
+  }
+
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) .row {
+    display: grid;
+    grid-template-columns: minmax(0, var(--gain-article)) var(--gain-insight-toc);
+    gap: 2rem;
+    margin: 0;
+  }
+
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) [class*='docItemCol'],
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) .row > .col--3 {
+    width: auto !important;
+    max-width: none !important;
+    flex: none !important;
+    padding: 0 !important;
   }
 }
 
@@ -4488,6 +4545,7 @@ html.gain-zoom-open {
 /* ── Insights / Blog pages ── */
 .gain-insights-page {
   padding: 2.5rem 1.5rem 4rem;
+  background: var(--gain-sidebar-bg);
 }
 
 .gain-insights-page__inner {
@@ -4495,9 +4553,42 @@ html.gain-zoom-open {
   grid-template-columns: minmax(0, 1fr);
   justify-content: center;
   gap: 2rem;
-  width: min(100%, var(--gain-shell));
-  max-width: var(--gain-shell);
+  width: min(100%, var(--gain-page));
+  max-width: var(--gain-page);
   margin: 0 auto;
+  padding: var(--gain-box-pad-y) var(--gain-box-pad-x) 2.5rem;
+}
+
+/* Framed page: Insights, About, Advisory, and Architecture. */
+.gain-insights-page__inner,
+html.plugin-id-architecture [class*='docMainContainer'] > .container,
+html.plugin-id-architecture main > .container {
+  background: #ffffff;
+  border: 1px solid var(--gain-border);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 28px rgba(15, 23, 42, 0.05);
+}
+
+html.plugin-id-architecture .main-wrapper,
+html.plugin-id-architecture [class*='docsWrapper'],
+html.plugin-id-architecture main {
+  background: var(--gain-sidebar-bg);
+}
+
+[data-theme='dark'] .gain-insights-page,
+[data-theme='dark'].plugin-id-architecture .main-wrapper,
+[data-theme='dark'].plugin-id-architecture [class*='docsWrapper'],
+[data-theme='dark'].plugin-id-architecture main {
+  background: var(--ifm-background-color);
+}
+
+[data-theme='dark'] .gain-insights-page__inner,
+[data-theme='dark'].plugin-id-architecture [class*='docMainContainer'] > .container,
+[data-theme='dark'].plugin-id-architecture main > .container {
+  background: var(--ifm-background-surface-color);
+  box-shadow: none;
 }
 
 .gain-insights-page__inner--with-toc {
@@ -4632,6 +4723,18 @@ html.gain-zoom-open {
   margin-inline-start: 0.25rem;
 }
 
+@media (max-width: 640px) {
+  .gain-insights-page__main .theme-tabs-container > .tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+    row-gap: 0.125rem;
+  }
+
+  .gain-insights-page__main .tabs__item {
+    white-space: nowrap;
+  }
+}
+
 .gain-insights-page__main .theme-tabs-container > .margin-top--md,
 .gain-insights-page__main .theme-tabs-container [role='tabpanel'] {
   padding-inline: 0;
@@ -4664,10 +4767,10 @@ html[data-architecture-index] main {
 
 html[data-architecture-index] main > .container,
 html[data-architecture-index] [class*='docMainContainer'] > .container {
-  width: min(100%, calc(var(--gain-shell) + 3rem)) !important;
-  max-width: calc(var(--gain-shell) + 3rem) !important;
-  margin-inline: auto !important;
-  padding: 2.5rem 1.5rem 4rem !important;
+  width: min(100% - 2rem, var(--gain-page)) !important;
+  max-width: var(--gain-page) !important;
+  margin: 2rem auto 2.5rem !important;
+  padding: var(--gain-box-pad-y) var(--gain-box-pad-x) 2.5rem !important;
 }
 
 html[data-architecture-index] .row {
@@ -4685,8 +4788,26 @@ html[data-architecture-index] .gain-architecture-index {
 }
 
 @media (max-width: 996px) {
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) [class*='docMainContainer'] > .container {
+    width: min(100% - 1.5rem, var(--gain-article-shell));
+    margin: 0.75rem auto 1.25rem;
+    padding: 1.25rem 1rem 1.75rem;
+  }
+
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) .row {
+    display: block;
+    margin: 0;
+  }
+
+  html.plugin-id-architecture.docs-doc-page:not([data-architecture-index]) .row > [class*='col'] {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
   html[data-architecture-index] main > .container {
-    padding: 2rem 1.25rem 3rem !important;
+    width: min(100% - 1.5rem, var(--gain-page)) !important;
+    margin: 0.75rem auto 1.25rem !important;
+    padding: 1.25rem 1rem 1.75rem !important;
   }
 }
 
@@ -4885,11 +5006,14 @@ html[data-architecture-index] .gain-view-counter {
 /* Reading column plus contents. A 90rem shell left a hole between the figure and the TOC. */
 @media (min-width: 997px) {
   .blog-post-page .gain-insights-page__inner--with-toc {
-    --gain-insight-measure: 46rem;
-    --gain-insight-toc: 16.5rem;
-    grid-template-columns: minmax(0, var(--gain-insight-measure)) var(--gain-insight-toc);
-    width: min(100%, calc(var(--gain-insight-measure) + 2rem + var(--gain-insight-toc)));
-    max-width: calc(var(--gain-insight-measure) + 2rem + var(--gain-insight-toc));
+    grid-template-columns: minmax(0, var(--gain-article)) var(--gain-insight-toc);
+    width: min(100%, var(--gain-article-shell));
+    max-width: var(--gain-article-shell);
+  }
+
+  .blog-post-page .gain-insights-page__inner:not(.gain-insights-page__inner--with-toc) {
+    width: min(100%, var(--gain-article));
+    max-width: var(--gain-article);
   }
 }
 
@@ -4899,8 +5023,18 @@ html[data-architecture-index] .gain-view-counter {
   line-height: 1.15;
 }
 
+.blog-post-page .gain-insights-page__main .row {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.blog-post-page .gain-insights-page__main .row > [class*='col'] {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 .blog-post-page .gain-insights-page__main .markdown {
-  max-width: var(--gain-insight-measure, 46rem);
+  max-width: none;
   font-size: 1rem;
   line-height: 1.7;
 }
@@ -5063,12 +5197,23 @@ html[data-architecture-index] .gain-view-counter {
   }
 
   .gain-insights-page {
-    padding: 2rem 1.25rem 3rem;
+    padding: 1.25rem 1rem 2rem;
+  }
+
+  .gain-insights-page__inner {
+    padding: 1.5rem 1.25rem 2rem;
   }
 
   .gain-insights-page__inner,
   .gain-insights-page__inner--with-toc {
     grid-template-columns: 1fr;
+  }
+
+  .blog-post-page [class*='authorTitle'] {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
   }
 
   .gain-insights-list {
